@@ -711,7 +711,18 @@ actually integrated.
   `devicectl` verified ProjectMD version `0.2.0`, build `2`; it was installed
   in place and not launched. The signed build retained only the known
   empty-destination warning and harmless AppIntents metadata-skip warning.
-- Exact continuation point: commit and push this checkpoint, then manually
-  test catalog wraparound, scalar/per-frame motion, and MP3/FLAC playback with
+- The latest variation iteration gives every preset a deterministic FNV-style
+  identity seed derived from its preset path. The seed is carried in the style
+  uniform and changes family geometry phase, orbit rates, tunnel twist,
+  particle timing, kaleidoscope sector count, ribbon spacing, and starfield
+  depth speed. This targets same-family presets that previously differed mostly
+  by color while keeping the same preset visually stable across revisits.
+- Variation validation passed `Tools/RendererChecks.sh`, `git diff --check`,
+  and the unsigned Debug simulator build. The simulator installed and launched
+  successfully; the current diagnostics showed approximately 60 FPS with
+  1.1–3.0 ms frame times and no renderer failure events. The physical device
+  was not launched or updated.
+- Exact continuation point: manually test catalog wraparound, scalar/per-frame
+  motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior
   is proven; do not modify Resonance as part of this iteration.

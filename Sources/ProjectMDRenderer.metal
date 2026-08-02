@@ -326,7 +326,8 @@ fragment float4 projectmd_volumetric_fragment(
     for (int stepIndex = 0; stepIndex < 16; stepIndex++) {
         float distanceAlongRay = 0.045 + float(stepIndex) * 0.127;
         float3 point = rayOrigin + rayDirection * distanceAlongRay;
-        float twist = time * 0.18 + point.z * (1.8 + mid * 1.2)
+        float twist = time * (0.16 + uniforms.style.y * 0.08)
+            + point.z * (1.8 + mid * 1.2 + uniforms.style.y * 0.6)
             + stereoDifference * 0.22;
         float cs = cos(twist), sn = sin(twist);
         float2 twisted = float2(point.x * cs - point.y * sn, point.x * sn + point.y * cs);
@@ -407,7 +408,8 @@ fragment float4 projectmd_vector_fragment(
     float3 base = previousFrame.sample(frameSampler, in.uv).rgb * 0.42;
     float3 lines = float3(0.0);
     for (int trace = 0; trace < 3; trace++) {
-        float tracePhase = time * (1.1 + float(trace) * 0.43) + float(trace) * 2.1;
+        float tracePhase = time * (1.1 + float(trace) * 0.43 + uniforms.style.y * 0.3)
+            + float(trace) * (2.1 + uniforms.style.y * 1.4);
         float traceBand = trace == 0 ? bass : (trace == 1 ? mid : treble);
         float frequency = 5.0 + float(trace) * 3.0 + traceBand * 7.0
             + spectrumBand * (2.0 + float(trace));
@@ -465,8 +467,8 @@ fragment float4 projectmd_primitives_fragment(
     for (int objectIndex = 0; objectIndex < 6; objectIndex++) {
         float object = float(objectIndex);
         float seed = object * 1.731;
-        float orbit = time * (0.18 + object * 0.035) + seed;
-        float2 center = float2(cos(orbit * 1.13), sin(orbit * 0.87))
+        float orbit = time * (0.18 + object * 0.035 + uniforms.style.y * 0.08) + seed;
+        float2 center = float2(cos(orbit * (1.13 + uniforms.style.y * 0.3)), sin(orbit * 0.87))
             * (0.10 + object * 0.045 + bass * 0.035);
         center.x += stereoDifference * (0.018 + object * 0.004);
         float rotation = time * (0.32 + object * 0.10) * (objectIndex % 2 == 0 ? 1.0 : -1.0);
@@ -534,7 +536,8 @@ fragment float4 projectmd_tunnel_fragment(
         float layerSeed = float(layer) * 0.071;
         float depth = fract(float(layer) / 14.0 + time * depthSpeed + layerSeed);
         float perspective = 0.035 + depth * 0.92;
-        float twist = time * (0.12 + mid * 0.24) + depth * (1.6 + treble * 1.8);
+        float twist = time * (0.12 + mid * 0.24 + uniforms.style.y * 0.35)
+            + depth * (1.6 + treble * 1.8 + uniforms.style.y * 1.1);
         float ringRadius = perspective * (0.84 + bass * 0.16
             + spectrumBand * 0.10 + uniforms.family.z * 0.08);
         float ringDistance = abs(radius - ringRadius);
@@ -582,7 +585,7 @@ fragment float4 projectmd_particle_fragment(
         float randomB = fract(sin(seed + 4.17) * 19231.113);
         float speed = 0.12 + randomA * 0.34 + bass * 0.28
             + uniforms.family.x * 0.22;
-        float age = fract(time * speed * 0.18 + randomB);
+        float age = fract(time * speed * (0.15 + uniforms.style.y * 0.08) + randomB);
         float angle = randomA * 6.2831853 + time * (0.18 + randomB * 0.42);
         float radius = 0.04 + age * (0.64 + bass * 0.22);
         radius += sin(time * (1.4 + randomA * 2.0) + float(index))
@@ -619,7 +622,7 @@ fragment float4 projectmd_kaleidoscope_fragment(
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(centered);
     float angle = atan2(centered.y, centered.x) + time * (0.08 + mid * 0.2);
-    float sector = 6.2831853 / 8.0;
+    float sector = 6.2831853 / (6.0 + floor(uniforms.style.y * 5.0));
     float foldedAngle = abs(fract(angle / sector + 0.5) - 0.5) * sector;
     float2 folded = float2(cos(foldedAngle), sin(foldedAngle)) * radius;
     float2 sampleUV = folded + 0.5 + float2(uniforms.center.z, uniforms.center.w);
@@ -643,7 +646,8 @@ fragment float4 projectmd_ribbon_fragment(
     float3 ribbons = float3(0.0);
     for (int index = 0; index < 6; index++) {
         float band = float(index);
-        float phase = time * (0.45 + band * 0.08) + band * 1.7;
+        float phase = time * (0.45 + band * 0.08 + uniforms.style.y * 0.12)
+            + band * (1.7 + uniforms.style.y * 0.8);
         float targetY = (band - 2.5) * 0.16
             + sin(centered.x * (4.0 + band + uniforms.family.w * 4.0) + phase)
             * (0.055 + bass * 0.05 + mid * 0.025);
@@ -672,7 +676,7 @@ fragment float4 projectmd_starfield_fragment(
         float seed = float(index);
         float randomA = fract(sin(seed * 12.9898) * 43758.5453);
         float randomB = fract(sin(seed * 78.233 + 4.17) * 19231.113);
-        float depth = fract(randomA + time * (0.025 + uniforms.family.x * 0.08));
+        float depth = fract(randomA + time * (0.025 + uniforms.family.x * 0.08 + uniforms.style.y * 0.04));
         float perspective = 0.025 + depth * 0.86;
         float angle = randomB * 6.2831853 + time * (0.04 + mid * 0.12);
         float2 point = float2(cos(angle), sin(angle)) * perspective;

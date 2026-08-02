@@ -1455,6 +1455,14 @@ struct ProjectMDPreset {
         treble: Float,
         transition: Float
     ) -> ProjectMDMilkdropFrameUniforms {
+        // Keep same-family presets visibly distinct even when their imported
+        // equations collapse to similar normalized controls. The seed is
+        // stable for a preset, so cycling away and back produces the same
+        // geometry identity rather than a new random look.
+        let variationHash = identifier.utf8.reduce(UInt32(2_166_136_261)) { hash, byte in
+            (hash ^ UInt32(byte)) &* 16_777_619
+        }
+        let variation = Float(variationHash % 1000) / 999.0
         return ProjectMDMilkdropFrameUniforms(
             timeAudio: SIMD4<Float>(time, min(max(bass, 0), 1), min(max(mid, 0), 1), min(max(treble, 0), 1)),
             motion: SIMD4<Float>(zoom, rotation, decay, warp),
@@ -1490,7 +1498,7 @@ struct ProjectMDPreset {
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
             , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)
             , advanced: SIMD4<Float>(compositeMode, perPointWarp, perPixelWarp, 0)
-            , style: SIMD4<Float>(styleMode, motionVectors, waveScale / 4, waveMode / 7)
+            , style: SIMD4<Float>(styleMode, variation, waveScale / 4, waveMode / 7)
             , family: SIMD4<Float>(
                 min(max(motionVectors, 0), 1),
                 min(max(waveScale / 4, 0), 1),
