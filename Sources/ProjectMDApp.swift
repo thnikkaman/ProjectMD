@@ -23,7 +23,7 @@ final class ProjectMDAppModel: ObservableObject {
 
     private let playbackController: PlaybackController
     private let visualizerController: VisualizerController
-    private let diagnostics: ProjectMDDiagnostics
+    let diagnostics: ProjectMDDiagnostics
     let pcmAdapter: PCMAdapter
 
     init(
@@ -355,7 +355,8 @@ struct ContentView: View {
 
             MetalVisualizerView(
                 isActive: true,
-                levelProvider: model.pcmAdapter
+                levelProvider: model.pcmAdapter,
+                diagnostics: model.diagnostics
             )
                 .frame(height: 220)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -401,9 +402,10 @@ struct ContentView: View {
 struct MetalVisualizerView: UIViewRepresentable {
     let isActive: Bool
     let levelProvider: PCMLevelProvider
+    let diagnostics: ProjectMDDiagnostics
 
     func makeCoordinator() -> MetalPreviewRenderer {
-        MetalPreviewRenderer(levelProvider: levelProvider)
+        MetalPreviewRenderer(levelProvider: levelProvider, diagnostics: diagnostics)
     }
 
     func makeUIView(context: Context) -> MTKView {
@@ -423,6 +425,7 @@ struct MetalVisualizerView: UIViewRepresentable {
 
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private let levelProvider: PCMLevelProvider
+    private let diagnostics: ProjectMDDiagnostics
     private var commandQueue: MTLCommandQueue?
     private var feedbackPipeline: MTLRenderPipelineState?
     private var presentPipeline: MTLRenderPipelineState?
@@ -431,13 +434,19 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
+    private var frameCount = 0
 
-    init(levelProvider: PCMLevelProvider) {
+    init(levelProvider: PCMLevelProvider, diagnostics: ProjectMDDiagnostics) {
         self.levelProvider = levelProvider
+        self.diagnostics = diagnostics
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         textureSize = .zero
+        diagnostics.record(event: "renderer.metal.resize", fields: [
+            "width": String(Int(size.width)),
+            "height": String(Int(size.height))
+        ])
     }
 
     func draw(in view: MTKView) {
@@ -449,6 +458,17 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             makePipelines(device: device, pixelFormat: view.colorPixelFormat)
         }
         makeFeedbackTexturesIfNeeded(device: device, size: view.drawableSize)
+        guard feedbackPipeline != nil, presentPipeline != nil, samplerState != nil else {
+            diagnostics.record(event: "renderer.metal.pipeline.failed")
+            return
+        }
+        guard feedbackTextures.count == 2 else {
+            diagnostics.record(event: "renderer.metal.textures.failed", fields: [
+                "expected": "2",
+                "actual": String(feedbackTextures.count)
+            ])
+            return
+        }
         drawFrame(in: view)
     }
 
@@ -500,6 +520,19 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         commandBuffer.present(drawable)
         commandBuffer.commit()
         readTextureIndex = 1 - readTextureIndex
+        frameCount += 1
+        if frameCount == 1 {
+            diagnostics.record(event: "renderer.metal.resources.ready", fields: [
+                "textures": "2",
+                "width": String(Int(view.drawableSize.width)),
+                "height": String(Int(view.drawableSize.height))
+            ])
+        } else if frameCount % 60 == 0 {
+            diagnostics.record(event: "renderer.metal.frame", fields: [
+                "count": String(frameCount),
+                "fps_target": "60"
+            ])
+        }
     }
 
     private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {
