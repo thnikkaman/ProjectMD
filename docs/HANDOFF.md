@@ -406,6 +406,10 @@ actually integrated.
   run at utility priority off the main actor before the resulting choices are
   installed into SwiftUI state. This prevents initial catalog enumeration from
   starving MetalKit callbacks as soon as the screen opens.
+- Follow-up transition fix: preset changes now use the renderer's existing
+  in-place `updatePreset` path instead of changing the SwiftUI identity of the
+  `MTKView`. This avoids tearing down and rebuilding Metal pipelines and
+  textures at each automatic transition.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog

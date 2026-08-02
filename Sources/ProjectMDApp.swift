@@ -813,7 +813,6 @@ struct ContentView: View {
                     renderQuality: renderQuality,
                     renderStats: renderStats
                 )
-                    .id(activePreset.identifier)
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
