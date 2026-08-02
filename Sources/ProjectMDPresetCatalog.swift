@@ -64,10 +64,13 @@ enum ProjectMDPresetCatalog {
                 fallback: .concentricFeedback
             )
         }.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-        return choices.filter { choice in
+        let focused = choices.filter { choice in
             let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
             return focusedRelativePaths.contains(relativePath)
         }
+        return focused + [ProjectMDPresetChoice(
+            id: "projectmd.depth-mesh", displayName: "Depth Mesh", fallback: .depthMesh
+        )]
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {
@@ -197,6 +200,7 @@ struct ProjectMDPresetChoice: Identifiable {
             scaleX: parsed.scaleX,
             scaleY: parsed.scaleY,
             warpScale: parsed.warpScale,
+            gammaAdjustment: parsed.gammaAdjustment,
             waveCodeEnabled: parsed.waveCodeEnabled,
             waveCodeScaling: parsed.waveCodeScaling,
             waveCodeSmoothing: parsed.waveCodeSmoothing,

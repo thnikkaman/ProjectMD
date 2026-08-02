@@ -26,6 +26,7 @@ for entry_point in \
     projectmd_kaleidoscope_fragment \
     projectmd_ribbon_fragment \
     projectmd_starfield_fragment \
+    projectmd_depth_mesh_fragment \
     projectmd_waveform_fragment \
     projectmd_present_fragment; do
     rg -q "(vertex|fragment)[[:space:]]+.*${entry_point}" "$metal_source" || {
@@ -102,6 +103,10 @@ rg -q 'starfieldPipeline' "$swift_source" && rg -q 'usesStarfieldFamily' "$swift
   echo "starfield render-family pipeline contract is missing" >&2
   exit 1
 }
+rg -q 'depthMeshPipeline' "$swift_source" && rg -q 'usesDepthMeshFamily' "$swift_source" && rg -q 'styleMode = 14' "$repo_root/Sources/ProjectMDPreset.swift" || {
+  echo "depth-mesh render-family pipeline contract is missing" >&2
+  exit 1
+}
 rg -q 'stepIndex < 16' "$metal_source" || {
   echo "bounded volumetric ray-march contract is missing" >&2
   exit 1
@@ -146,7 +151,7 @@ rg -q 'CreamOfTheCrop' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -
     echo "preset-selection contract is missing" >&2
     exit 1
 }
-rg -q 'focusedRelativePaths' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'return choices.filter' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'focusedRelativePaths' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'let focused = choices.filter' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.depth-mesh' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "focused preset rotation contract is missing" >&2
     exit 1
 }

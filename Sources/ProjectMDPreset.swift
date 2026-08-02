@@ -100,7 +100,8 @@ struct ProjectMDPreset {
         case 9.5..<10.5: return "plasma-field"
         case 10.5..<11.5: return "kaleidoscope"
         case 11.5..<12.5: return "ribbon-field"
-        case 12.5...: return "starfield"
+        case 12.5..<13.5: return "starfield"
+        case 13.5..<14.5: return "depth-mesh"
         default: return "milkdrop-subset"
         }
     }
@@ -406,7 +407,7 @@ struct ProjectMDPreset {
         let explicitStyleMode = firstValue(["style_mode", "geometry_style", "render_family"])
             .flatMap(Float.init)
         if explicitStyleMode != nil {
-            styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 13)
+            styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 14)
         } else {
             // Standard MilkDrop files do not carry ProjectMD's render-family
             // selector. Route them from the features they actually declare so
@@ -425,7 +426,9 @@ struct ProjectMDPreset {
             let importedEchoOrientation = values["nVideoEchoOrientation"].flatMap(Float.init) ?? 0
             let wavecodeEnabled = values["wavecode_0_enabled"].flatMap(Float.init) ?? 0
 
-            if motionVectorCount >= 48 {
+            if motionVectorCount >= 80 {
+                styleMode = 14 // Depth Mesh: high-density perspective geometry.
+            } else if motionVectorCount >= 48 {
                 styleMode = 13 // Starfield: high-density depth-oriented motion.
             } else if pixelEquationCount >= 24 {
                 styleMode = 10 // Plasma Field: dense per-pixel field equations.
@@ -1438,6 +1441,27 @@ struct ProjectMDPreset {
         styleMode: 10.0,
         echoAlpha: 0.0,
         echoZoom: 1.0
+    )
+
+    static let depthMesh = ProjectMDPreset(
+        identifier: "projectmd.depth-mesh",
+        displayName: "Depth Mesh",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.18,
+        decay: 0.90,
+        warp: 0.01,
+        ringFrequency: 8.0,
+        ringSpeed: 0.7,
+        orbitFrequency: 3.0,
+        orbitSpeed: 0.9,
+        tint: SIMD4<Float>(0.08, 0.18, 0.34, 1),
+        waveAlpha: 0.24,
+        waveScale: 1.2,
+        gammaAdjustment: 1.05,
+        styleMode: 14.0,
+        echoAlpha: 0.35,
+        echoZoom: 1.02
     )
 
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {

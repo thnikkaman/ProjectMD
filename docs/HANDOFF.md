@@ -761,6 +761,19 @@ actually integrated.
   successfully on a Starfield catalog preset at approximately 60 FPS with
   1.0–1.9 ms frame times and no failure/error/pipeline events. The physical
   device was not launched or updated.
+- Structural render-family iteration: a dedicated `Depth Mesh` family (style
+  14) now uses its own Metal pipeline and a bounded 14-step perspective ray
+  pass over repeated animated box geometry. It includes audio-driven face
+  expansion, camera rotation, stereo offset, spectrum edge emphasis, feedback,
+  and the shared effect/gamma pass. A focused built-in `Depth Mesh` entry is
+  appended to the 24 downloaded catalog test entries, bringing the visible
+  rotation to 25 items; the full catalog remains bundled.
+- Depth Mesh validation passed Metal renderer checks, diff validation, and the
+  unsigned Debug simulator build. The simulator installed and launched with
+  stable renderer diagnostics near 60 FPS and no failure/error/pipeline events.
+  The simulator retained the prior catalog selection during automated launch,
+  so direct visual acceptance of the new Depth Mesh entry remains the next
+  manual test. The physical device was not launched or updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

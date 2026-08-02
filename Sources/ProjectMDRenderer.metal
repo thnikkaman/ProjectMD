@@ -708,6 +708,58 @@ fragment float4 projectmd_starfield_fragment(
     return float4(projectmd_apply_effects(min(feedback + stars * 0.42, 1.0), uniforms), 1.0);
 }
 
+inline float projectmd_box_distance(float3 point, float3 bounds) {
+    float3 outside = max(abs(point) - bounds, 0.0);
+    return length(outside) + min(max(abs(point.x) - bounds.x,
+        max(abs(point.y) - bounds.y, abs(point.z) - bounds.z)), 0.0);
+}
+
+fragment float4 projectmd_depth_mesh_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float3 rayOrigin = float3(centered * 1.15, -2.4);
+    float3 rayDirection = normalize(float3(centered * 0.42, 1.0));
+    float3 color = float3(0.0);
+    float transmittance = 1.0;
+    float cameraAngle = time * (0.12 + uniforms.style.y * 0.08) + stereoDifference * 0.3;
+    for (int stepIndex = 0; stepIndex < 14; stepIndex++) {
+        float depth = 0.18 + float(stepIndex) * 0.18;
+        float3 point = rayOrigin + rayDirection * depth;
+        float cs = cos(cameraAngle + depth * 0.22);
+        float sn = sin(cameraAngle + depth * 0.22);
+        point = float3(point.x * cs - point.z * sn, point.y,
+            point.x * sn + point.z * cs);
+        float cell = 0.72 + uniforms.style.y * 0.24;
+        point.xz = (fract((point.xz + cell * 0.5) / cell) - 0.5) * cell;
+        point.y += sin(time * 0.55 + depth * 1.8) * (0.04 + mid * 0.08);
+        float3 bounds = float3(0.13 + bass * 0.08, 0.13 + mid * 0.08,
+            0.13 + treble * 0.08);
+        float distanceToMesh = projectmd_box_distance(point, bounds);
+        float edge = exp(-abs(distanceToMesh) * (34.0 + spectrumBand * 18.0));
+        float face = smoothstep(0.035, 0.0, abs(distanceToMesh))
+            * (0.18 + bass * 0.28);
+        float3 meshColor = float3(0.14 + treble * 0.38,
+            0.22 + mid * 0.40, 0.42 + bass * 0.42);
+        color += meshColor * (edge * (0.22 + treble * 0.62) + face) * transmittance;
+        transmittance *= 0.88 - edge * 0.08;
+    }
+    float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb
+        * (0.28 + transmittance * 0.22);
+    return float4(projectmd_apply_effects(min(feedback + color, 1.0), uniforms), 1.0);
+}
+
 fragment float4 projectmd_waveform_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> renderedFrame [[texture(0)]],
