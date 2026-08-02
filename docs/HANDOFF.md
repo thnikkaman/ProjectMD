@@ -468,6 +468,10 @@ actually integrated.
   preset's tint. Time and treble gently rotate secondary RGB components while
   mid energy shifts the palette phase, adding color development without
   changing the preset's base identity.
+- The MilkDrop subset now receives each preset's parsed ring/orbit frequency
+  and speed values. Its kaleidoscope sector count, ring motion, and secondary
+  orbit pattern therefore vary by preset instead of relying only on fixed
+  shader constants.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog

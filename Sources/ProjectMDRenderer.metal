@@ -20,6 +20,7 @@ struct MilkdropFrameUniforms {
     float4 color;
     float4 wave;
     float4 stages;
+    float4 pattern;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -100,6 +101,10 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float rotation = uniforms.motion.y;
     float decay = clamp(uniforms.motion.z, 0.0, 1.0);
     float warp = uniforms.motion.w;
+    float ringFrequency = max(uniforms.pattern.x, 1.0);
+    float ringSpeed = uniforms.pattern.y;
+    float orbitFrequency = max(uniforms.pattern.z, 1.0);
+    float orbitSpeed = uniforms.pattern.w;
 
     float2 centered = in.uv - uniforms.center.xy;
     // Give each analyzer band a distinct visual responsibility:
@@ -114,7 +119,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float bassKick = bass * bass;
     float midPulse = mid * mid;
     float radialAngle = atan2(rotated.y, rotated.x);
-    float sectorCount = 6.0 + mid * 6.0;
+    float sectorCount = clamp(orbitFrequency + mid * 4.0, 3.0, 14.0);
     float sectorAngle = 6.2831853 / sectorCount;
     float foldedAngle = abs(fract(radialAngle / sectorAngle + 0.5) - 0.5) * sectorAngle;
     float kaleidoRibbon = 0.5 + 0.5 * sin(foldedAngle * 34.0
@@ -135,8 +140,10 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float3 feedbackB = previousFrame.sample(frameSampler, sampleUV - echoVector * 1.35).rgb;
     float3 feedback = (feedbackCenter * 0.58 + feedbackA * 0.24 + feedbackB * 0.18) * decay;
 
-    float ring = 0.5 + 0.5 * sin(radius * (32.0 + bass * 18.0)
-        - time * (2.0 + mid * 3.0));
+    float ring = 0.5 + 0.5 * sin(radius * (ringFrequency + bass * 18.0)
+        - time * (abs(ringSpeed) + mid * 3.0));
+    float orbitPattern = 0.5 + 0.5 * sin(radialAngle * orbitFrequency
+        - time * (orbitSpeed + treble * 2.0) + radius * 8.0);
     float glow = smoothstep(0.72, 0.0, radius) * (0.35 + treble * 0.65);
     float trebleContour = pow(max(0.0, 0.5 + 0.5 * sin(radius * 96.0
         - time * 7.0)), 5.0) * treble;
@@ -152,7 +159,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float3 generated = (uniforms.color.rgb + paletteDrift) * (0.60 + ring * 0.48)
         + audioColor + glow + trebleContour * float3(0.22, 0.32, 0.55)
         + petals * bassKick * float3(0.10, 0.16, 0.22)
-        + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24);
+        + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24)
+        + orbitPattern * (0.04 + treble * 0.12) * float3(0.12, 0.20, 0.16);
     float blend = clamp((uniforms.color.a + bass * 0.20 + midPulse * 0.08
         + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);

@@ -179,7 +179,11 @@ struct ProjectMDPreset {
                 min(max(echoAlpha, 0), 1),
                 min(max(echoZoom, 0.5), 2)
             ),
-            stages: SIMD4<Float>(min(max(transition, 0), 1), 1, 0, 0)
+            stages: SIMD4<Float>(min(max(transition, 0), 1), 1, 0, 0),
+            pattern: SIMD4<Float>(
+                max(ringFrequency, 1), ringSpeed,
+                max(orbitFrequency, 1), orbitSpeed
+            )
         )
     }
 
@@ -224,6 +228,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var color: SIMD4<Float>
     var wave: SIMD4<Float>
     var stages: SIMD4<Float>
+    var pattern: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {
