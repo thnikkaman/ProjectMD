@@ -21,7 +21,19 @@ enum ProjectMDPresetCatalog {
         "Dancer/Glowsticks Mirror/209.milk",
         "Dancer/Glowsticks Mirror/258.milk",
         "Dancer/Glowsticks/EoS - glowsticks v2 06 trigger (+Krash's beat code) .milk",
-        "Fractal/Core/Zylot - Crystal Ball (Magical Reaction Mix).milk"
+        "Fractal/Core/Zylot - Crystal Ball (Magical Reaction Mix).milk",
+        "! Transition/Slow transition to black - gas effect + zoom in === Tripgnosis - FlameOrb --- Isosceles edit.milk",
+        "Dancer/Aurora/$$$ Royal - Mashup (259).milk",
+        "Dancer/Blobby Mirror/AdamFX 2 Geiss - Mash-Up Sphere Xibit Graffiti Warp me Oval Interprise3.milk",
+        "Dancer/Blobby Mirror/LuxXx - BadBallz Beta.milk",
+        "Dancer/Blobby Mirror/cope - nibbler in an oil spill - once again, remote murder techniques nz+ psanquin panguin coin.milk",
+        "Dancer/Comet Mirror/246.milk",
+        "Dancer/Glowsticks Mirror/219.milk",
+        "Dancer/Glowsticks Mirror/259.milk",
+        "Dancer/Glowsticks/EoS - glowsticks v2 07 trigger arrow (+Krash's beat code) .milk",
+        "Dancer/Lasers/Blendin to myself AdamFX Twist 2 martin - glassball dance with AdamFX f.milk",
+        "Fractal/Core/Zylot - Crystal Ball.milk",
+        "Fractal/Core/Rovastar & Zylot - Crystal Ball (Too Many Visions Mix) nz+.milk"
     ]
 
     private final class PresetBox: NSObject {

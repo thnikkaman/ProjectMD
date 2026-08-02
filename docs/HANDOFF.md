@@ -687,7 +687,7 @@ actually integrated.
   startup; no actionable failure or pipeline error was found in the reviewed
   tail/current run.
 - ProjectMD bundles 9,795 Cream of the Crop `.milk` presets, but the current
-  manual rotation is intentionally focused to 12 representative files: one
+  manual rotation is intentionally focused to 24 representative files: one
   for each render family, one shape-code case, and two equation-heavy
   performance cases. The full library remains bundled and can be restored to
   rotation by removing the focused filter. Previous/next wraps across the
