@@ -478,6 +478,8 @@ actually integrated.
 - The expression subset now supports per-frame center and translation targets
   (`cx`, `cy`, `dx`, and `dy`, including common aliases). These values feed the
   Metal coordinate origin and echo offset and can animate with audio/time.
+- MilkDrop wave position scalars (`wave_x`/`wave_y` and `fWaveX`/`fWaveY`) now
+  shift the translated waveform geometry away from its default center.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

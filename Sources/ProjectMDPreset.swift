@@ -22,6 +22,8 @@ struct ProjectMDPreset {
     let tint: SIMD4<Float>
     let waveAlpha: Float
     let waveScale: Float
+    let waveX: Float
+    let waveY: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -45,6 +47,8 @@ struct ProjectMDPreset {
         tint: SIMD4<Float>,
         waveAlpha: Float = 0.24,
         waveScale: Float = 1.0,
+        waveX: Float = 0.5,
+        waveY: Float = 0.5,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -67,6 +71,8 @@ struct ProjectMDPreset {
         self.tint = tint
         self.waveAlpha = waveAlpha
         self.waveScale = waveScale
+        self.waveX = waveX
+        self.waveY = waveY
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -91,6 +97,8 @@ struct ProjectMDPreset {
         warp = aliasedNumber(fallback.warp, "warp")
         waveAlpha = aliasedNumber(fallback.waveAlpha, "wave_alpha", "fWaveAlpha")
         waveScale = aliasedNumber(fallback.waveScale, "wave_scale", "fWaveScale")
+        waveX = aliasedNumber(fallback.waveX, "wave_x", "fWaveX")
+        waveY = aliasedNumber(fallback.waveY, "wave_y", "fWaveY")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -195,7 +203,8 @@ struct ProjectMDPreset {
                 min(max(echoAlpha, 0), 1),
                 min(max(echoZoom, 0.5), 2)
             ),
-            stages: SIMD4<Float>(min(max(transition, 0), 1), 1, 0, 0),
+            stages: SIMD4<Float>(min(max(transition, 0), 1), 1,
+                min(max(waveX, 0), 1), min(max(waveY, 0), 1)),
             pattern: SIMD4<Float>(
                 max(ringFrequency, 1), ringSpeed,
                 max(orbitFrequency, 1), orbitSpeed
@@ -230,7 +239,8 @@ struct ProjectMDPreset {
             translateX: values[.translateX] ?? translateX,
             translateY: values[.translateY] ?? translateY,
             tint: SIMD4<Float>(values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y, values[.waveBlue] ?? tint.z, tint.w),
-            waveAlpha: waveAlpha, waveScale: waveScale, echoAlpha: echoAlpha,
+            waveAlpha: waveAlpha, waveScale: waveScale, waveX: waveX, waveY: waveY,
+            echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
     }

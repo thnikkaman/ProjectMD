@@ -177,7 +177,6 @@ fragment float4 projectmd_waveform_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
-    float radius = length(centered);
     float angle = atan2(centered.y, centered.x);
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
@@ -186,11 +185,13 @@ fragment float4 projectmd_waveform_fragment(
         + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y;
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
         + cos(angle * 7.0) * mid * 4.0)) * (0.55 + uniforms.wave.y * 0.35);
+    float2 waveOffset = (uniforms.stages.zw - 0.5) * 2.0;
+    float positionedRadius = length(centered - waveOffset * 0.16);
     float primaryRadius = 0.50 + waveform * (0.08 + treble * 0.18) + bass * 0.12;
     float secondaryRadius = 0.50 - secondaryWave * (0.045 + mid * 0.14);
-    float line = smoothstep(0.11 + bass * 0.04, 0.0, abs(radius - primaryRadius));
+    float line = smoothstep(0.11 + bass * 0.04, 0.0, abs(positionedRadius - primaryRadius));
     float secondaryLine = smoothstep(0.075 + mid * 0.045, 0.0,
-        abs(radius - secondaryRadius));
+        abs(positionedRadius - secondaryRadius));
     float spokes = pow(max(0.0, 0.5 + 0.5 * sin(angle * 12.0
         + uniforms.timeAudio.x * 1.5)), 6.0) * bass * 0.7;
     float orbitRadius = 0.24 + bass * 0.10;

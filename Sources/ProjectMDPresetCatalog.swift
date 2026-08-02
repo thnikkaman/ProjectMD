@@ -122,6 +122,8 @@ struct ProjectMDPresetChoice: Identifiable {
             tint: parsed.tint,
             waveAlpha: parsed.waveAlpha,
             waveScale: parsed.waveScale,
+            waveX: parsed.waveX,
+            waveY: parsed.waveY,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations
