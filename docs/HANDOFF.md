@@ -784,6 +784,17 @@ actually integrated.
   catalog preset at approximately 60 FPS with 6.4–7.0 ms frame times and no
   failure/error/pipeline events. The physical device was not launched or
   updated.
+- Animated-shapecode iteration: `shape_0_per_frame*` and
+  `shape_1_per_frame*` declarations are now parsed as bounded equations.
+  Position, side count, fill alpha/color, and border alpha/color can animate
+  from time, audio, and persistent `q` registers while the waveform stage is
+  rendering. Unsupported texture-angle and arbitrary shape shader statements
+  remain ignored safely.
+- Animated-shapecode validation passed renderer checks, diff validation, and
+  the unsigned Debug simulator build. The simulator installed and launched on
+  a catalog preset at approximately 60 FPS with 1.3–3.7 ms frame times and no
+  failure/error/pipeline events. The physical device was not launched or
+  updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

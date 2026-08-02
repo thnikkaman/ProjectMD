@@ -32,12 +32,12 @@ struct ProjectMDPreset {
     let innerShapeColor: SIMD4<Float>
     let outerShape: SIMD4<Float>
     let outerShapeColor: SIMD4<Float>
-    let shapeCode: SIMD4<Float>
-    let shapeCodeColor: SIMD4<Float>
-    let shapeCodeBorder: SIMD4<Float>
-    let shapeCode1: SIMD4<Float>
-    let shapeCode1Color: SIMD4<Float>
-    let shapeCode1Border: SIMD4<Float>
+    var shapeCode: SIMD4<Float>
+    var shapeCodeColor: SIMD4<Float>
+    var shapeCodeBorder: SIMD4<Float>
+    var shapeCode1: SIMD4<Float>
+    var shapeCode1Color: SIMD4<Float>
+    var shapeCode1Border: SIMD4<Float>
     let darkenCenter: Float
     let motionVectors: Float
     let redBlueStereo: Float
@@ -90,6 +90,7 @@ struct ProjectMDPreset {
     var echoAlpha: Float
     var echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
+    let shapeEquations: [ProjectMDShapeEquation]
     let pixelEquations: [ProjectMDPixelEquation]
     let vertexEquations: [ProjectMDPixelEquation]
 
@@ -196,6 +197,7 @@ struct ProjectMDPreset {
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = [],
+        shapeEquations: [ProjectMDShapeEquation] = [],
         pixelEquations: [ProjectMDPixelEquation] = [],
         vertexEquations: [ProjectMDPixelEquation] = []
     ) {
@@ -285,6 +287,7 @@ struct ProjectMDPreset {
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
+        self.shapeEquations = shapeEquations
         self.pixelEquations = pixelEquations
         self.vertexEquations = vertexEquations
     }
@@ -516,6 +519,12 @@ struct ProjectMDPreset {
             .filter { $0.key.lowercased().hasPrefix("per_vertex_") }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .compactMap { ProjectMDPixelEquation(key: $0.key, source: $0.value) }
+        shapeEquations = (0...1).flatMap { shapeIndex in
+            values
+                .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_per_frame") }
+                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+                .flatMap { ProjectMDShapeEquation.parseMany(shapeIndex: shapeIndex, source: $0.value) }
+        }
     }
 
     static let concentricFeedback = ProjectMDPreset(
@@ -1261,7 +1270,7 @@ struct ProjectMDPreset {
         waveScale: 1.0,
         echoAlpha: 0.30,
         echoZoom: 1.02,
-        frameEquations: [
+            frameEquations: [
             ProjectMDFrameEquation(source: "zoom = 1 + sin(time * 0.7) * 0.05 + bass * 0.08")!,
             ProjectMDFrameEquation(source: "rotation = 0.24 + sin(time * 0.31 + mid) * 0.38")!,
             ProjectMDFrameEquation(source: "warp = clamp(0.008 + bass * 0.035 + abs(sin(time)) * 0.01, 0, 0.08)")!,
@@ -1623,6 +1632,24 @@ struct ProjectMDPreset {
         for index in 0..<8 {
             registers[index] = values[.register(index)] ?? registers[index]
         }
+        var shapeValues: [ProjectMDShapeTarget: Float] = [:]
+        func seedShape(_ index: Int, code: SIMD4<Float>, color: SIMD4<Float>, border: SIMD4<Float>) {
+            let fields: [(ProjectMDShapeField, Float)] = [
+                (.x, code.z), (.y, code.w), (.sides, code.y), (.alpha, color.w),
+                (.red, color.x), (.green, color.y), (.blue, color.z),
+                (.borderAlpha, border.w), (.borderRed, border.x),
+                (.borderGreen, border.y), (.borderBlue, border.z)
+            ]
+            for (field, value) in fields {
+                shapeValues[ProjectMDShapeTarget(shapeIndex: index, field: field)] = value
+            }
+        }
+        seedShape(0, code: shapeCode, color: shapeCodeColor, border: shapeCodeBorder)
+        seedShape(1, code: shapeCode1, color: shapeCode1Color, border: shapeCode1Border)
+        for equation in shapeEquations {
+            let result = equation.expression.evaluate(variables: variables, fields: values)
+            shapeValues[equation.target] = min(max(result, -8), 8)
+        }
         var animatedPreset = self
         animatedPreset.zoom = values[.zoom] ?? zoom
         animatedPreset.rotation = values[.rotation] ?? rotation
@@ -1646,6 +1673,37 @@ struct ProjectMDPreset {
         animatedPreset.waveY = values[.waveY] ?? waveY
         animatedPreset.echoAlpha = values[.echoAlpha] ?? echoAlpha
         animatedPreset.echoZoom = values[.echoZoom] ?? echoZoom
+        func shapeValue(_ index: Int, _ field: ProjectMDShapeField, _ fallback: Float) -> Float {
+            shapeValues[ProjectMDShapeTarget(shapeIndex: index, field: field)] ?? fallback
+        }
+        let shape0Color = SIMD4<Float>(
+            shapeValue(0, .red, shapeCodeColor.x), shapeValue(0, .green, shapeCodeColor.y),
+            shapeValue(0, .blue, shapeCodeColor.z), shapeValue(0, .alpha, shapeCodeColor.w)
+        )
+        let shape0Border = SIMD4<Float>(
+            shapeValue(0, .borderRed, shapeCodeBorder.x), shapeValue(0, .borderGreen, shapeCodeBorder.y),
+            shapeValue(0, .borderBlue, shapeCodeBorder.z), shapeValue(0, .borderAlpha, shapeCodeBorder.w)
+        )
+        animatedPreset.shapeCode = SIMD4<Float>(
+            shapeCode.x, min(max(shapeValue(0, .sides, shapeCode.y), 3), 32),
+            min(max(shapeValue(0, .x, shapeCode.z), 0), 1), min(max(shapeValue(0, .y, shapeCode.w), 0), 1)
+        )
+        animatedPreset.shapeCodeColor = simd_clamp(shape0Color, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
+        animatedPreset.shapeCodeBorder = simd_clamp(shape0Border, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
+        let shape1Color = SIMD4<Float>(
+            shapeValue(1, .red, shapeCode1Color.x), shapeValue(1, .green, shapeCode1Color.y),
+            shapeValue(1, .blue, shapeCode1Color.z), shapeValue(1, .alpha, shapeCode1Color.w)
+        )
+        let shape1Border = SIMD4<Float>(
+            shapeValue(1, .borderRed, shapeCode1Border.x), shapeValue(1, .borderGreen, shapeCode1Border.y),
+            shapeValue(1, .borderBlue, shapeCode1Border.z), shapeValue(1, .borderAlpha, shapeCode1Border.w)
+        )
+        animatedPreset.shapeCode1 = SIMD4<Float>(
+            shapeCode1.x, min(max(shapeValue(1, .sides, shapeCode1.y), 3), 32),
+            min(max(shapeValue(1, .x, shapeCode1.z), 0), 1), min(max(shapeValue(1, .y, shapeCode1.w), 0), 1)
+        )
+        animatedPreset.shapeCode1Color = simd_clamp(shape1Color, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
+        animatedPreset.shapeCode1Border = simd_clamp(shape1Border, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
         return animatedPreset
     }
 }
@@ -1753,6 +1811,57 @@ struct ProjectMDFrameEquation {
     static func parseMany(source: String) -> [ProjectMDFrameEquation] {
         source.split(separator: ";", omittingEmptySubsequences: true)
             .compactMap { ProjectMDFrameEquation(source: String($0)) }
+    }
+}
+
+enum ProjectMDShapeField: Hashable {
+    case x, y, sides, alpha, red, green, blue, borderAlpha, borderRed, borderGreen, borderBlue
+}
+
+struct ProjectMDShapeTarget: Hashable {
+    let shapeIndex: Int
+    let field: ProjectMDShapeField
+
+    init(shapeIndex: Int, field: ProjectMDShapeField) {
+        self.shapeIndex = shapeIndex
+        self.field = field
+    }
+
+    init?(shapeIndex: Int, name: String) {
+        self.shapeIndex = shapeIndex
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "x": field = .x
+        case "y": field = .y
+        case "sides", "num_sides": field = .sides
+        case "a", "alpha": field = .alpha
+        case "r": field = .red
+        case "g": field = .green
+        case "b": field = .blue
+        case "border_a", "border_alpha": field = .borderAlpha
+        case "border_r": field = .borderRed
+        case "border_g": field = .borderGreen
+        case "border_b": field = .borderBlue
+        default: return nil
+        }
+    }
+}
+
+struct ProjectMDShapeEquation {
+    let target: ProjectMDShapeTarget
+    let expression: ProjectMDExpression
+
+    init?(shapeIndex: Int, source: String) {
+        let parts = source.split(separator: "=", maxSplits: 1).map(String.init)
+        guard parts.count == 2,
+              let target = ProjectMDShapeTarget(shapeIndex: shapeIndex, name: parts[0]),
+              let expression = ProjectMDExpression(source: parts[1]) else { return nil }
+        self.target = target
+        self.expression = expression
+    }
+
+    static func parseMany(shapeIndex: Int, source: String) -> [ProjectMDShapeEquation] {
+        source.split(separator: ";", omittingEmptySubsequences: true)
+            .compactMap { ProjectMDShapeEquation(shapeIndex: shapeIndex, source: String($0)) }
     }
 }
 

@@ -179,6 +179,10 @@ rg -q 'shapecode_1_enabled' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 
   echo "additional shapecode layer contract is missing" >&2
   exit 1
 }
+rg -q 'ProjectMDShapeEquation' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'shapeEquations' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'ProjectMDShapeEquation\.parseMany' "$repo_root/Sources/ProjectMDPreset.swift" || {
+  echo "animated shapecode equation contract is missing" >&2
+  exit 1
+}
 rg -q 'variationHash' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'uniforms\.style\.y' "$metal_source" || {
   echo "deterministic preset variation contract is missing" >&2
   exit 1
