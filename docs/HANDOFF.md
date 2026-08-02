@@ -523,6 +523,9 @@ actually integrated.
 - MilkDrop `nWaveMode` is now parsed and applies bounded waveform geometry
   modes in the translated wave stage. The built-in Wave Mode fixture exercises
   the mode-specific waveform paths.
+- MilkDrop `bModWaveAlphaByVolume` and `bModWaveScaleByVolume` are now parsed
+  and apply bounded audio-volume modulation to waveform opacity and size. The
+  built-in Volume-Modulated Wave fixture exercises both controls.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

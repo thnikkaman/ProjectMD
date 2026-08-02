@@ -1311,6 +1311,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.mirrorFeedback != preset.mirrorFeedback
                 || self.preset.echoOrientation != preset.echoOrientation
                 || self.preset.waveMode != preset.waveMode
+                || self.preset.modWaveAlphaByVolume != preset.modWaveAlphaByVolume
+                || self.preset.modWaveScaleByVolume != preset.modWaveScaleByVolume
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

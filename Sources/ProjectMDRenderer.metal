@@ -29,6 +29,7 @@ struct MilkdropFrameUniforms {
     float4 specials;
     float4 effects;
     float4 effects2;
+    float4 modulation;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -248,18 +249,22 @@ fragment float4 projectmd_waveform_fragment(
     float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0);
     float bandEnergy = bass * 0.45 + mid * 0.35 + treble * 0.20;
     float spectrumGain = mix(1.0, 0.62 + bandEnergy * 1.35, spectrumMode);
+    float modulatedAlpha = uniforms.wave.x
+        * (1.0 + clamp(uniforms.modulation.x, 0.0, 1.0) * bandEnergy * 1.6);
+    float modulatedScale = uniforms.wave.y
+        * (1.0 + clamp(uniforms.modulation.y, 0.0, 1.0) * (bass * 0.95 + mid * 0.35));
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
         + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y * spectrumGain;
     if (waveMode == 1) {
         waveform = abs(sin(angle * 36.0 + uniforms.timeAudio.x * 3.0
-            + length(centered) * 18.0 * mid)) * uniforms.wave.y * spectrumGain;
+            + length(centered) * 18.0 * mid)) * modulatedScale * spectrumGain;
     } else if (waveMode == 2) {
         waveform = abs(sin(angle * 18.0 + uniforms.timeAudio.x * 2.2
             + sin(angle * 6.0) * (bass * 5.0 + treble * 2.0)))
-            * uniforms.wave.y * spectrumGain;
+            * modulatedScale * spectrumGain;
     } else if (waveMode == 3) {
         waveform = pow(abs(sin(angle * 54.0 + uniforms.timeAudio.x * 5.0)), 0.45)
-            * uniforms.wave.y * spectrumGain;
+            * modulatedScale * spectrumGain;
     }
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
         + cos(angle * 7.0) * mid * 4.0))
@@ -283,7 +288,7 @@ fragment float4 projectmd_waveform_fragment(
         * (0.35 + treble * 0.65);
     float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30)
         * (0.5 + treble) + float3(0.10, 0.06, 0.18) * mid;
-    float alpha = (line * (uniforms.wave.x + bass * 0.32)
+    float alpha = (line * (modulatedAlpha + bass * 0.32)
         + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
         * uniforms.stages.y;
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
