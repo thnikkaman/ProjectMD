@@ -38,7 +38,8 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "additiveWave", displayName: "Additive Wave", fallback: .additiveWave),
             ProjectMDPresetChoice(id: "dottedWave", displayName: "Dotted Wave", fallback: .dottedWave),
             ProjectMDPresetChoice(id: "thickWave", displayName: "Thick Wave", fallback: .thickWave),
-            ProjectMDPresetChoice(id: "spectrumWave", displayName: "Spectrum Wave", fallback: .spectrumWave)
+            ProjectMDPresetChoice(id: "spectrumWave", displayName: "Spectrum Wave", fallback: .spectrumWave),
+            ProjectMDPresetChoice(id: "boxShape", displayName: "Box Shape", fallback: .boxShape)
         ]
     }
 
@@ -141,6 +142,8 @@ struct ProjectMDPresetChoice: Identifiable {
             waveSpectrum: parsed.waveSpectrum,
             innerShape: parsed.innerShape,
             innerShapeColor: parsed.innerShapeColor,
+            outerShape: parsed.outerShape,
+            outerShapeColor: parsed.outerShapeColor,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations

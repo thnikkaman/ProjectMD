@@ -30,6 +30,8 @@ struct ProjectMDPreset {
     let waveSpectrum: Float
     let innerShape: SIMD4<Float>
     let innerShapeColor: SIMD4<Float>
+    let outerShape: SIMD4<Float>
+    let outerShapeColor: SIMD4<Float>
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -61,6 +63,8 @@ struct ProjectMDPreset {
         waveSpectrum: Float = 0,
         innerShape: SIMD4<Float> = SIMD4<Float>(0, 0, 0, 0),
         innerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        outerShape: SIMD4<Float> = SIMD4<Float>(0, 0, 0, 0),
+        outerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -91,6 +95,8 @@ struct ProjectMDPreset {
         self.waveSpectrum = waveSpectrum
         self.innerShape = innerShape
         self.innerShapeColor = innerShapeColor
+        self.outerShape = outerShape
+        self.outerShapeColor = outerShapeColor
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -134,6 +140,17 @@ struct ProjectMDPreset {
             aliasedNumber(fallback.innerShapeColor.x, "ib_r", "inner_shape_r"),
             aliasedNumber(fallback.innerShapeColor.y, "ib_g", "inner_shape_g"),
             aliasedNumber(fallback.innerShapeColor.z, "ib_b", "inner_shape_b"),
+            0
+        )
+        outerShape = SIMD4<Float>(
+            aliasedNumber(fallback.outerShape.x, "ob_size", "outer_shape_size"),
+            aliasedNumber(fallback.outerShape.y, "ob_a", "outer_shape_alpha"),
+            0, 0
+        )
+        outerShapeColor = SIMD4<Float>(
+            aliasedNumber(fallback.outerShapeColor.x, "ob_r", "outer_shape_r"),
+            aliasedNumber(fallback.outerShapeColor.y, "ob_g", "outer_shape_g"),
+            aliasedNumber(fallback.outerShapeColor.z, "ob_b", "outer_shape_b"),
             0
         )
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
@@ -314,6 +331,28 @@ struct ProjectMDPreset {
         echoAlpha: 0.20
     )
 
+    static let boxShape = ProjectMDPreset(
+        identifier: "projectmd.box-shape",
+        displayName: "Box Shape",
+        version: 1,
+        zoom: 1.00,
+        rotation: 0.28,
+        decay: 0.972,
+        warp: 0.004,
+        ringFrequency: 25.0,
+        ringSpeed: 1.3,
+        orbitFrequency: 4.0,
+        orbitSpeed: -1.0,
+        tint: SIMD4<Float>(0.02, 0.09, 0.15, 1.0),
+        waveAlpha: 0.35,
+        waveScale: 1.2,
+        innerShape: SIMD4<Float>(0.10, 0.78, 0, 0),
+        innerShapeColor: SIMD4<Float>(1.0, 0.10, 0.02, 0),
+        outerShape: SIMD4<Float>(0.22, 0.78, 0, 0),
+        outerShapeColor: SIMD4<Float>(0.02, 0.75, 1.0, 0),
+        echoAlpha: 0.16
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -352,6 +391,7 @@ struct ProjectMDPreset {
             ),
             options: SIMD4<Float>(waveAdditive, waveDots, waveThick, waveSpectrum)
             , innerShape: innerShape, innerShapeColor: innerShapeColor
+            , outerShape: outerShape, outerShapeColor: outerShapeColor
         )
     }
 
@@ -388,6 +428,7 @@ struct ProjectMDPreset {
             waveThick: waveThick,
             waveSpectrum: waveSpectrum,
             innerShape: innerShape, innerShapeColor: innerShapeColor,
+            outerShape: outerShape, outerShapeColor: outerShapeColor,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -412,6 +453,8 @@ struct ProjectMDMilkdropFrameUniforms {
     var options: SIMD4<Float>
     var innerShape: SIMD4<Float>
     var innerShapeColor: SIMD4<Float>
+    var outerShape: SIMD4<Float>
+    var outerShapeColor: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {
