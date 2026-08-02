@@ -93,7 +93,10 @@ struct ProjectMDPreset {
         case 6.5..<7.5: return "primitive-mesh"
         case 7.5..<8.5: return "vector-wave"
         case 8.5..<9.5: return "volumetric-depth"
-        case 9.5...: return "plasma-field"
+        case 9.5..<10.5: return "plasma-field"
+        case 10.5..<11.5: return "kaleidoscope"
+        case 11.5..<12.5: return "ribbon-field"
+        case 12.5...: return "starfield"
         default: return "milkdrop-subset"
         }
     }
@@ -372,7 +375,7 @@ struct ProjectMDPreset {
         let explicitStyleMode = firstValue(["style_mode", "geometry_style", "render_family"])
             .flatMap(Float.init)
         if explicitStyleMode != nil {
-            styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 10)
+            styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 13)
         } else {
             // Standard MilkDrop files do not carry ProjectMD's render-family
             // selector. Route them from the features they actually declare so
@@ -389,8 +392,11 @@ struct ProjectMDPreset {
             let importedWaveMode = values["nWaveMode"].flatMap(Float.init) ?? 0
             let importedEchoAlpha = values["fVideoEchoAlpha"].flatMap(Float.init) ?? 0
             let importedEchoOrientation = values["nVideoEchoOrientation"].flatMap(Float.init) ?? 0
+            let wavecodeEnabled = values["wavecode_0_enabled"].flatMap(Float.init) ?? 0
 
-            if pixelEquationCount >= 24 {
+            if motionVectorCount >= 48 {
+                styleMode = 13 // Starfield: high-density depth-oriented motion.
+            } else if pixelEquationCount >= 24 {
                 styleMode = 10 // Plasma Field: dense per-pixel field equations.
             } else if pixelEquationCount > 0 {
                 styleMode = 9 // Volumetric Depth: sampled per-pixel deformation.
@@ -400,6 +406,10 @@ struct ProjectMDPreset {
                 styleMode = 7 // Primitive Mesh: inner/outer shape geometry.
             } else if importedWaveMode >= 4 {
                 styleMode = 8 // Vector Wave: radial/spectrum waveform modes.
+            } else if importedEchoOrientation >= 2 {
+                styleMode = 11 // Kaleidoscope: mirrored video-echo sectors.
+            } else if wavecodeEnabled > 0.5 {
+                styleMode = 12 // Ribbon Field: layered wavecode bands.
             } else if importedEchoAlpha > 0.12 || importedEchoOrientation > 0 {
                 styleMode = 6 // Depth Tunnel: video-echo depth and orientation.
             } else {

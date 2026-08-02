@@ -1309,6 +1309,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var vectorPipeline: MTLRenderPipelineState?
     private var volumetricPipeline: MTLRenderPipelineState?
     private var plasmaPipeline: MTLRenderPipelineState?
+    private var kaleidoscopePipeline: MTLRenderPipelineState?
+    private var ribbonPipeline: MTLRenderPipelineState?
+    private var starfieldPipeline: MTLRenderPipelineState?
     private var waveformPipeline: MTLRenderPipelineState?
     private var presentPipeline: MTLRenderPipelineState?
     private var samplerState: MTLSamplerState?
@@ -1451,11 +1454,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         if commandQueue == nil {
             commandQueue = device.makeCommandQueue()
         }
-        if feedbackPipeline == nil || milkdropPipeline == nil || particlePipeline == nil || tunnelPipeline == nil || primitivePipeline == nil || vectorPipeline == nil || volumetricPipeline == nil || plasmaPipeline == nil || waveformPipeline == nil || presentPipeline == nil || samplerState == nil {
+        if feedbackPipeline == nil || milkdropPipeline == nil || particlePipeline == nil || tunnelPipeline == nil || primitivePipeline == nil || vectorPipeline == nil || volumetricPipeline == nil || plasmaPipeline == nil || kaleidoscopePipeline == nil || ribbonPipeline == nil || starfieldPipeline == nil || waveformPipeline == nil || presentPipeline == nil || samplerState == nil {
             makePipelines(device: device, pixelFormat: view.colorPixelFormat)
         }
         makeFeedbackTexturesIfNeeded(device: device, size: view.drawableSize)
-        guard feedbackPipeline != nil, milkdropPipeline != nil, particlePipeline != nil, tunnelPipeline != nil, primitivePipeline != nil, vectorPipeline != nil, volumetricPipeline != nil, plasmaPipeline != nil, waveformPipeline != nil, presentPipeline != nil, samplerState != nil else {
+        guard feedbackPipeline != nil, milkdropPipeline != nil, particlePipeline != nil, tunnelPipeline != nil, primitivePipeline != nil, vectorPipeline != nil, volumetricPipeline != nil, plasmaPipeline != nil, kaleidoscopePipeline != nil, ribbonPipeline != nil, starfieldPipeline != nil, waveformPipeline != nil, presentPipeline != nil, samplerState != nil else {
             diagnostics.record(event: "renderer.metal.pipeline.failed")
             return
         }
@@ -1502,6 +1505,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let vectorPipeline,
               let volumetricPipeline,
               let plasmaPipeline,
+              let kaleidoscopePipeline,
+              let ribbonPipeline,
+              let starfieldPipeline,
               let waveformPipeline,
               let presentPipeline,
               let samplerState else {
@@ -1553,6 +1559,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let usesVolumetricFamily = useMilkdropSubset && animatedPreset.styleMode >= 8.5
             && animatedPreset.styleMode < 9.5
         let usesPlasmaFamily = useMilkdropSubset && animatedPreset.styleMode >= 9.5
+            && animatedPreset.styleMode < 10.5
+        let usesKaleidoscopeFamily = useMilkdropSubset && animatedPreset.styleMode >= 10.5
+            && animatedPreset.styleMode < 11.5
+        let usesRibbonFamily = useMilkdropSubset && animatedPreset.styleMode >= 11.5
+            && animatedPreset.styleMode < 12.5
+        let usesStarfieldFamily = useMilkdropSubset && animatedPreset.styleMode >= 12.5
 
         let feedbackDescriptor = MTLRenderPassDescriptor()
         feedbackDescriptor.colorAttachments[0].texture = writeTexture
@@ -1562,14 +1574,14 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         guard let feedbackEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: feedbackDescriptor) else {
             return
         }
-        feedbackEncoder.setRenderPipelineState(usesPlasmaFamily ? plasmaPipeline : (usesVolumetricFamily ? volumetricPipeline : (usesVectorFamily ? vectorPipeline : (usesPrimitiveFamily ? primitivePipeline : (usesTunnelFamily ? tunnelPipeline : (usesParticleFamily ? particlePipeline : (useMilkdropSubset ? milkdropPipeline : feedbackPipeline)))))))
+        feedbackEncoder.setRenderPipelineState(usesStarfieldFamily ? starfieldPipeline : (usesRibbonFamily ? ribbonPipeline : (usesKaleidoscopeFamily ? kaleidoscopePipeline : (usesPlasmaFamily ? plasmaPipeline : (usesVolumetricFamily ? volumetricPipeline : (usesVectorFamily ? vectorPipeline : (usesPrimitiveFamily ? primitivePipeline : (usesTunnelFamily ? tunnelPipeline : (usesParticleFamily ? particlePipeline : (useMilkdropSubset ? milkdropPipeline : feedbackPipeline))))))))))
         feedbackEncoder.setFragmentTexture(readTexture, index: 0)
         feedbackEncoder.setFragmentTexture(pixelTexture, index: 1)
         feedbackEncoder.setFragmentTexture(spectrumTexture, index: 2)
         feedbackEncoder.setFragmentTexture(spectrumHistoryTexture, index: 3)
         feedbackEncoder.setFragmentTexture(stereoWaveformTexture, index: 5)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
-        if useMilkdropSubset && !usesParticleFamily && !usesTunnelFamily && !usesPrimitiveFamily && !usesVectorFamily && !usesVolumetricFamily && !usesPlasmaFamily {
+        if useMilkdropSubset {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
         } else {
@@ -1849,6 +1861,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let vector = library.makeFunction(name: "projectmd_vector_fragment"),
               let volumetric = library.makeFunction(name: "projectmd_volumetric_fragment"),
               let plasma = library.makeFunction(name: "projectmd_plasma_fragment"),
+              let kaleidoscope = library.makeFunction(name: "projectmd_kaleidoscope_fragment"),
+              let ribbon = library.makeFunction(name: "projectmd_ribbon_fragment"),
+              let starfield = library.makeFunction(name: "projectmd_starfield_fragment"),
               let waveform = library.makeFunction(name: "projectmd_waveform_fragment"),
               let present = library.makeFunction(name: "projectmd_present_fragment") else {
             return
@@ -1901,6 +1916,24 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         plasmaDescriptor.fragmentFunction = plasma
         plasmaDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         plasmaPipeline = try? device.makeRenderPipelineState(descriptor: plasmaDescriptor)
+
+        let kaleidoscopeDescriptor = MTLRenderPipelineDescriptor()
+        kaleidoscopeDescriptor.vertexFunction = vertex
+        kaleidoscopeDescriptor.fragmentFunction = kaleidoscope
+        kaleidoscopeDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        kaleidoscopePipeline = try? device.makeRenderPipelineState(descriptor: kaleidoscopeDescriptor)
+
+        let ribbonDescriptor = MTLRenderPipelineDescriptor()
+        ribbonDescriptor.vertexFunction = vertex
+        ribbonDescriptor.fragmentFunction = ribbon
+        ribbonDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        ribbonPipeline = try? device.makeRenderPipelineState(descriptor: ribbonDescriptor)
+
+        let starfieldDescriptor = MTLRenderPipelineDescriptor()
+        starfieldDescriptor.vertexFunction = vertex
+        starfieldDescriptor.fragmentFunction = starfield
+        starfieldDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        starfieldPipeline = try? device.makeRenderPipelineState(descriptor: starfieldDescriptor)
 
         let waveformDescriptor = MTLRenderPipelineDescriptor()
         waveformDescriptor.vertexFunction = vertex

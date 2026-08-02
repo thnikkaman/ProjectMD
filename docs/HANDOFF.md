@@ -614,6 +614,10 @@ actually integrated.
 - Standard downloaded wave aliases `bAdditiveWaves`, `bWaveDots`, and
   `bWaveThick` are accepted alongside the ProjectMD fixture names, so common
   catalog wave styling now reaches the waveform renderer.
+- Three additional independent families are now available: Kaleidoscope uses
+  folded mirrored sectors, Ribbon Field uses layered flowing bands, and
+  Starfield uses bounded depth-scaled star particles. Imported presets route
+  to them from echo orientation, wavecode, and high motion-vector density.
 - Iteration 1 of imported-equation support expands the expression engine with
   multi-argument functions (`min`, `max`, `clamp`, `if`, `pow`, `atan2`, and
   common math functions), modulus/power/comparison operators, and animated

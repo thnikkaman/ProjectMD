@@ -23,6 +23,9 @@ for entry_point in \
     projectmd_vector_fragment \
     projectmd_volumetric_fragment \
     projectmd_plasma_fragment \
+    projectmd_kaleidoscope_fragment \
+    projectmd_ribbon_fragment \
+    projectmd_starfield_fragment \
     projectmd_waveform_fragment \
     projectmd_present_fragment; do
     rg -q "(vertex|fragment)[[:space:]]+.*${entry_point}" "$metal_source" || {
@@ -85,6 +88,18 @@ rg -q 'volumetricPipeline' "$swift_source" && rg -q 'usesVolumetricFamily' "$swi
 }
 rg -q 'plasmaPipeline' "$swift_source" && rg -q 'usesPlasmaFamily' "$swift_source" || {
   echo "plasma render-family pipeline contract is missing" >&2
+  exit 1
+}
+rg -q 'kaleidoscopePipeline' "$swift_source" && rg -q 'usesKaleidoscopeFamily' "$swift_source" || {
+  echo "kaleidoscope render-family pipeline contract is missing" >&2
+  exit 1
+}
+rg -q 'ribbonPipeline' "$swift_source" && rg -q 'usesRibbonFamily' "$swift_source" || {
+  echo "ribbon render-family pipeline contract is missing" >&2
+  exit 1
+}
+rg -q 'starfieldPipeline' "$swift_source" && rg -q 'usesStarfieldFamily' "$swift_source" || {
+  echo "starfield render-family pipeline contract is missing" >&2
   exit 1
 }
 rg -q 'peakLevel' "$swift_source" && rg -q 'noiseFloor' "$swift_source" && rg -q 'analysisMaximumFrequency' "$swift_source" && rg -q 'spectrumSnapshot' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
