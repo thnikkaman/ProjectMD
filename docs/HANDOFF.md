@@ -491,6 +491,9 @@ actually integrated.
   spectrum approximation using the live bass/mid/treble analyzer values. The
   built-in Spectrum Wave fixture exercises that mode; full FFT-bin spectrum
   transport remains a later analyzer milestone.
+- Basic MilkDrop inner-box shape scalars (`ib_size`, `ib_a`, and `ib_r/g/b`)
+  are now parsed and rendered as a centered square edge. The restored 100
+  Square projectM fixture now exercises this first custom-shape stage.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

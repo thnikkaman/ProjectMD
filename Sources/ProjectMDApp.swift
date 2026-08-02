@@ -1300,6 +1300,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.waveDots != preset.waveDots
                 || self.preset.waveThick != preset.waveThick
                 || self.preset.waveSpectrum != preset.waveSpectrum
+                || self.preset.innerShape != preset.innerShape
+                || self.preset.innerShapeColor != preset.innerShapeColor
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

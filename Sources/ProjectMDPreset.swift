@@ -28,6 +28,8 @@ struct ProjectMDPreset {
     let waveDots: Float
     let waveThick: Float
     let waveSpectrum: Float
+    let innerShape: SIMD4<Float>
+    let innerShapeColor: SIMD4<Float>
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -57,6 +59,8 @@ struct ProjectMDPreset {
         waveDots: Float = 0,
         waveThick: Float = 0,
         waveSpectrum: Float = 0,
+        innerShape: SIMD4<Float> = SIMD4<Float>(0, 0, 0, 0),
+        innerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -85,6 +89,8 @@ struct ProjectMDPreset {
         self.waveDots = waveDots
         self.waveThick = waveThick
         self.waveSpectrum = waveSpectrum
+        self.innerShape = innerShape
+        self.innerShapeColor = innerShapeColor
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -119,6 +125,17 @@ struct ProjectMDPreset {
         waveDots = flag(fallback.waveDots, "bUseDots", "wave_dots")
         waveThick = flag(fallback.waveThick, "bDrawThick", "wave_thick")
         waveSpectrum = flag(fallback.waveSpectrum, "bSpectrum", "wave_spectrum")
+        innerShape = SIMD4<Float>(
+            aliasedNumber(fallback.innerShape.x, "ib_size", "inner_shape_size"),
+            aliasedNumber(fallback.innerShape.y, "ib_a", "inner_shape_alpha"),
+            0, 0
+        )
+        innerShapeColor = SIMD4<Float>(
+            aliasedNumber(fallback.innerShapeColor.x, "ib_r", "inner_shape_r"),
+            aliasedNumber(fallback.innerShapeColor.y, "ib_g", "inner_shape_g"),
+            aliasedNumber(fallback.innerShapeColor.z, "ib_b", "inner_shape_b"),
+            0
+        )
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -334,6 +351,7 @@ struct ProjectMDPreset {
                 max(orbitFrequency, 1), orbitSpeed
             ),
             options: SIMD4<Float>(waveAdditive, waveDots, waveThick, waveSpectrum)
+            , innerShape: innerShape, innerShapeColor: innerShapeColor
         )
     }
 
@@ -369,6 +387,7 @@ struct ProjectMDPreset {
             waveDots: waveDots,
             waveThick: waveThick,
             waveSpectrum: waveSpectrum,
+            innerShape: innerShape, innerShapeColor: innerShapeColor,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -391,6 +410,8 @@ struct ProjectMDMilkdropFrameUniforms {
     var stages: SIMD4<Float>
     var pattern: SIMD4<Float>
     var options: SIMD4<Float>
+    var innerShape: SIMD4<Float>
+    var innerShapeColor: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {
