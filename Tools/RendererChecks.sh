@@ -135,6 +135,10 @@ rg -q 'bAdditiveWaves' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'bWav
     echo "standard MilkDrop wave-flag alias contract is missing" >&2
     exit 1
 }
+rg -q 'importedMotionVectorStrength' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'var family: SIMD4<Float>' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'float4 family;' "$metal_source" || {
+    echo "family-specific imported intensity contract is missing" >&2
+    exit 1
+}
 rg -q 'renderFamilyName' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'render_family' "$swift_source" || {
     echo "render-family diagnostics contract is missing" >&2
     exit 1

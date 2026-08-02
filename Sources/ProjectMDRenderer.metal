@@ -11,6 +11,7 @@ struct FrameUniforms {
     float4 motion;
     float4 pattern;
     float4 tint;
+    float4 family;
 };
 
 struct MilkdropFrameUniforms {
@@ -40,6 +41,7 @@ struct MilkdropFrameUniforms {
     float4 wavecodeSeparation;
     float4 advanced;
     float4 style;
+    float4 family;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -406,6 +408,7 @@ fragment float4 projectmd_vector_fragment(
         float traceBand = trace == 0 ? bass : (trace == 1 ? mid : treble);
         float frequency = 5.0 + float(trace) * 3.0 + traceBand * 7.0
             + spectrumBand * (2.0 + float(trace));
+        frequency += uniforms.family.w * (2.0 + float(trace));
         float wave = sin(centered.x * frequency * 6.2831853 + tracePhase)
             * (0.045 + traceBand * 0.16);
         wave += sin(centered.x * (frequency * 2.3) - tracePhase * 0.7)
@@ -472,7 +475,8 @@ fragment float4 projectmd_primitives_fragment(
         int sides = 3 + (objectIndex % 4);
         float sector = 6.2831853 / float(sides);
         float folded = abs(fract(localAngle / sector + 0.5) - 0.5) * sector;
-        float polygonRadius = (0.085 + object * 0.012 + bass * 0.055)
+        float polygonRadius = (0.085 + object * 0.012 + bass * 0.055
+            + uniforms.family.y * 0.022)
             * cos(3.1415926 / float(sides)) / max(cos(folded), 0.2);
         float vertexPulse = sin(localAngle * float(sides) + time * 1.8 + object)
             * (0.008 + mid * 0.025 + treble * 0.012 + spectrumBand * 0.018);
@@ -521,13 +525,15 @@ fragment float4 projectmd_tunnel_fragment(
         * pow(max(feedbackRadius, 0.001), 1.0 + bass * 0.05) + 0.5;
     float3 trails = previousFrame.sample(frameSampler, feedbackUV).rgb * (0.76 + bass * 0.12);
     float3 tunnel = float3(0.0);
-    float depthSpeed = 0.07 + bass * 0.11 + mid * 0.05;
+    float depthSpeed = 0.07 + bass * 0.11 + mid * 0.05
+        + uniforms.family.y * 0.08;
     for (int layer = 0; layer < 14; layer++) {
         float layerSeed = float(layer) * 0.071;
         float depth = fract(float(layer) / 14.0 + time * depthSpeed + layerSeed);
         float perspective = 0.035 + depth * 0.92;
         float twist = time * (0.12 + mid * 0.24) + depth * (1.6 + treble * 1.8);
-        float ringRadius = perspective * (0.84 + bass * 0.16 + spectrumBand * 0.10);
+        float ringRadius = perspective * (0.84 + bass * 0.16
+            + spectrumBand * 0.10 + uniforms.family.z * 0.08);
         float ringDistance = abs(radius - ringRadius);
         float ringWidth = 0.004 + (1.0 - depth) * 0.012 + bass * 0.006;
         float ringGlow = smoothstep(ringWidth, 0.0, ringDistance) * (1.0 - depth * 0.58);
@@ -571,7 +577,8 @@ fragment float4 projectmd_particle_fragment(
         float seed = float(index) * 12.9898;
         float randomA = fract(sin(seed) * 43758.5453);
         float randomB = fract(sin(seed + 4.17) * 19231.113);
-        float speed = 0.12 + randomA * 0.34 + bass * 0.28;
+        float speed = 0.12 + randomA * 0.34 + bass * 0.28
+            + uniforms.family.x * 0.22;
         float age = fract(time * speed * 0.18 + randomB);
         float angle = randomA * 6.2831853 + time * (0.18 + randomB * 0.42);
         float radius = 0.04 + age * (0.64 + bass * 0.22);
@@ -582,7 +589,7 @@ fragment float4 projectmd_particle_fragment(
         point.y += stereoDifference * (0.012 + randomB * 0.01);
         point.y *= 0.72 + treble * 0.22;
         float size = (0.003 + (1.0 - age) * 0.018) * (1.0 + bass * 1.8
-            + spectrumBand * 0.9);
+            + spectrumBand * 0.9 + uniforms.family.x * 0.45);
         float distanceSquared = dot(centered - point, centered - point);
         float glow = exp(-distanceSquared / max(size * size, 0.00001));
         float3 particleColor = float3(

@@ -599,6 +599,10 @@ actually integrated.
   `style_mode`/`geometry_style`/`render_family` metadata remains authoritative.
   This is dispatch only; unsupported MilkDrop equations and true imported 3D
   scene geometry remain future parser/renderer work.
+- The family pipelines now also consume normalized imported motion-vector
+  density, wave scale, video-echo alpha, and wave-mode intensity. Those values
+  affect particle speed/size, tunnel depth, primitive radius, and vector-wave
+  frequency, making family dispatch change structure as well as pipeline type.
 - Standard downloaded wave aliases `bAdditiveWaves`, `bWaveDots`, and
   `bWaveThick` are accepted alongside the ProjectMD fixture names, so common
   catalog wave styling now reaches the waveform renderer.

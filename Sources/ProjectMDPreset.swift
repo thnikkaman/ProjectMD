@@ -316,7 +316,12 @@ struct ProjectMDPreset {
             0
         )
         darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
-        motionVectors = flag(fallback.motionVectors, "bMotionVectors", "motion_vectors")
+        let importedMotionVectorStrength = values["nMotionVectorsX"].flatMap(Float.init)
+            .map { min(max($0 / 64, 0), 1) }
+        motionVectors = max(
+            flag(fallback.motionVectors, "bMotionVectors", "motion_vectors"),
+            importedMotionVectorStrength ?? 0
+        )
         redBlueStereo = flag(fallback.redBlueStereo, "bRedBlueStereo", "red_blue_stereo")
         textureWrap = flag(fallback.textureWrap, "bTexWrap", "texture_wrap")
         invertColors = flag(fallback.invertColors, "bInvert", "invert_colors")
@@ -1393,7 +1398,13 @@ struct ProjectMDPreset {
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
             motion: SIMD4<Float>(rotation, decay, warp, ringFrequency),
             pattern: SIMD4<Float>(ringSpeed, orbitFrequency, orbitSpeed, 0),
-            tint: tint
+            tint: tint,
+            family: SIMD4<Float>(
+                min(max(motionVectors, 0), 1),
+                min(max(waveScale / 4, 0), 1),
+                min(max(echoAlpha, 0), 1),
+                min(max(waveMode / 7, 0), 1)
+            )
         )
     }
 
@@ -1440,7 +1451,13 @@ struct ProjectMDPreset {
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
             , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)
             , advanced: SIMD4<Float>(compositeMode, perPointWarp, perPixelWarp, 0)
-            , style: SIMD4<Float>(styleMode, 0, 0, 0)
+            , style: SIMD4<Float>(styleMode, motionVectors, waveScale / 4, waveMode / 7)
+            , family: SIMD4<Float>(
+                min(max(motionVectors, 0), 1),
+                min(max(waveScale / 4, 0), 1),
+                min(max(echoAlpha, 0), 1),
+                min(max(waveMode / 7, 0), 1)
+            )
         )
     }
 
@@ -1548,6 +1565,7 @@ struct ProjectMDFrameUniforms {
     var motion: SIMD4<Float>
     var pattern: SIMD4<Float>
     var tint: SIMD4<Float>
+    var family: SIMD4<Float>
 }
 
 struct ProjectMDMilkdropFrameUniforms {
@@ -1577,6 +1595,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var wavecodeSeparation: SIMD4<Float>
     var advanced: SIMD4<Float>
     var style: SIMD4<Float>
+    var family: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {
