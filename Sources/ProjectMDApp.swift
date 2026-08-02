@@ -587,10 +587,10 @@ final class PCMAdapter: PCMLevelProvider {
         waveformLock.unlock()
         var spectrumSnapshot = [Float](repeating: 0, count: 64)
         let nyquist = max(sampleRate * 0.5, 20)
-        let maximumFrequency = min(nyquist, 16_000)
+        let analysisMaximumFrequency = min(nyquist, 16_000)
         for bin in 0..<spectrumSnapshot.count {
             let position = Float(bin) / Float(spectrumSnapshot.count - 1)
-            let frequency = 20 * pow(maximumFrequency / 20, position)
+            let frequency = 20 * pow(analysisMaximumFrequency / 20, position)
             let omega = 2 * Float.pi * frequency / sampleRate
             var real: Float = 0
             var imaginary: Float = 0
@@ -617,7 +617,7 @@ final class PCMAdapter: PCMLevelProvider {
             var peak: Float = 0
             for bin in 0..<spectrumSnapshot.count {
                 let position = Float(bin) / Float(spectrumSnapshot.count - 1)
-                let frequency = 20 * pow(maximumFrequency / 20, position)
+                let frequency = 20 * pow(analysisMaximumFrequency / 20, position)
                 guard frequency >= minimumFrequency, frequency < maximumFrequency else { continue }
                 peak = max(peak, spectrumSnapshot[bin])
             }

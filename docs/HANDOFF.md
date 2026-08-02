@@ -623,6 +623,9 @@ actually integrated.
 - Iteration 8 uses frequency-aware 20–300 Hz, 300–2.2 kHz, and 2.2–16 kHz
   ranges with median-spectrum noise-floor subtraction for the visible bands,
   reducing low-frequency baseline motion during midrange tests.
+- Iteration 8 follow-up fixes a variable-shadowing defect in the band-range
+  frequency mapping. Bass now scans the actual 20–300 Hz portion of the shared
+  20–16 kHz analysis grid instead of accidentally scanning the full spectrum.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
