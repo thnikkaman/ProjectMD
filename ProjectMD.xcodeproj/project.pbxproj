@@ -11,6 +11,7 @@
 		AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* ProjectMDPCMLevel.c */; };
 		AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* ProjectMDProjectMBridge.c */; };
 		AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* ProjectMDRenderer.metal */; };
+		AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* ProjectMDPreset.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		AA0000000000000000000015 /* ProjectMDProjectMBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ProjectMDProjectMBridge.c; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* ProjectMDProjectMBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDProjectMBridge.h; sourceTree = "<group>"; };
 		AA0000000000000000000017 /* ProjectMDRenderer.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = ProjectMDRenderer.metal; sourceTree = "<group>"; };
+		AA0000000000000000000018 /* ProjectMDPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPreset.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,6 +55,7 @@
 				AA0000000000000000000015 /* ProjectMDProjectMBridge.c */,
 				AA0000000000000000000016 /* ProjectMDProjectMBridge.h */,
 				AA0000000000000000000017 /* ProjectMDRenderer.metal */,
+				AA0000000000000000000018 /* ProjectMDPreset.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -136,6 +139,7 @@
 				AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */,
 				AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */,
 				AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */,
+				AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

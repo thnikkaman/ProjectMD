@@ -7,10 +7,10 @@ struct VertexOut {
 };
 
 struct FrameUniforms {
-    float time;
-    float pulse;
-    float aspect;
-    float unused;
+    float4 timing;
+    float4 motion;
+    float4 pattern;
+    float4 tint;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -35,21 +35,33 @@ fragment float4 projectmd_feedback_fragment(
     sampler frameSampler [[sampler(0)]],
     constant FrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
-    centered.x *= uniforms.aspect;
+    float time = uniforms.timing.x;
+    float pulse = clamp(uniforms.timing.y, 0.0, 1.0);
+    float aspect = uniforms.timing.z;
+    float zoom = uniforms.timing.w;
+    float rotation = uniforms.motion.x;
+    float decay = uniforms.motion.y;
+    float warp = uniforms.motion.z;
+    float ringFrequency = uniforms.motion.w;
+    float ringSpeed = uniforms.pattern.x;
+    float orbitFrequency = uniforms.pattern.y;
+    float orbitSpeed = uniforms.pattern.z;
+
+    centered.x *= aspect;
+    centered *= zoom;
     float radius = length(centered);
     float angle = atan2(centered.y, centered.x);
 
-    float swirl = sin(angle * 4.0 + uniforms.time * 0.9 + radius * 12.0) * 0.004;
+    float swirl = sin(angle * 4.0 + time * rotation + radius * 12.0) * warp;
     float2 sampleUV = in.uv + float2(-centered.y, centered.x) * swirl;
-    float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * 0.985;
+    float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * decay;
 
-    float rings = 0.5 + 0.5 * sin(radius * 26.0 - uniforms.time * 2.2);
-    float orbit = 0.5 + 0.5 * sin(angle * 3.0 - uniforms.time * 1.3);
-    float pulse = clamp(uniforms.pulse, 0.0, 1.0);
+    float rings = 0.5 + 0.5 * sin(radius * ringFrequency - time * ringSpeed);
+    float orbit = 0.5 + 0.5 * sin(angle * orbitFrequency - time * orbitSpeed);
     float3 generated = float3(
-        0.03 + rings * 0.20 + pulse * 0.12,
-        0.08 + orbit * 0.28 + pulse * 0.18,
-        0.18 + (1.0 - rings) * 0.55 + pulse * 0.25
+        uniforms.tint.x + rings * 0.20 + pulse * 0.12,
+        uniforms.tint.y + orbit * 0.28 + pulse * 0.18,
+        uniforms.tint.z + (1.0 - rings) * 0.55 + pulse * 0.25
     );
 
     float blend = 0.18 + pulse * 0.12;

@@ -39,5 +39,13 @@ rg -q 'currentRenderPassDescriptor' "$swift_source" || {
     echo "drawable/pipeline guard contract is missing" >&2
     exit 1
 }
+rg -q 'MemoryLayout<ProjectMDFrameUniforms>\.stride' "$swift_source" || {
+    echo "Metal frame uniform buffer size contract is missing" >&2
+    exit 1
+}
+rg -q 'float4 timing;' "$metal_source" && rg -q 'float4 motion;' "$metal_source" || {
+    echo "Metal preset uniform layout contract is missing" >&2
+    exit 1
+}
 
 echo "ProjectMD renderer checks passed"

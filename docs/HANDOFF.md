@@ -17,7 +17,8 @@
   succeeded for both `iphonesimulator` and `iphoneos` arm64 targets.
 - Renderer checks: `Tools/RendererChecks.sh` compiles the Metal shader into a
   metallib and verifies the three entry points, two-texture feedback contract,
-  texture rotation, drawable resize hook, and guarded render-pass path.
+  texture rotation, drawable resize hook, guarded render-pass path, and the
+  64-byte preset uniform-buffer contract.
 - Build warnings: Xcode reports the existing empty supported-platforms
   destination warning; AppIntents metadata extraction is skipped because the
   target has no AppIntents dependency. Neither blocked compilation.
@@ -42,7 +43,9 @@
 - Renderer: a first Metal-backed feedback preview now runs at a preferred
   60 FPS without audio. It owns two rotating RGBA render textures, a
   fullscreen warp/feedback fragment, and a present pass into the MTKView
-  drawable. It is still not projectM output.
+  drawable. The original bundled `Concentric Feedback` preset supplies
+  time/zoom/rotation/warp/decay/ring/orbit/tint parameters through the Metal
+  uniform block. It is still not projectM output.
 - PCM transport: `ProjectMDPCMLevel.c` uses a C11 atomic float so the audio
   tap can publish RMS level without Swift locks, queues, file I/O, or UI work.
   The Metal renderer reads that level on its display callback.
@@ -52,7 +55,9 @@
   fallback reason `metal-adaptation-not-linked` and the Metal preview path;
   audio was not started for this validation. The latest launch also recorded
   `renderer.metal.resize`, `renderer.metal.resources.ready` with two textures,
-  and a 60-frame cadence event.
+  the preset identifier/version, and a 60-frame cadence event. A clean launch
+  screenshot confirmed the parameterized rings after correcting a 16-byte vs
+  64-byte uniform upload mismatch.
 - Runtime observation: the first Metal preview build showed a black framed
   surface in the simulator. The render-pass clear color was moved before
   encoder creation. The corrected build is installed and the simulator
@@ -70,10 +75,11 @@
 
 ## Exact next continuation point
 
-1. Translate the first legally usable MilkDrop preset subset into Metal
-   uniforms and shader stages behind `ProjectMBridge`.
-2. Add a legally cleared bundled preset and connect it only after the Metal
-   resource lifecycle is proven with those fixtures.
+1. Translate the first projectM/MilkDrop expression subset into Metal
+   uniforms and shader stages behind `ProjectMBridge`, keeping the original
+   Concentric Feedback preset as the fallback fixture.
+2. Add transition and waveform stages only after deterministic shader tests
+   cover their resource lifecycles.
 3. Run on a physical iPhone and record measured frame rate and latency.
 
 ## Not yet verified

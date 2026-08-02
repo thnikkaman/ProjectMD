@@ -364,6 +364,10 @@ struct ContentView: View {
             Text("Playback: \(model.playbackState.rawValue) · Renderer: \(model.rendererState.rawValue)")
                 .font(.footnote.monospaced())
 
+            Text("Preset: Concentric Feedback · Metal subset v1")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
             Button("Start proof of concept") {
                 model.startProofOfConcept()
             }
@@ -426,6 +430,7 @@ struct MetalVisualizerView: UIViewRepresentable {
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private let levelProvider: PCMLevelProvider
     private let diagnostics: ProjectMDDiagnostics
+    private let preset: ProjectMDPreset
     private var commandQueue: MTLCommandQueue?
     private var feedbackPipeline: MTLRenderPipelineState?
     private var presentPipeline: MTLRenderPipelineState?
@@ -436,9 +441,14 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var phase = 0.0
     private var frameCount = 0
 
-    init(levelProvider: PCMLevelProvider, diagnostics: ProjectMDDiagnostics) {
+    init(
+        levelProvider: PCMLevelProvider,
+        diagnostics: ProjectMDDiagnostics,
+        preset: ProjectMDPreset = .concentricFeedback
+    ) {
         self.levelProvider = levelProvider
         self.diagnostics = diagnostics
+        self.preset = preset
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
@@ -489,8 +499,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let pulse = max(animatedPulse, audioPulse)
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]
-        var uniforms = SIMD4<Float>(Float(phase), Float(pulse),
-                                     Float(view.drawableSize.width / max(view.drawableSize.height, 1)), 0)
+        var uniforms = preset.frameUniforms(
+            time: Float(phase),
+            pulse: Float(pulse),
+            aspect: Float(view.drawableSize.width / max(view.drawableSize.height, 1))
+        )
 
         let feedbackDescriptor = MTLRenderPassDescriptor()
         feedbackDescriptor.colorAttachments[0].texture = writeTexture
@@ -503,7 +516,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.setRenderPipelineState(feedbackPipeline)
         feedbackEncoder.setFragmentTexture(readTexture, index: 0)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
-        feedbackEncoder.setFragmentBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        feedbackEncoder.setFragmentBytes(
+            &uniforms,
+            length: MemoryLayout<ProjectMDFrameUniforms>.stride,
+            index: 0
+        )
         feedbackEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         feedbackEncoder.endEncoding()
 
@@ -525,7 +542,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             diagnostics.record(event: "renderer.metal.resources.ready", fields: [
                 "textures": "2",
                 "width": String(Int(view.drawableSize.width)),
-                "height": String(Int(view.drawableSize.height))
+                "height": String(Int(view.drawableSize.height)),
+                "preset": preset.identifier,
+                "preset_version": String(preset.version)
             ])
         } else if frameCount % 60 == 0 {
             diagnostics.record(event: "renderer.metal.frame", fields: [

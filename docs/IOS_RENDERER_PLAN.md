@@ -12,6 +12,9 @@ separate boundaries:
    textures, a fullscreen warp fragment, and a final present pass. It can run
    without starting audio; the PCM level remains an optional input until the
    audio phase is resumed.
+3. `ProjectMDPreset` supplies the original bundled `Concentric Feedback`
+   parameter set. Its time, zoom, rotation, warp, decay, ring, orbit, and tint
+   values are uploaded through a 64-byte Metal uniform block.
 
 ## Upstream-to-Metal mapping
 
