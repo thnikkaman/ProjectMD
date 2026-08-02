@@ -551,18 +551,6 @@ final class PCMAdapter: PCMLevelProvider {
         let sampleRate = Float(buffer.format.sampleRate)
         guard sampleRate > 0 else { return }
 
-        let bassOmega = 2 * Float.pi * 220 / sampleRate
-        let midOmega = 2 * Float.pi * 880 / sampleRate
-        let trebleOmega = 2 * Float.pi * 3520 / sampleRate
-        let bassCoefficient = 2 * cos(bassOmega)
-        let midCoefficient = 2 * cos(midOmega)
-        let trebleCoefficient = 2 * cos(trebleOmega)
-        var bassPrevious: Float = 0
-        var bassPreviousPrevious: Float = 0
-        var midPrevious: Float = 0
-        var midPreviousPrevious: Float = 0
-        var treblePrevious: Float = 0
-        var treblePreviousPrevious: Float = 0
         var sumOfSquares: Float = 0
         var monoSamples = [Float](repeating: 0, count: frameCount)
         for frame in 0..<frameCount {
@@ -578,24 +566,6 @@ final class PCMAdapter: PCMLevelProvider {
             }
             monoSample /= Float(channelCount)
             monoSamples[frame] = monoSample
-
-            // Window the analysis block to reduce spectral leakage between
-            // the three diagnostic bands. Keep the unwindowed sample for RMS
-            // so the overall level remains comparable to Resonance.
-            let window = frameCount > 1
-                ? 0.5 - 0.5 * cos(2 * Float.pi * Float(frame) / Float(frameCount - 1))
-                : 1
-            let analysisSample = monoSample * window
-
-            let bassCurrent = analysisSample + bassCoefficient * bassPrevious - bassPreviousPrevious
-            bassPreviousPrevious = bassPrevious
-            bassPrevious = bassCurrent
-            let midCurrent = analysisSample + midCoefficient * midPrevious - midPreviousPrevious
-            midPreviousPrevious = midPrevious
-            midPrevious = midCurrent
-            let trebleCurrent = analysisSample + trebleCoefficient * treblePrevious - treblePreviousPrevious
-            treblePreviousPrevious = treblePrevious
-            treblePrevious = trebleCurrent
         }
         let divisor = Float(max(1, samplesPerBuffer * bufferCount))
         let rms = sqrt(sumOfSquares / divisor)
@@ -640,17 +610,16 @@ final class PCMAdapter: PCMLevelProvider {
         spectrumLock.lock()
         spectrum = spectrumSnapshot
         spectrumLock.unlock()
-        func normalizedPower(_ previous: Float, _ previousPrevious: Float, coefficient: Float) -> Float {
-            let power = max(previous * previous + previousPrevious * previousPrevious
-                - coefficient * previous * previousPrevious, 0)
-            return min(max(sqrt(power) * 4.0 / Float(frameCount), 0), 1)
-        }
         projectmd_pcm_level_write(levelStore, rms)
+        func peakLevel(in range: ClosedRange<Int>) -> Float {
+            let peak = range.reduce(Float(0)) { max($0, spectrumSnapshot[$1]) }
+            return min(max(peak, 0), 1)
+        }
         projectmd_pcm_level_write_bands(
             levelStore,
-            normalizedPower(bassPrevious, bassPreviousPrevious, coefficient: bassCoefficient),
-            normalizedPower(midPrevious, midPreviousPrevious, coefficient: midCoefficient),
-            normalizedPower(treblePrevious, treblePreviousPrevious, coefficient: trebleCoefficient)
+            peakLevel(in: 0...20),
+            peakLevel(in: 21...45),
+            peakLevel(in: 46...63)
         )
     }
 }

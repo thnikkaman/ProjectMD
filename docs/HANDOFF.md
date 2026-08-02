@@ -617,6 +617,9 @@ actually integrated.
 - Iteration 6 keeps a 24-frame spectrum history texture. Volumetric and plasma
   families sample recent frequency energy to create temporal spectral trails,
   extending reactivity beyond the current PCM analysis block.
+- Iteration 7 derives the visible bass, mid, and treble levels from the same
+  64-bin log-spaced spectrum used by the renderer. This removes short-buffer
+  Goertzel leakage that could make a midrange test tone appear bass-dominant.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

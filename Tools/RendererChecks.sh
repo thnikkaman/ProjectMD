@@ -87,8 +87,8 @@ rg -q 'plasmaPipeline' "$swift_source" && rg -q 'usesPlasmaFamily' "$swift_sourc
   echo "plasma render-family pipeline contract is missing" >&2
   exit 1
 }
-rg -q 'normalizedPower' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
-    echo "three-band PCM analysis contract is missing" >&2
+rg -q 'peakLevel' "$swift_source" && rg -q 'spectrumSnapshot' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
+    echo "spectrum-derived three-band PCM analysis contract is missing" >&2
     exit 1
 }
 rg -q 'buffer\.format\.isInterleaved' "$swift_source" && rg -q 'buffer\.format\.channelCount' "$swift_source" && rg -q 'samplesPerBuffer' "$swift_source" || {
