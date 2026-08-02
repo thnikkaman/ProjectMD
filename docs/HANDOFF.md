@@ -686,10 +686,12 @@ actually integrated.
   successful renderer/backend readiness, preset transitions, and generated-tone
   startup; no actionable failure or pipeline error was found in the reviewed
   tail/current run.
-- ProjectMD bundles 9,795 Cream of the Crop `.milk` presets and the built-in
-  rotation enumerates that downloaded library recursively. Previous/next wraps
-  across the full library; generated authored presets are no longer in the
-  built-in list. The separate `100-square` projectM parser fixture remains
+- ProjectMD bundles 9,795 Cream of the Crop `.milk` presets, but the current
+  manual rotation is intentionally focused to 12 representative files: one
+  for each render family, one shape-code case, and two equation-heavy
+  performance cases. The full library remains bundled and can be restored to
+  rotation by removing the focused filter. Previous/next wraps across the
+  focused set; the separate `100-square` projectM parser fixture remains
   importable for focused testing.
 - Standard MilkDrop wave/echo scalar values now influence the translated
   renderer. A bounded parser evaluates a useful per-frame subset (`zoom`,

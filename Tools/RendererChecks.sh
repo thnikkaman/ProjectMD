@@ -146,6 +146,10 @@ rg -q 'CreamOfTheCrop' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -
     echo "preset-selection contract is missing" >&2
     exit 1
 }
+rg -q 'focusedRelativePaths' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'return choices.filter' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+    echo "focused preset rotation contract is missing" >&2
+    exit 1
+}
 rg -q 'pixelEquationCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'motionVectorCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'importedWaveMode' "$repo_root/Sources/ProjectMDPreset.swift" || {
     echo "downloaded-preset render-family classification contract is missing" >&2
     exit 1

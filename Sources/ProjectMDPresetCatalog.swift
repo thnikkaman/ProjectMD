@@ -6,6 +6,24 @@ import simd
 /// `[preset00]` scalar fields; arbitrary equations and shaders remain a future
 /// parser phase. Resource I/O never occurs in the renderer or audio callback.
 enum ProjectMDPresetCatalog {
+    // Focused validation rotation. The complete downloaded library remains in
+    // the app bundle; this smaller set keeps manual testing actionable while
+    // the imported compatibility layer is still being expanded.
+    private static let focusedRelativePaths: Set<String> = [
+        "! Transition/Fast transition to black - levels effect === Goody's Lightning (ps 2-0) --- Isosceles edit.milk",
+        "! Transition/Slow transition to black - gas effect + zoom in + orange filter === Tripgnosis - FlameOrb --- Isosceles edit.milk",
+        "! Transition/Slow transition to black - gas effect + zoom out === amandio c - magnetosphere --- Isosceles edit.milk",
+        "Dancer/Aurora/$$$ Royal - Mashup (257).milk",
+        "Dancer/Blobby Mirror/AdamFX 2 Geiss - Mash-Up Sphere Xibit Graffiti Warp me Oval Interprise.milk",
+        "Dancer/Blobby Mirror/Bdrv et AL Aderrasi - Accelerator (Orbital Migraine) bdvr xxx2_1 - mrt sth.milk",
+        "Dancer/Comet Mirror/226.milk",
+        "Dancer/Comet Mirror/242 gonskin.milk",
+        "Dancer/Glowsticks Mirror/209.milk",
+        "Dancer/Glowsticks Mirror/258.milk",
+        "Dancer/Glowsticks/EoS - glowsticks v2 06 trigger (+Krash's beat code) .milk",
+        "Fractal/Core/Zylot - Crystal Ball (Magical Reaction Mix).milk"
+    ]
+
     private final class PresetBox: NSObject {
         let value: ProjectMDPreset
 
@@ -24,7 +42,7 @@ enum ProjectMDPresetCatalog {
               let enumerator = FileManager.default.enumerator(
                 at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
               ) else { return [] }
-        return enumerator.compactMap { item in
+        let choices: [ProjectMDPresetChoice] = enumerator.compactMap { item -> ProjectMDPresetChoice? in
             guard let url = item as? URL, url.pathExtension.lowercased() == "milk" else { return nil }
             let relativePath = url.path.replacingOccurrences(of: root.path + "/", with: "")
             return ProjectMDPresetChoice(
@@ -34,6 +52,10 @@ enum ProjectMDPresetCatalog {
                 fallback: .concentricFeedback
             )
         }.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+        return choices.filter { choice in
+            let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
+            return focusedRelativePaths.contains(relativePath)
+        }
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {
