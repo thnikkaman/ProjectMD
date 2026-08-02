@@ -109,6 +109,10 @@ rg -q 'Give every catalog entry a stable identity' "$repo_root/Sources/ProjectMD
     echo "preset boundary identity contract is missing" >&2
     exit 1
 }
+rg -q 'parsedPresetCache' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'cachedPreset\(url:' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+    echo "catalog preset parse cache contract is missing" >&2
+    exit 1
+}
 [[ -d "$repo_root/Resources/Presets/CreamOfTheCrop" ]] && find "$repo_root/Resources/Presets/CreamOfTheCrop" -type f -name '*.milk' -print -quit | grep -q . || {
     echo "Cream of the Crop preset catalog is missing" >&2
     exit 1

@@ -6,6 +6,19 @@ import simd
 /// `[preset00]` scalar fields; arbitrary equations and shaders remain a future
 /// parser phase. Resource I/O never occurs in the renderer or audio callback.
 enum ProjectMDPresetCatalog {
+    private final class PresetBox: NSObject {
+        let value: ProjectMDPreset
+
+        init(_ value: ProjectMDPreset) {
+            self.value = value
+        }
+    }
+
+    // SwiftUI can request the active preset during frequent renderer-stat
+    // invalidations. Cache catalog parsing after the first use so disk I/O
+    // never repeats on that hot path.
+    private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
+
     static func choices() -> [ProjectMDPresetChoice] {
         var choices = [
             ProjectMDPresetChoice(id: "concentricFeedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
@@ -52,6 +65,18 @@ enum ProjectMDPresetCatalog {
         return ProjectMDPreset(values: values, fallback: fallback)
     }
 
+    static func cachedPreset(url: URL, fallback: ProjectMDPreset) -> ProjectMDPreset? {
+        let key = url as NSURL
+        if let cached = parsedPresetCache.object(forKey: key) {
+            return cached.value
+        }
+        guard let parsed = preset(url: url, fallback: fallback) else {
+            return nil
+        }
+        parsedPresetCache.setObject(PresetBox(parsed), forKey: key)
+        return parsed
+    }
+
     private static func parse(_ text: String) -> [String: String]? {
         var values: [String: String] = [:]
         var inPresetSection = false
@@ -90,7 +115,7 @@ struct ProjectMDPresetChoice: Identifiable {
     }
 
     var preset: ProjectMDPreset {
-        guard let url, let parsed = ProjectMDPresetCatalog.preset(url: url, fallback: fallback) else {
+        guard let url, let parsed = ProjectMDPresetCatalog.cachedPreset(url: url, fallback: fallback) else {
             return fallback
         }
         // Give every catalog entry a stable identity even when the source file

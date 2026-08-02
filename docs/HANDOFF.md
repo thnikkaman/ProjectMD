@@ -391,6 +391,13 @@ actually integrated.
 
 ## Latest checkpoint — 2026-08-02
 
+- Follow-up performance fix: catalog `.milk` files are now parsed once and
+  retained in an `NSCache`. Previously, every SwiftUI renderer-stat update
+  could synchronously reread and parse the active preset, producing a visible
+  burst of cumulative drops before a preset transition appeared.
+- Follow-up validation passed: `Tools/RendererChecks.sh`, source diff review,
+  unsigned Debug simulator build, and simulator installation. The physical
+  device was not launched or updated.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
