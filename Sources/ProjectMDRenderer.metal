@@ -182,10 +182,14 @@ fragment float4 projectmd_waveform_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0);
+    float bandEnergy = bass * 0.45 + mid * 0.35 + treble * 0.20;
+    float spectrumGain = mix(1.0, 0.62 + bandEnergy * 1.35, spectrumMode);
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
-        + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y;
+        + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y * spectrumGain;
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
-        + cos(angle * 7.0) * mid * 4.0)) * (0.55 + uniforms.wave.y * 0.35);
+        + cos(angle * 7.0) * mid * 4.0))
+        * (0.55 + uniforms.wave.y * 0.35) * spectrumGain;
     float2 waveOffset = (uniforms.stages.zw - 0.5) * 2.0;
     float positionedRadius = length(centered - waveOffset * 0.16);
     float thickness = mix(1.0, 1.65, clamp(uniforms.options.z, 0.0, 1.0));

@@ -487,6 +487,10 @@ actually integrated.
   waveform mask. The built-in Dotted Wave fixture exercises that mode.
 - MilkDrop `bDrawThick`/`wave_thick` is now parsed and widens waveform strokes.
   The built-in Thick Wave fixture exercises that mode.
+- MilkDrop `bSpectrum`/`wave_spectrum` is now parsed as a bounded three-band
+  spectrum approximation using the live bass/mid/treble analyzer values. The
+  built-in Spectrum Wave fixture exercises that mode; full FFT-bin spectrum
+  transport remains a later analyzer milestone.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

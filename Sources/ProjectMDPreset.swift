@@ -27,6 +27,7 @@ struct ProjectMDPreset {
     let waveAdditive: Float
     let waveDots: Float
     let waveThick: Float
+    let waveSpectrum: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -55,6 +56,7 @@ struct ProjectMDPreset {
         waveAdditive: Float = 0,
         waveDots: Float = 0,
         waveThick: Float = 0,
+        waveSpectrum: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -82,6 +84,7 @@ struct ProjectMDPreset {
         self.waveAdditive = waveAdditive
         self.waveDots = waveDots
         self.waveThick = waveThick
+        self.waveSpectrum = waveSpectrum
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -115,6 +118,7 @@ struct ProjectMDPreset {
         waveAdditive = flag(fallback.waveAdditive, "bAdditive", "wave_additive")
         waveDots = flag(fallback.waveDots, "bUseDots", "wave_dots")
         waveThick = flag(fallback.waveThick, "bDrawThick", "wave_thick")
+        waveSpectrum = flag(fallback.waveSpectrum, "bSpectrum", "wave_spectrum")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -272,6 +276,27 @@ struct ProjectMDPreset {
         echoAlpha: 0.24
     )
 
+    static let spectrumWave = ProjectMDPreset(
+        identifier: "projectmd.spectrum-wave",
+        displayName: "Spectrum Wave",
+        version: 1,
+        zoom: 1.00,
+        rotation: 0.18,
+        decay: 0.975,
+        warp: 0.006,
+        ringFrequency: 27.0,
+        ringSpeed: 1.0,
+        orbitFrequency: 4.0,
+        orbitSpeed: 1.5,
+        tint: SIMD4<Float>(0.03, 0.11, 0.20, 1.0),
+        waveAlpha: 0.46,
+        waveScale: 1.7,
+        waveX: 0.50,
+        waveY: 0.50,
+        waveSpectrum: 1.0,
+        echoAlpha: 0.20
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -308,7 +333,7 @@ struct ProjectMDPreset {
                 max(ringFrequency, 1), ringSpeed,
                 max(orbitFrequency, 1), orbitSpeed
             ),
-            options: SIMD4<Float>(waveAdditive, waveDots, waveThick, 0)
+            options: SIMD4<Float>(waveAdditive, waveDots, waveThick, waveSpectrum)
         )
     }
 
@@ -343,6 +368,7 @@ struct ProjectMDPreset {
             waveAdditive: waveAdditive,
             waveDots: waveDots,
             waveThick: waveThick,
+            waveSpectrum: waveSpectrum,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )

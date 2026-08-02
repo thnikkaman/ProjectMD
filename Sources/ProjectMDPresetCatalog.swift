@@ -37,7 +37,8 @@ enum ProjectMDPresetCatalog {
             ),
             ProjectMDPresetChoice(id: "additiveWave", displayName: "Additive Wave", fallback: .additiveWave),
             ProjectMDPresetChoice(id: "dottedWave", displayName: "Dotted Wave", fallback: .dottedWave),
-            ProjectMDPresetChoice(id: "thickWave", displayName: "Thick Wave", fallback: .thickWave)
+            ProjectMDPresetChoice(id: "thickWave", displayName: "Thick Wave", fallback: .thickWave),
+            ProjectMDPresetChoice(id: "spectrumWave", displayName: "Spectrum Wave", fallback: .spectrumWave)
         ]
     }
 
@@ -137,6 +138,7 @@ struct ProjectMDPresetChoice: Identifiable {
             waveAdditive: parsed.waveAdditive,
             waveDots: parsed.waveDots,
             waveThick: parsed.waveThick,
+            waveSpectrum: parsed.waveSpectrum,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations
