@@ -10,10 +10,11 @@ Last updated: 2026-08-02
 - Host used for scaffold: SaiyanServer, Windows.
 - Mac checkout: `/Users/brian/ProjectMD` on `main`, cloned from
   `https://github.com/thnikkaman/ProjectMD.git`.
-- Repository state: first local iOS app target, diagnostics logger, pinned
-  projectM source, AVAudioEngine PCM source, adapter, C-compatible bridge seam,
-  and the first translated Metal MilkDrop subset are implemented locally. The
-  current changes are uncommitted.
+- Repository state: standalone iOS visualizer harness with the translated
+  Metal MilkDrop subset, persisted imported presets, the official Cream of the
+  Crop catalog, bounded per-frame equation support, and a channel-safe PCM
+  analyzer aligned with Resonance. The current iteration is ready to commit
+  and push from the ProjectMD feature branch.
 - Toolchain evidence: Xcode 26.6 (17F113), Swift 6.3.3, deployment target
   iOS 17.0, Swift language mode 5.0.
 - Validation evidence: `xcodebuild -list` succeeded; unsigned Debug builds
@@ -231,6 +232,71 @@ Last updated: 2026-08-02
   Renderer checks, simulator and physical-device-target Debug builds, diff
   validation, and simulator installation passed; the app was not launched
   automatically.
+- External-preset iteration: the shell can now import a user-selected `.milk`
+  file, parse the supported scalar subset immediately, and return to the
+  built-in catalog with **Use built-in**. Unsupported equations, shaders, and
+  malformed files fail safely without touching playback. Renderer checks,
+  simulator and physical-device-target Debug builds, diff validation, and
+  simulator installation passed; the app was not launched automatically.
+- Importer-regression fix: audio-file and `.milk` selection now share one routed
+  SwiftUI file importer. Each button selects its route before presentation, so
+  adding preset import no longer disables audio-file selection. Renderer
+  checks, simulator and physical-device-target Debug builds, diff validation,
+  and simulator installation passed; the app was not launched automatically.
+- Importer-route fix: the shared picker now retains an explicit audio/preset
+  route through SwiftUI dismissal and clears it only after completion processes
+  the result. This prevents an imported `.milk` file from being assigned as the
+  selected audio file. Renderer checks, simulator and physical-device-target
+  Debug builds, diff validation, and simulator installation passed; the app was
+  not launched automatically.
+- Importer-presentation fix: picker presentation now uses a normal resettable
+  Boolean, while the audio/preset route is stored separately until completion.
+  This allows both buttons to present the picker repeatedly. Renderer checks,
+  simulator and physical-device-target Debug builds, diff validation, and
+  simulator installation passed; the app was not launched automatically.
+- Imported-preset activation fix: the Metal renderer coordinator now receives
+  preset changes after the view is created, so imported scalar parameters are
+  applied to the live visualization. Imported presets remain active and keep
+  their **Imported: filename.milk** status; built-in auto-cycle and the built-in
+  preset picker are suspended until **Use built-in** is selected. Renderer
+  checks and simulator/device-target builds remain the required validation.
+- Imported-preset persistence iteration: a selected `.milk` file is copied to
+  app-owned Application Support storage and restored on relaunch. **Use
+  built-in** removes the saved import and returns to the persisted built-in
+  selection. The saved file contains no credentials or authenticated URLs.
+- MilkDrop wave/echo scalar iteration: the translated subset now imports and
+  applies `fWaveAlpha`, `fWaveScale`, `fVideoEchoAlpha`, and `fVideoEchoZoom`
+  to waveform intensity/scale and feedback sampling. Equations, custom shaders,
+  and per-frame expressions remain outside this scalar phase.
+- Preset-catalog iteration: the official projectM-visualizer Cream of the Crop
+  repository was downloaded as 9,795 `.milk` files and added as a bundled folder
+  resource. The UI now exposes one active preset with Previous and Next controls
+  instead of a segmented three-preset picker. Preset IDs and the current choice
+  remain persisted; the catalog still uses only the currently selected file's
+  supported scalar subset, so equations and shaders are future renderer work.
+- Preset-loop fix: manual Previous/Next and timed auto-cycle now share an
+  explicit wrapped navigation helper. The last catalog entry returns to the
+  first, the first returns to the last, and a favorites subset wraps within its
+  own filtered sequence even when the restored selection is not in that subset.
+- Preset-boundary identity fix: catalog-loaded presets now receive a stable
+  per-file renderer identifier and the UI shows the active `N of total`
+  position. This prevents first/last entries that share fallback metadata from
+  appearing visually stuck at the wrap boundary.
+- Scalar-diversity iteration: standard MilkDrop wave scale and video-echo
+  values now derive ring frequency/speed and orbit frequency/speed when a file
+  lacks ProjectMD-specific fields. This makes catalog entries visibly distinct
+  without pretending that their equations or custom shaders are executed.
+- Per-frame equation iteration: the translated Metal path now evaluates a
+  bounded arithmetic/function subset (`+`, `-`, `*`, `/`, `sin`, `cos`, `abs`,
+  `tan`) for common `per_frame_*` assignments targeting zoom, rotation, warp,
+  decay, and wave RGB. Values are evaluated from time and analyzer bands on
+  each render frame; custom shaders and unsupported equation constructs remain
+  deferred.
+- Resonance audio-alignment iteration: ProjectMD's PCM tap now follows the
+  same channel-safe RMS approach as Resonance's `GaplessAudioEngine` meter,
+  averaging all channels correctly for interleaved and non-interleaved float
+  buffers. Its three Goertzel bands remain as an additional visualization
+  signal; file sample rate and channel layout are taken from each tap buffer.
 - Preset-persistence iteration: the selected preset raw value is stored with
   `@AppStorage("projectmd.selectedPreset")` and restored safely to Concentric
   Feedback when absent or invalid. Renderer recreation still leaves playback,
@@ -322,3 +388,25 @@ actually integrated.
 - audio-session behavior
 - preset licensing for redistribution
 - App Store compliance
+
+## Latest checkpoint — 2026-08-02
+
+- ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
+  three authored fallback presets. The active preset is selected with
+  previous/next controls, wraps at both ends, and uses stable catalog
+  identities so duplicate filenames do not corrupt selection state.
+- Standard MilkDrop wave/echo scalar values now influence the translated
+  renderer. A bounded parser evaluates a useful per-frame subset (`zoom`,
+  `rot`, `warp`, `decay`, and wave color targets) with `time`, `bass`, `mid`,
+  `treb`, and `frame` variables. Unsupported full MilkDrop shader/equation
+  features remain intentionally outside this harness.
+- The audio analyzer now follows Resonance's channel-safe RMS convention:
+  interleaved and non-interleaved buffers are handled, all channels contribute
+  to the level, and the actual tap sample rate drives the Goertzel bands.
+- Validation passed: `Tools/RendererChecks.sh`, source whitespace/diff review,
+  unsigned Debug simulator build, and simulator installation. The physical
+  device was not launched or updated.
+- Exact continuation point: commit and push this checkpoint, then manually
+  test catalog wraparound, scalar/per-frame motion, and MP3/FLAC playback with
+  Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior
+  is proven; do not modify Resonance as part of this iteration.

@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 /// Original, bundled renderer parameters. This is a Metal adaptation fixture,
@@ -15,6 +16,11 @@ struct ProjectMDPreset {
     let orbitFrequency: Float
     let orbitSpeed: Float
     let tint: SIMD4<Float>
+    let waveAlpha: Float
+    let waveScale: Float
+    let echoAlpha: Float
+    let echoZoom: Float
+    let frameEquations: [ProjectMDFrameEquation]
 
     init(
         identifier: String,
@@ -28,7 +34,12 @@ struct ProjectMDPreset {
         ringSpeed: Float,
         orbitFrequency: Float,
         orbitSpeed: Float,
-        tint: SIMD4<Float>
+        tint: SIMD4<Float>,
+        waveAlpha: Float = 0.24,
+        waveScale: Float = 1.0,
+        echoAlpha: Float = 0.0,
+        echoZoom: Float = 1.0,
+        frameEquations: [ProjectMDFrameEquation] = []
     ) {
         self.identifier = identifier
         self.displayName = displayName
@@ -42,6 +53,11 @@ struct ProjectMDPreset {
         self.orbitFrequency = orbitFrequency
         self.orbitSpeed = orbitSpeed
         self.tint = tint
+        self.waveAlpha = waveAlpha
+        self.waveScale = waveScale
+        self.echoAlpha = echoAlpha
+        self.echoZoom = echoZoom
+        self.frameEquations = frameEquations
     }
 
     init(values: [String: String], fallback: ProjectMDPreset) {
@@ -61,16 +77,31 @@ struct ProjectMDPreset {
         rotation = aliasedNumber(fallback.rotation, "rotation", "rot")
         decay = aliasedNumber(fallback.decay, "decay", "fDecay", "fdecay")
         warp = aliasedNumber(fallback.warp, "warp")
-        ringFrequency = number("ring_frequency", fallback.ringFrequency)
-        ringSpeed = number("ring_speed", fallback.ringSpeed)
-        orbitFrequency = number("orbit_frequency", fallback.orbitFrequency)
-        orbitSpeed = number("orbit_speed", fallback.orbitSpeed)
+        waveAlpha = aliasedNumber(fallback.waveAlpha, "wave_alpha", "fWaveAlpha")
+        waveScale = aliasedNumber(fallback.waveScale, "wave_scale", "fWaveScale")
+        echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
+        echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
+        // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
+        // Derive stable motion from their wave/echo scalars so catalog entries
+        // remain visibly distinct before equation/shader execution exists.
+        let derivedRingFrequency = min(max(waveScale * 28, 8), 64)
+        let derivedRingSpeed = abs(rotation) > 0.001 ? rotation * 5 : 1.2 + echoAlpha * 2
+        let derivedOrbitFrequency = min(max(2 + waveScale * 0.5 + (echoZoom - 1) * 2, 1), 8)
+        let derivedOrbitSpeed = abs(rotation) > 0.001 ? -rotation * 3 : -1.0 - echoAlpha
+        ringFrequency = number("ring_frequency", derivedRingFrequency)
+        ringSpeed = number("ring_speed", derivedRingSpeed)
+        orbitFrequency = number("orbit_frequency", derivedOrbitFrequency)
+        orbitSpeed = number("orbit_speed", derivedOrbitSpeed)
         tint = SIMD4<Float>(
             aliasedNumber(fallback.tint.x, "tint_r", "wave_r"),
             aliasedNumber(fallback.tint.y, "tint_g", "wave_g"),
             aliasedNumber(fallback.tint.z, "tint_b", "wave_b"),
             fallback.tint.w
         )
+        frameEquations = values
+            .filter { $0.key.lowercased().hasPrefix("per_frame_") }
+            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+            .compactMap { ProjectMDFrameEquation(source: $0.value) }
     }
 
     static let concentricFeedback = ProjectMDPreset(
@@ -142,7 +173,39 @@ struct ProjectMDPreset {
             motion: SIMD4<Float>(zoom, rotation, decay, warp),
             center: SIMD4<Float>(0.5, 0.5, 0, 0),
             color: SIMD4<Float>(tint.x, tint.y, tint.z, 0.24),
+            wave: SIMD4<Float>(
+                min(max(waveAlpha, 0), 1),
+                min(max(waveScale, 0.1), 4),
+                min(max(echoAlpha, 0), 1),
+                min(max(echoZoom, 0.5), 2)
+            ),
             stages: SIMD4<Float>(min(max(transition, 0), 1), 1, 0, 0)
+        )
+    }
+
+    func animated(time: Float, bass: Float, mid: Float, treble: Float) -> ProjectMDPreset {
+        guard !frameEquations.isEmpty else { return self }
+        var values: [ProjectMDFrameTarget: Float] = [
+            .zoom: zoom, .rotation: rotation, .warp: warp, .decay: decay,
+            .waveRed: tint.x, .waveGreen: tint.y, .waveBlue: tint.z
+        ]
+        let variables: [String: Float] = [
+            "time": time, "bass": bass, "mid": mid, "treb": treble,
+            "treble": treble, "frame": time * 60
+        ]
+        for equation in frameEquations {
+            let result = equation.expression.evaluate(variables: variables, fields: values)
+            values[equation.target] = min(max(result, -8), 8)
+        }
+        return ProjectMDPreset(
+            identifier: identifier, displayName: displayName, version: version,
+            zoom: values[.zoom] ?? zoom, rotation: values[.rotation] ?? rotation,
+            decay: values[.decay] ?? decay, warp: values[.warp] ?? warp,
+            ringFrequency: ringFrequency, ringSpeed: ringSpeed,
+            orbitFrequency: orbitFrequency, orbitSpeed: orbitSpeed,
+            tint: SIMD4<Float>(values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y, values[.waveBlue] ?? tint.z, tint.w),
+            waveAlpha: waveAlpha, waveScale: waveScale, echoAlpha: echoAlpha,
+            echoZoom: echoZoom, frameEquations: frameEquations
         )
     }
 }
@@ -159,5 +222,183 @@ struct ProjectMDMilkdropFrameUniforms {
     var motion: SIMD4<Float>
     var center: SIMD4<Float>
     var color: SIMD4<Float>
+    var wave: SIMD4<Float>
     var stages: SIMD4<Float>
+}
+
+enum ProjectMDFrameTarget: Hashable {
+    case zoom, rotation, warp, decay, waveRed, waveGreen, waveBlue
+
+    init?(name: String) {
+        switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "zoom": self = .zoom
+        case "rot", "rotation": self = .rotation
+        case "warp": self = .warp
+        case "fdecay", "decay": self = .decay
+        case "wave_r": self = .waveRed
+        case "wave_g": self = .waveGreen
+        case "wave_b": self = .waveBlue
+        default: return nil
+        }
+    }
+}
+
+struct ProjectMDFrameEquation {
+    let target: ProjectMDFrameTarget
+    let expression: ProjectMDExpression
+
+    init?(source: String) {
+        let parts = source.split(separator: "=", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let target = ProjectMDFrameTarget(name: parts[0]),
+              let expression = ProjectMDExpression(source: parts[1]) else { return nil }
+        self.target = target
+        self.expression = expression
+    }
+}
+
+struct ProjectMDExpression {
+    private let root: ProjectMDExpressionNode
+
+    init?(source: String) {
+        var parser = ProjectMDExpressionParser(source: source)
+        guard let root = parser.parse(), parser.isAtEnd else { return nil }
+        self.root = root
+    }
+
+    func evaluate(variables: [String: Float], fields: [ProjectMDFrameTarget: Float]) -> Float {
+        root.evaluate(variables: variables, fields: fields)
+    }
+}
+
+private indirect enum ProjectMDExpressionNode {
+    case number(Float)
+    case variable(String)
+    case unary(Character, ProjectMDExpressionNode)
+    case binary(Character, ProjectMDExpressionNode, ProjectMDExpressionNode)
+    case function(String, ProjectMDExpressionNode)
+
+    func evaluate(variables: [String: Float], fields: [ProjectMDFrameTarget: Float]) -> Float {
+        switch self {
+        case .number(let value): return value
+        case .variable(let name):
+            if let value = variables[name] { return value }
+            if let target = ProjectMDFrameTarget(name: name) { return fields[target] ?? 0 }
+            return 0
+        case .unary(let op, let value):
+            let result = value.evaluate(variables: variables, fields: fields)
+            return op == "-" ? -result : result
+        case .binary(let op, let left, let right):
+            let lhs = left.evaluate(variables: variables, fields: fields)
+            let rhs = right.evaluate(variables: variables, fields: fields)
+            switch op {
+            case "+": return lhs + rhs
+            case "-": return lhs - rhs
+            case "*": return lhs * rhs
+            case "/": return abs(rhs) < 0.00001 ? lhs : lhs / rhs
+            default: return lhs
+            }
+        case .function(let name, let value):
+            let argument = value.evaluate(variables: variables, fields: fields)
+            switch name {
+            case "sin": return sin(argument)
+            case "cos": return cos(argument)
+            case "abs": return abs(argument)
+            case "tan": return tan(argument)
+            default: return argument
+            }
+        }
+    }
+}
+
+private struct ProjectMDExpressionParser {
+    private enum Token { case number(Float), identifier(String), op(Character), left, right }
+    private let tokens: [Token]
+    private var index = 0
+
+    var isAtEnd: Bool { index == tokens.count }
+
+    init(source: String) {
+        var output: [Token] = []
+        var chars = Array(source.lowercased())
+        var position = 0
+        while position < chars.count {
+            let character = chars[position]
+            if character.isWhitespace { position += 1; continue }
+            if character.isNumber || character == "." {
+                let start = position
+                position += 1
+                while position < chars.count && (chars[position].isNumber || chars[position] == ".") { position += 1 }
+                if let value = Float(String(chars[start..<position])) { output.append(.number(value)) }
+                continue
+            }
+            if character.isLetter || character == "_" {
+                let start = position
+                position += 1
+                while position < chars.count && (chars[position].isLetter || chars[position].isNumber || chars[position] == "_") { position += 1 }
+                output.append(.identifier(String(chars[start..<position])))
+                continue
+            }
+            if "+-*/".contains(character) { output.append(.op(character)) }
+            else if character == "(" { output.append(.left) }
+            else if character == ")" { output.append(.right) }
+            position += 1
+        }
+        tokens = output
+    }
+
+    mutating func parse() -> ProjectMDExpressionNode? { parseAdditive() }
+
+    private mutating func parseAdditive() -> ProjectMDExpressionNode? {
+        guard var node = parseMultiplicative() else { return nil }
+        while let op = matchOperator(["+", "-"]) {
+            guard let rhs = parseMultiplicative() else { return nil }
+            node = .binary(op, node, rhs)
+        }
+        return node
+    }
+
+    private mutating func parseMultiplicative() -> ProjectMDExpressionNode? {
+        guard var node = parseUnary() else { return nil }
+        while let op = matchOperator(["*", "/"]) {
+            guard let rhs = parseUnary() else { return nil }
+            node = .binary(op, node, rhs)
+        }
+        return node
+    }
+
+    private mutating func parseUnary() -> ProjectMDExpressionNode? {
+        if let op = matchOperator(["+", "-"]) {
+            guard let value = parseUnary() else { return nil }
+            return .unary(op, value)
+        }
+        return parsePrimary()
+    }
+
+    private mutating func parsePrimary() -> ProjectMDExpressionNode? {
+        guard index < tokens.count else { return nil }
+        let token = tokens[index]
+        index += 1
+        switch token {
+        case .number(let value): return .number(value)
+        case .identifier(let name):
+            if index < tokens.count, case .left = tokens[index] {
+                index += 1
+                guard let value = parseAdditive(), index < tokens.count, case .right = tokens[index] else { return nil }
+                index += 1
+                return .function(name, value)
+            }
+            return .variable(name)
+        case .left:
+            guard let value = parseAdditive(), index < tokens.count, case .right = tokens[index] else { return nil }
+            index += 1
+            return value
+        default: return nil
+        }
+    }
+
+    private mutating func matchOperator(_ expected: [Character]) -> Character? {
+        guard index < tokens.count, case .op(let op) = tokens[index], expected.contains(op) else { return nil }
+        index += 1
+        return op
+    }
 }

@@ -49,7 +49,7 @@ rg -q 'float4 timing;' "$metal_source" && rg -q 'float4 motion;' "$metal_source"
     echo "Metal preset uniform layout contract is missing" >&2
     exit 1
 }
-rg -q 'float4 timeAudio;' "$metal_source" && rg -q 'float4 stages;' "$metal_source" && rg -q 'ProjectMDMilkdropFrameUniforms' "$swift_source" || {
+rg -q 'float4 timeAudio;' "$metal_source" && rg -q 'float4 wave;' "$metal_source" && rg -q 'float4 stages;' "$metal_source" && rg -q 'ProjectMDMilkdropFrameUniforms' "$swift_source" || {
     echo "MilkDrop subset uniform layout contract is missing" >&2
     exit 1
 }
@@ -57,9 +57,13 @@ rg -q 'waveformTexture = device.makeTexture' "$swift_source" && rg -q 'setRender
     echo "waveform texture lifecycle contract is missing" >&2
     exit 1
 }
-rg -q 'goertzelLevel' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
+rg -q 'normalizedPower' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
     echo "three-band PCM analysis contract is missing" >&2
     exit 1
+}
+rg -q 'buffer\.format\.isInterleaved' "$swift_source" && rg -q 'buffer\.format\.channelCount' "$swift_source" && rg -q 'samplesPerBuffer' "$swift_source" || {
+  echo "channel-safe PCM analysis contract is missing" >&2
+  exit 1
 }
 rg -q 'ProjectMDTestTone' "$swift_source" && rg -q 'frequency_hz' "$swift_source" || {
   echo "selectable test-tone contract is missing" >&2
@@ -89,9 +93,25 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'auroraPulse' "$swift_source" && rg -q 'emberSpiral' "$swift_source" && rg -q 'ProjectMDPresetChoice' "$swift_source" || {
-  echo "preset-selection contract is missing" >&2
-  exit 1
+rg -q 'auroraPulse' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'emberSpiral' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+    echo "preset-selection contract is missing" >&2
+    exit 1
+}
+rg -q 'func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'movePreset\(by:' "$swift_source" && rg -q 'Label\("Next"' "$swift_source" && rg -q 'Label\("Previous"' "$swift_source" || {
+    echo "catalog previous/next navigation contract is missing" >&2
+    exit 1
+}
+rg -q 'func wrappedPreset' "$swift_source" && rg -q 'offset \+ choices\.count' "$swift_source" || {
+    echo "preset wraparound contract is missing" >&2
+    exit 1
+}
+rg -q 'Give every catalog entry a stable identity' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'activePresetPosition' "$swift_source" || {
+    echo "preset boundary identity contract is missing" >&2
+    exit 1
+}
+[[ -d "$repo_root/Resources/Presets/CreamOfTheCrop" ]] && find "$repo_root/Resources/Presets/CreamOfTheCrop" -type f -name '*.milk' -print -quit | grep -q . || {
+    echo "Cream of the Crop preset catalog is missing" >&2
+    exit 1
 }
 rg -q 'projectmd.selectedPreset' "$swift_source" && rg -q '@AppStorage' "$swift_source" || {
   echo "preset-persistence contract is missing" >&2
@@ -157,6 +177,44 @@ rg -q 'ProjectMDPresetCatalog' "$swift_source" && rg -q 'Bundle.main.url' "$repo
 
 rg -q 'preset00' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'fDecay' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'wave_r' "$repo_root/Sources/ProjectMDPreset.swift" || {
     echo "MilkDrop scalar alias contract is missing" >&2
+    exit 1
+}
+
+rg -q 'fVideoEchoAlpha' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'fWaveScale' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'echoZoom' "$repo_root/Sources/ProjectMDRenderer.metal" || {
+    echo "MilkDrop wave/echo scalar contract is missing" >&2
+    exit 1
+}
+rg -q 'derivedRingFrequency' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'derivedOrbitFrequency' "$repo_root/Sources/ProjectMDPreset.swift" || {
+    echo "MilkDrop scalar diversity mapping contract is missing" >&2
+    exit 1
+}
+rg -q 'struct ProjectMDExpressionParser' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'preset\.animated\(' "$swift_source" && rg -q 'per_frame_' "$repo_root/Sources/ProjectMDPreset.swift" || {
+    echo "per-frame equation evaluation contract is missing" >&2
+    exit 1
+}
+
+rg -q 'showingFileImporter' "$swift_source" && rg -q 'importerRoute' "$swift_source" && rg -q 'ProjectMDPresetCatalog.preset\(url:' "$swift_source" && rg -q 'filenameExtension: "milk"' "$swift_source" || {
+    echo "external preset import contract is missing" >&2
+    exit 1
+}
+
+rg -q 'enum ImporterRoute' "$swift_source" && rg -q 'importerRoute = \.preset' "$swift_source" && rg -q 'if route == \.preset' "$swift_source" || {
+    echo "shared file-importer routing contract is missing" >&2
+    exit 1
+}
+
+rg -q 'func updatePreset\(_ preset: ProjectMDPreset\)' "$swift_source" && rg -q 'context\.coordinator\.updatePreset\(preset\)' "$swift_source" || {
+    echo "live imported-preset renderer update contract is missing" >&2
+    exit 1
+}
+
+rg -q 'guard importedPreset == nil else \{ return \}' "$swift_source" && rg -q 'autoCyclePresets = false' "$swift_source" || {
+    echo "imported-preset auto-cycle isolation contract is missing" >&2
+    exit 1
+}
+
+rg -q 'projectmd.importedPresetPath' "$swift_source" && rg -q 'restoreImportedPreset' "$swift_source" && rg -q 'saveImportedPreset' "$swift_source" || {
+    echo "imported-preset persistence contract is missing" >&2
     exit 1
 }
 

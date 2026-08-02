@@ -18,6 +18,7 @@ struct MilkdropFrameUniforms {
     float4 motion;
     float4 center;
     float4 color;
+    float4 wave;
     float4 stages;
 };
 
@@ -110,14 +111,15 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float2 warped = rotated + float2(
         sin(rotated.y * 18.0 + time * 1.4),
         cos(rotated.x * 16.0 - time * 1.1)) * warp * (0.5 + bass);
-    float2 sampleUV = warped + 0.5 + uniforms.center.zw;
+    float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
+    float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
     float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * decay;
 
     float ring = 0.5 + 0.5 * sin(radius * 32.0 - time * (2.0 + mid * 3.0));
     float glow = smoothstep(0.72, 0.0, radius) * (0.35 + treble * 0.65);
     float3 generated = uniforms.color.rgb * (0.65 + ring * 0.45)
         + float3(bass * 0.18, mid * 0.22, treble * 0.30) + glow;
-    float blend = clamp((uniforms.color.a + bass * 0.16) * uniforms.stages.x, 0.0, 1.0);
+    float blend = clamp((uniforms.color.a + bass * 0.16 + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);
 }
 
@@ -132,11 +134,11 @@ fragment float4 projectmd_waveform_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
-        + sin(angle * 9.0) * bass * 3.0));
+        + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y;
     float line = smoothstep(0.11 + bass * 0.04, 0.0,
         abs(radius - (0.50 + waveform * (0.08 + treble * 0.10))));
     float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30) * (0.5 + treble);
-    float alpha = line * (0.16 + bass * 0.32) * uniforms.stages.y;
+    float alpha = line * (uniforms.wave.x + bass * 0.32) * uniforms.stages.y;
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     return float4(mix(base, base + accent, clamp(alpha, 0.0, 1.0)), 1.0);
 }

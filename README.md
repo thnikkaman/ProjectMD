@@ -53,9 +53,9 @@ the PCM levels clear, and the completion is recorded diagnostically.
 Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
-The renderer now includes selectable adaptation presets **Concentric Feedback**,
-**Aurora Pulse**, and **Ember Spiral**. The selected preset is persisted through
-relaunch.
+The renderer now includes a bundled projectM preset catalog. The UI shows one
+active preset with Previous and Next controls; the selected preset is persisted
+through relaunch.
 The shell also shows whether active playback is delivering PCM to the analyzer,
 including a paused/held state.
 Preset favorites persist locally, and Shuffle chooses from favorites when any
@@ -70,8 +70,24 @@ Long gaps caused by scrolling the visualizer off-screen are excluded from the
 dropped-frame count.
 The current adaptation presets are loaded from bundled `.milk`-style metadata
 through a catalog service with safe fallback values. The loader now accepts
-standard MilkDrop scalar aliases such as `fDecay`, `rot`, and `wave_r`; arbitrary
-MilkDrop equations and shader programs are not yet interpreted.
+standard MilkDrop scalar aliases such as `fDecay`, `rot`, `wave_r`, `fWaveScale`,
+and `fVideoEchoAlpha`; arbitrary
+MilkDrop equations and shader programs are not yet interpreted. Standard wave
+and echo values also derive ring/orbit motion in the translated subset so the
+catalog remains visually varied during this incremental implementation. A
+bounded expression subset now evaluates common `per_frame_*` assignments for
+time/audio-driven zoom, rotation, warp, decay, and wave color.
+An external `.milk` file can also be imported; supported scalar fields apply
+immediately, while unsupported equations and shaders safely fall back to the
+translated subset.
+Audio-file and preset importing share one routed picker so either button remains
+usable. Imported presets stay active in the renderer and temporarily pause
+auto-cycling until **Use built-in** is selected. The imported file is copied to
+app-owned storage and restored after relaunch.
+The PCM tap follows Resonance's channel-safe RMS convention for interleaved and
+non-interleaved buffers while retaining ProjectMD's three Goertzel visualization
+bands. ProjectMD remains a standalone validation harness until this path is
+accepted for Resonance integration.
 The complete control surface is vertically scrollable so the visualizer and
 diagnostics remain reachable on shorter screens.
 

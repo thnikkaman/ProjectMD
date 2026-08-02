@@ -155,25 +155,6 @@ enum ProjectMDTestTone: String, CaseIterable, Identifiable {
     }
 }
 
-enum ProjectMDPresetChoice: String, CaseIterable, Identifiable {
-    case concentricFeedback
-    case auroraPulse
-    case emberSpiral
-
-    var id: String { rawValue }
-
-    var preset: ProjectMDPreset {
-        switch self {
-        case .concentricFeedback:
-            return ProjectMDPresetCatalog.preset(named: "concentric-feedback", fallback: .concentricFeedback)
-        case .auroraPulse:
-            return ProjectMDPresetCatalog.preset(named: "aurora-pulse", fallback: .auroraPulse)
-        case .emberSpiral:
-            return ProjectMDPresetCatalog.preset(named: "ember-spiral", fallback: .emberSpiral)
-        }
-    }
-}
-
 enum ProjectMDFrameRate: Int, CaseIterable, Identifiable {
     case thirty = 30
     case sixty = 60
@@ -535,48 +516,65 @@ final class PCMAdapter: PCMLevelProvider {
     }
 
     func receive(_ buffer: AVAudioPCMBuffer) {
-        guard let channelData = buffer.floatChannelData else { return }
+        guard let channelData = buffer.floatChannelData, buffer.format.channelCount > 0 else { return }
         let frameCount = Int(buffer.frameLength)
         guard frameCount > 0 else { return }
+        let channelCount = max(1, Int(buffer.format.channelCount))
+        let bufferCount = buffer.format.isInterleaved ? 1 : channelCount
+        let samplesPerBuffer = buffer.format.isInterleaved ? frameCount * channelCount : frameCount
+        let sampleRate = Float(buffer.format.sampleRate)
+        guard sampleRate > 0 else { return }
 
-        let samples = channelData[0]
+        let bassOmega = 2 * Float.pi * 220 / sampleRate
+        let midOmega = 2 * Float.pi * 880 / sampleRate
+        let trebleOmega = 2 * Float.pi * 3520 / sampleRate
+        let bassCoefficient = 2 * cos(bassOmega)
+        let midCoefficient = 2 * cos(midOmega)
+        let trebleCoefficient = 2 * cos(trebleOmega)
+        var bassPrevious: Float = 0
+        var bassPreviousPrevious: Float = 0
+        var midPrevious: Float = 0
+        var midPreviousPrevious: Float = 0
+        var treblePrevious: Float = 0
+        var treblePreviousPrevious: Float = 0
         var sumOfSquares: Float = 0
         for frame in 0..<frameCount {
-            let sample = samples[frame]
-            sumOfSquares += sample * sample
+            var monoSample: Float = 0
+            for channel in 0..<bufferCount {
+                let samples = channelData[channel]
+                let sampleIndex = buffer.format.isInterleaved
+                    ? frame * channelCount + channel
+                    : frame
+                let sample = samples[sampleIndex]
+                sumOfSquares += sample * sample
+                monoSample += sample
+            }
+            monoSample /= Float(channelCount)
+
+            let bassCurrent = monoSample + bassCoefficient * bassPrevious - bassPreviousPrevious
+            bassPreviousPrevious = bassPrevious
+            bassPrevious = bassCurrent
+            let midCurrent = monoSample + midCoefficient * midPrevious - midPreviousPrevious
+            midPreviousPrevious = midPrevious
+            midPrevious = midCurrent
+            let trebleCurrent = monoSample + trebleCoefficient * treblePrevious - treblePreviousPrevious
+            treblePreviousPrevious = treblePrevious
+            treblePrevious = trebleCurrent
         }
-        let rms = sqrt(sumOfSquares / Float(frameCount))
+        let divisor = Float(max(1, samplesPerBuffer * bufferCount))
+        let rms = sqrt(sumOfSquares / divisor)
+        func normalizedPower(_ previous: Float, _ previousPrevious: Float, coefficient: Float) -> Float {
+            let power = max(previous * previous + previousPrevious * previousPrevious
+                - coefficient * previous * previousPrevious, 0)
+            return min(max(sqrt(power) * 2.5 / Float(frameCount), 0), 1)
+        }
         projectmd_pcm_level_write(levelStore, rms)
-        let sampleRate = Float(buffer.format.sampleRate)
         projectmd_pcm_level_write_bands(
             levelStore,
-            goertzelLevel(samples: samples, count: frameCount, sampleRate: sampleRate, targetFrequency: 220),
-            goertzelLevel(samples: samples, count: frameCount, sampleRate: sampleRate, targetFrequency: 880),
-            goertzelLevel(samples: samples, count: frameCount, sampleRate: sampleRate, targetFrequency: 3520)
+            normalizedPower(bassPrevious, bassPreviousPrevious, coefficient: bassCoefficient),
+            normalizedPower(midPrevious, midPreviousPrevious, coefficient: midCoefficient),
+            normalizedPower(treblePrevious, treblePreviousPrevious, coefficient: trebleCoefficient)
         )
-    }
-
-    /// Measures three fixed bands without allocating or blocking the audio tap.
-    /// This is a bounded Goertzel analysis, not a general-purpose FFT.
-    private func goertzelLevel(
-        samples: UnsafePointer<Float>,
-        count: Int,
-        sampleRate: Float,
-        targetFrequency: Float
-    ) -> Float {
-        guard count > 0, sampleRate > 0 else { return 0 }
-        let omega = 2 * Float.pi * targetFrequency / sampleRate
-        let coefficient = 2 * cos(omega)
-        var previous: Float = 0
-        var previousPrevious: Float = 0
-        for index in 0..<count {
-            let current = samples[index] + coefficient * previous - previousPrevious
-            previousPrevious = previous
-            previous = current
-        }
-        let power = max(previous * previous + previousPrevious * previousPrevious
-            - coefficient * previous * previousPrevious, 0)
-        return min(max(sqrt(power) * 2.5 / Float(count), 0), 1)
     }
 }
 
@@ -650,14 +648,24 @@ final class ProjectMVisualizerController: VisualizerController {
 }
 
 struct ContentView: View {
+    private enum ImporterRoute {
+        case audio
+        case preset
+    }
+
     @ObservedObject var model: ProjectMDAppModel
     @StateObject private var renderStats = ProjectMDRenderStats()
     @State private var audioDiagnosticMode = false
     @State private var selectedTestTone = ProjectMDTestTone.low
     @State private var selectedAudioURL: URL?
-    @State private var showingAudioImporter = false
+    @State private var showingFileImporter = false
+    @State private var importerRoute: ImporterRoute = .audio
+    @State private var importedPreset: ProjectMDPreset?
+    @State private var importedPresetName: String?
+    @State private var presetChoices: [ProjectMDPresetChoice] = []
     @State private var loopSelectedFile = false
-    @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.rawValue
+    @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.id
+    @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
     @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
@@ -665,7 +673,18 @@ struct ContentView: View {
     private let presetCycleTimer = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     private var selectedPreset: ProjectMDPresetChoice {
-        ProjectMDPresetChoice(rawValue: selectedPresetRawValue) ?? .concentricFeedback
+        presetChoices.first(where: { $0.id == selectedPresetRawValue }) ?? .concentricFeedback
+    }
+
+    private var activePreset: ProjectMDPreset {
+        importedPreset ?? selectedPreset.preset
+    }
+
+    private var activePresetPosition: String {
+        guard let index = presetChoices.firstIndex(where: { $0.id == selectedPresetRawValue }) else {
+            return ""
+        }
+        return "\(index + 1) of \(presetChoices.count)"
     }
 
     private var frameRate: ProjectMDFrameRate {
@@ -695,18 +714,67 @@ struct ContentView: View {
     }
 
     private func shufflePreset() {
-        let candidates = ProjectMDPresetChoice.allCases.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        guard importedPreset == nil else { return }
+        let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
         guard let choice = candidates.randomElement() else { return }
-        selectedPresetRawValue = choice.rawValue
+        selectedPresetRawValue = choice.id
+    }
+
+    private func wrappedPreset(in choices: [ProjectMDPresetChoice], from id: String, offset: Int) -> ProjectMDPresetChoice? {
+        guard !choices.isEmpty else { return nil }
+        guard let currentIndex = choices.firstIndex(where: { $0.id == id }) else {
+            return offset < 0 ? choices.last : choices.first
+        }
+        let nextIndex = (currentIndex + offset + choices.count) % choices.count
+        return choices[nextIndex]
     }
 
     private func advancePreset() {
-        let candidates = ProjectMDPresetChoice.allCases.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
-        guard candidates.count > 1,
-              let currentIndex = candidates.firstIndex(where: { $0.rawValue == selectedPresetRawValue }) else {
+        guard importedPreset == nil else { return }
+        let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        guard let next = wrappedPreset(in: candidates, from: selectedPresetRawValue, offset: 1) else { return }
+        selectedPresetRawValue = next.id
+    }
+
+    private func movePreset(by offset: Int) {
+        guard importedPreset == nil,
+              let next = wrappedPreset(in: presetChoices, from: selectedPresetRawValue, offset: offset) else { return }
+        selectedPresetRawValue = next.id
+    }
+
+    private func restoreImportedPreset() {
+        guard importedPreset == nil, !importedPresetStoredPath.isEmpty else { return }
+        let url = URL(fileURLWithPath: importedPresetStoredPath)
+        guard let parsed = ProjectMDPresetCatalog.preset(url: url, fallback: selectedPreset.preset) else {
+            importedPresetStoredPath = ""
             return
         }
-        selectedPresetRawValue = candidates[(currentIndex + 1) % candidates.count].rawValue
+        importedPreset = parsed
+        importedPresetName = url.lastPathComponent
+        autoCyclePresets = false
+    }
+
+    private func saveImportedPreset(from sourceURL: URL, parsed: ProjectMDPreset) {
+        let fileManager = FileManager.default
+        guard let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            importedPreset = parsed
+            importedPresetName = sourceURL.lastPathComponent
+            return
+        }
+        let directory = applicationSupport.appendingPathComponent("ImportedPresets", isDirectory: true)
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            let destination = directory.appendingPathComponent(sourceURL.lastPathComponent)
+            if destination.standardizedFileURL != sourceURL.standardizedFileURL {
+                try? fileManager.removeItem(at: destination)
+                try fileManager.copyItem(at: sourceURL, to: destination)
+            }
+            importedPresetStoredPath = destination.path
+        } catch {
+            importedPresetStoredPath = ""
+        }
+        importedPreset = parsed
+        importedPresetName = sourceURL.lastPathComponent
     }
 
     private var pcmStatus: (label: String, color: Color) {
@@ -740,12 +808,12 @@ struct ContentView: View {
                     diagnostics: model.diagnostics,
                     useMilkdropSubset: model.rendererState == .metalMilkdropSubset,
                     audioOnly: audioDiagnosticMode,
-                    preset: selectedPreset.preset,
+                    preset: activePreset,
                     frameRate: frameRate,
                     renderQuality: renderQuality,
                     renderStats: renderStats
                 )
-                    .id(selectedPreset.id)
+                    .id(activePreset.identifier)
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
@@ -773,16 +841,60 @@ struct ContentView: View {
                     .accessibilityLabel("PCM link: \(pcmStatus.label)")
             }
 
-            Text("Preset: \(selectedPreset.preset.displayName) · MilkDrop subset v1")
+            Text("Preset: \(activePreset.displayName) · MilkDrop scalar subset v1")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            Picker("Preset", selection: $selectedPresetRawValue) {
-                ForEach(ProjectMDPresetChoice.allCases) { choice in
-                    Text(choice.preset.displayName).tag(choice.rawValue)
+            HStack {
+                Button {
+                    movePreset(by: -1)
+                } label: {
+                    Label("Previous", systemImage: "chevron.left")
+                }
+                .disabled(importedPreset != nil || presetChoices.isEmpty)
+
+                Text(activePresetPosition.isEmpty ? "Active: \(activePreset.displayName)" : "Active: \(activePresetPosition) · \(activePreset.displayName)")
+                    .font(.caption)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+
+                Button {
+                    movePreset(by: 1)
+                } label: {
+                    Label("Next", systemImage: "chevron.right")
+                }
+                .disabled(importedPreset != nil || presetChoices.isEmpty)
+            }
+            .buttonStyle(.bordered)
+
+            HStack {
+                Button {
+                    importerRoute = .preset
+                    showingFileImporter = true
+            } label: {
+                    Label(importedPresetName == nil ? "Choose .milk preset" : "Replace .milk preset", systemImage: "doc.badge.plus")
+                }
+                .buttonStyle(.bordered)
+
+                if importedPreset != nil {
+                    Button("Use built-in") {
+                        importedPreset = nil
+                        importedPresetName = nil
+                        if !importedPresetStoredPath.isEmpty {
+                            try? FileManager.default.removeItem(at: URL(fileURLWithPath: importedPresetStoredPath))
+                        }
+                        importedPresetStoredPath = ""
+                    }
+                    .buttonStyle(.bordered)
                 }
             }
-            .pickerStyle(.segmented)
+
+            if let importedPresetName {
+                Text("Imported: \(importedPresetName)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Imported preset: \(importedPresetName)")
+            }
 
             HStack {
                 Button {
@@ -833,7 +945,8 @@ struct ContentView: View {
 
             HStack {
                 Button("Choose audio file") {
-                    showingAudioImporter = true
+                    importerRoute = .audio
+                    showingFileImporter = true
                 }
                 .buttonStyle(.bordered)
 
@@ -953,17 +1066,31 @@ struct ContentView: View {
         }
         .scrollIndicators(.visible)
         .accessibilityIdentifier("projectmd.mainScrollView")
+        .task {
+            if presetChoices.isEmpty {
+                presetChoices = ProjectMDPresetCatalog.choices()
+            }
+            restoreImportedPreset()
+        }
         .onReceive(presetCycleTimer) { _ in
             guard autoCyclePresets else { return }
             advancePreset()
         }
         .fileImporter(
-            isPresented: $showingAudioImporter,
-            allowedContentTypes: [.audio],
+            isPresented: $showingFileImporter,
+            allowedContentTypes: [.audio, UTType(filenameExtension: "milk") ?? .data],
             allowsMultipleSelection: false
         ) { result in
-            if case .success(let urls) = result {
-                selectedAudioURL = urls.first
+            let route = importerRoute
+            showingFileImporter = false
+            guard case .success(let urls) = result, let url = urls.first else { return }
+            if route == .preset {
+                if let parsed = ProjectMDPresetCatalog.preset(url: url, fallback: selectedPreset.preset) {
+                    saveImportedPreset(from: url, parsed: parsed)
+                    autoCyclePresets = false
+                }
+            } else {
+                selectedAudioURL = url
             }
         }
     }
@@ -1030,6 +1157,7 @@ struct MetalVisualizerView: UIViewRepresentable {
 
     func updateUIView(_ view: MTKView, context: Context) {
         view.isPaused = !isActive
+        context.coordinator.updatePreset(preset)
         context.coordinator.useMilkdropSubset = useMilkdropSubset
         context.coordinator.audioOnly = audioOnly
         context.coordinator.frameRate = frameRate.rawValue
@@ -1053,7 +1181,7 @@ struct MetalVisualizerView: UIViewRepresentable {
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private let levelProvider: PCMLevelProvider
     private let diagnostics: ProjectMDDiagnostics
-    private let preset: ProjectMDPreset
+    private var preset: ProjectMDPreset
     private let renderStats: ProjectMDRenderStats
     private var commandQueue: MTLCommandQueue?
     private var feedbackPipeline: MTLRenderPipelineState?
@@ -1085,6 +1213,32 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         self.diagnostics = diagnostics
         self.preset = preset
         self.renderStats = renderStats
+    }
+
+    func updatePreset(_ preset: ProjectMDPreset) {
+        guard self.preset.identifier != preset.identifier
+                || self.preset.displayName != preset.displayName
+                || self.preset.zoom != preset.zoom
+                || self.preset.rotation != preset.rotation
+                || self.preset.decay != preset.decay
+                || self.preset.warp != preset.warp
+                || self.preset.ringFrequency != preset.ringFrequency
+                || self.preset.ringSpeed != preset.ringSpeed
+                || self.preset.orbitFrequency != preset.orbitFrequency
+                || self.preset.orbitSpeed != preset.orbitSpeed
+                || self.preset.tint != preset.tint
+                || self.preset.waveAlpha != preset.waveAlpha
+                || self.preset.waveScale != preset.waveScale
+                || self.preset.echoAlpha != preset.echoAlpha
+                || self.preset.echoZoom != preset.echoZoom else {
+            return
+        }
+        self.preset = preset
+        subsetTransition = 0
+        diagnostics.record(event: "renderer.preset.updated", fields: [
+            "preset": preset.identifier,
+            "preset_version": String(preset.version)
+        ])
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
@@ -1158,11 +1312,14 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let pulse = max(animatedPulse, audioPulse)
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]
-        var fallbackUniforms = preset.frameUniforms(
+        let animatedPreset = preset.animated(
+            time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel
+        )
+        var fallbackUniforms = animatedPreset.frameUniforms(
             time: Float(phase), pulse: Float(pulse),
             aspect: Float(view.drawableSize.width / max(view.drawableSize.height, 1))
         )
-        var milkdropUniforms = preset.milkdropUniforms(
+        var milkdropUniforms = animatedPreset.milkdropUniforms(
             time: Float(phase), bass: bassLevel, mid: midLevel,
             treble: trebleLevel, transition: subsetTransition
         )
