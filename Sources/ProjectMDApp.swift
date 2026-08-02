@@ -551,13 +551,21 @@ final class PCMAdapter: PCMLevelProvider {
             }
             monoSample /= Float(channelCount)
 
-            let bassCurrent = monoSample + bassCoefficient * bassPrevious - bassPreviousPrevious
+            // Window the analysis block to reduce spectral leakage between
+            // the three diagnostic bands. Keep the unwindowed sample for RMS
+            // so the overall level remains comparable to Resonance.
+            let window = frameCount > 1
+                ? 0.5 - 0.5 * cos(2 * Float.pi * Float(frame) / Float(frameCount - 1))
+                : 1
+            let analysisSample = monoSample * window
+
+            let bassCurrent = analysisSample + bassCoefficient * bassPrevious - bassPreviousPrevious
             bassPreviousPrevious = bassPrevious
             bassPrevious = bassCurrent
-            let midCurrent = monoSample + midCoefficient * midPrevious - midPreviousPrevious
+            let midCurrent = analysisSample + midCoefficient * midPrevious - midPreviousPrevious
             midPreviousPrevious = midPrevious
             midPrevious = midCurrent
-            let trebleCurrent = monoSample + trebleCoefficient * treblePrevious - treblePreviousPrevious
+            let trebleCurrent = analysisSample + trebleCoefficient * treblePrevious - treblePreviousPrevious
             treblePreviousPrevious = treblePrevious
             treblePrevious = trebleCurrent
         }
@@ -566,7 +574,7 @@ final class PCMAdapter: PCMLevelProvider {
         func normalizedPower(_ previous: Float, _ previousPrevious: Float, coefficient: Float) -> Float {
             let power = max(previous * previous + previousPrevious * previousPrevious
                 - coefficient * previous * previousPrevious, 0)
-            return min(max(sqrt(power) * 2.5 / Float(frameCount), 0), 1)
+            return min(max(sqrt(power) * 4.0 / Float(frameCount), 0), 1)
         }
         projectmd_pcm_level_write(levelStore, rms)
         projectmd_pcm_level_write_bands(
@@ -1337,9 +1345,10 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         }
         let animatedPulse = audioOnly ? 0 : (sin(phase) + 1.0) * 0.5
         let audioPulse = min(max(Double(levelProvider.currentLevel) * 8.0, 0.0), 1.0)
-        let bassLevel = min(max(levelProvider.bassLevel * 8.0, 0), 1)
-        let midLevel = min(max(levelProvider.midLevel * 8.0, 0), 1)
-        let trebleLevel = min(max(levelProvider.trebleLevel * 8.0, 0), 1)
+        let bandVisualScale: Float = 6.0
+        let bassLevel = min(max(levelProvider.bassLevel * bandVisualScale, 0), 1)
+        let midLevel = min(max(levelProvider.midLevel * bandVisualScale, 0), 1)
+        let trebleLevel = min(max(levelProvider.trebleLevel * bandVisualScale, 0), 1)
         let pulse = max(animatedPulse, audioPulse)
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]

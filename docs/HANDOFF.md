@@ -438,6 +438,10 @@ actually integrated.
   existing Metal subset: bass-driven radial petals and deformation, mid-driven
   secondary waveform structure, treble-driven ring/color motion, and radial
   spokes. The three-pass pipeline and audio uniform contract are unchanged.
+- Audio-band calibration now applies a Hann window to each analysis block and
+  reduces visual-band gain before the shader. The previous analyzer gain
+  pushed low/mid/high values into the same clamp ceiling, so low, mid, and high
+  test tones appeared identical even though the Goertzel paths were distinct.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
