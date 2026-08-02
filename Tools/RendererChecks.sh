@@ -246,6 +246,10 @@ rg -q 'waveformSamplesTexture' "$swift_source" && rg -q 'waveformSamples' "$swif
   echo "real waveform sample contract is missing" >&2
   exit 1
 }
+rg -q 'waveMode == 4' "$metal_source" && rg -q 'waveMode == 7' "$metal_source" || {
+  echo "extended waveform mode contract is missing" >&2
+  exit 1
+}
 
 rg -q 'showingFileImporter' "$swift_source" && rg -q 'importerRoute' "$swift_source" && rg -q 'ProjectMDPresetCatalog.preset\(url:' "$swift_source" && rg -q 'filenameExtension: "milk"' "$swift_source" || {
     echo "external preset import contract is missing" >&2

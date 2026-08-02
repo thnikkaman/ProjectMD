@@ -659,6 +659,24 @@ fragment float4 projectmd_waveform_fragment(
     } else if (waveMode == 3) {
         waveform = pow(abs(sin(angle * 54.0 + uniforms.timeAudio.x * 5.0)), 0.45)
             * modulatedScale * spectrumGain;
+    } else if (waveMode == 4) {
+        waveform = (abs(sin(angle * 11.0 + uniforms.timeAudio.x * 2.1))
+            + abs(sin(angle * 37.0 - uniforms.timeAudio.x * 3.7)) * 0.42)
+            * modulatedScale * spectrumGain;
+    } else if (waveMode == 5) {
+        float pulsePhase = fract(angle * 18.0 + uniforms.timeAudio.x * 1.8);
+        waveform = smoothstep(0.58, 0.48, pulsePhase)
+            * (0.55 + spectrumBand * 1.2) * modulatedScale;
+    } else if (waveMode == 6) {
+        float ringPhase = length(centered) * (42.0 + mid * 24.0)
+            - uniforms.timeAudio.x * (2.0 + treble * 4.0);
+        waveform = pow(abs(sin(ringPhase)), 0.38)
+            * (0.65 + spectrumBand * 0.9) * modulatedScale;
+    } else if (waveMode == 7) {
+        float spokePhase = floor(angle * 24.0) / 24.0;
+        waveform = pow(max(0.0, 0.5 + 0.5 * cos(spokePhase * 24.0
+            + uniforms.timeAudio.x * 2.4)), 7.0)
+            * (0.4 + spectrumBand * 1.8 + treble * 0.55) * modulatedScale;
     }
     waveform += spectrumBand * (0.12 + bass * 0.28 + treble * 0.22);
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2

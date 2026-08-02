@@ -626,6 +626,9 @@ actually integrated.
 - Iteration 8 follow-up fixes a variable-shadowing defect in the band-range
   frequency mapping. Bass now scans the actual 20–300 Hz portion of the shared
   20–16 kHz analysis grid instead of accidentally scanning the full spectrum.
+- Iteration 9 implements waveform modes 4–7 in Metal: layered angular pulses,
+  square-pulse spokes, concentric ring waves, and spectrum-driven spokes. The
+  parser’s full 0–7 wave-mode range now produces distinct geometry styles.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
