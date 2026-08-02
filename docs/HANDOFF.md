@@ -539,6 +539,9 @@ actually integrated.
   an audio-reactive secondary waveform. The built-in Wavecode Layer fixture
   exercises those controls; arbitrary MilkDrop wavecode expressions remain
   future work.
+- A second independent bounded wavecode layer now parses and applies
+  `wavecode_1_enabled`, `wavecode_1_scaling`, and `wavecode_1_smoothing`.
+  The built-in Dual Wavecode fixture exercises layered wavecode behavior.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

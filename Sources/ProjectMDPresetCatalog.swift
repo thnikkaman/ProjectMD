@@ -55,7 +55,8 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "volumeModulatedWave", displayName: "Volume-Modulated Wave", fallback: .volumeModulatedWave),
             ProjectMDPresetChoice(id: "waveControls", displayName: "Wave Controls", fallback: .waveControls),
             ProjectMDPresetChoice(id: "waveGeometry", displayName: "Wave Geometry", fallback: .waveGeometry),
-            ProjectMDPresetChoice(id: "wavecodeLayer", displayName: "Wavecode Layer", fallback: .wavecodeLayer)
+            ProjectMDPresetChoice(id: "wavecodeLayer", displayName: "Wavecode Layer", fallback: .wavecodeLayer),
+            ProjectMDPresetChoice(id: "dualWavecode", displayName: "Dual Wavecode", fallback: .dualWavecode)
         ]
     }
 
@@ -186,6 +187,9 @@ struct ProjectMDPresetChoice: Identifiable {
             waveCodeEnabled: parsed.waveCodeEnabled,
             waveCodeScaling: parsed.waveCodeScaling,
             waveCodeSmoothing: parsed.waveCodeSmoothing,
+            waveCode1Enabled: parsed.waveCode1Enabled,
+            waveCode1Scaling: parsed.waveCode1Scaling,
+            waveCode1Smoothing: parsed.waveCode1Smoothing,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations
