@@ -155,6 +155,10 @@ rg -q 'Bass %.3f · Mid %.3f · Treble %.3f' "$swift_source" || {
   echo "live analyzer band readout contract is missing" >&2
   exit 1
 }
+rg -q 'restartGeneratedTone' "$swift_source" && rg -q 'onChange\(of: selectedTestTone' "$swift_source" || {
+  echo "live test-tone switching contract is missing" >&2
+  exit 1
+}
 
 rg -q 'visibilityGapCount' "$swift_source" && rg -q 'frameInterval >= 0.5' "$swift_source" || {
   echo "offscreen-gap diagnostics contract is missing" >&2

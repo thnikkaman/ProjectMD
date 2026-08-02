@@ -103,6 +103,12 @@ final class ProjectMDAppModel: ObservableObject {
         refreshDiagnosticsPreview()
     }
 
+    func restartGeneratedTone(_ tone: ProjectMDTestTone) {
+        guard playbackState == .playing || playbackState == .paused else { return }
+        stopProofOfConcept()
+        startProofOfConcept(tone: tone)
+    }
+
     private func handlePlaybackEnded() {
         guard playbackState == .playing else { return }
         playbackController.stop()
@@ -1079,6 +1085,10 @@ struct ContentView: View {
         .onReceive(presetCycleTimer) { _ in
             guard autoCyclePresets else { return }
             advancePreset()
+        }
+        .onChange(of: selectedTestTone) { _, tone in
+            guard selectedAudioURL == nil else { return }
+            model.restartGeneratedTone(tone)
         }
         .fileImporter(
             isPresented: $showingFileImporter,

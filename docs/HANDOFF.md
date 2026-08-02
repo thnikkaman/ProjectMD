@@ -453,6 +453,10 @@ actually integrated.
   checkpoint before adding more geometry rules: if these values differ across
   tones while the image does not, the remaining defect is in the Metal input
   application; if they do not differ, the defect remains in audio analysis.
+- Test-tone selection now restarts the generated source immediately when
+  playback is active. Previously the source node captured the frequency only
+  at Start, so changing Low/Mid/High during playback continued analyzing the
+  original tone. Imported audio playback is not restarted by tone selection.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
