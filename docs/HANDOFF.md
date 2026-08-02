@@ -503,6 +503,8 @@ actually integrated.
   streaks. The built-in Motion Vectors fixture exercises this geometry layer.
 - MilkDrop `bRedBlueStereo` is now parsed and applied as a bounded red/blue
   feedback-channel separation. The built-in Stereo Split fixture exercises it.
+- MilkDrop `bTexWrap` is now parsed and applies wrapped feedback sampling at
+  texture edges. The built-in Texture Wrap fixture exercises the behavior.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

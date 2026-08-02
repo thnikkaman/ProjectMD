@@ -35,6 +35,7 @@ struct ProjectMDPreset {
     let darkenCenter: Float
     let motionVectors: Float
     let redBlueStereo: Float
+    let textureWrap: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -71,6 +72,7 @@ struct ProjectMDPreset {
         darkenCenter: Float = 0,
         motionVectors: Float = 0,
         redBlueStereo: Float = 0,
+        textureWrap: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -106,6 +108,7 @@ struct ProjectMDPreset {
         self.darkenCenter = darkenCenter
         self.motionVectors = motionVectors
         self.redBlueStereo = redBlueStereo
+        self.textureWrap = textureWrap
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -165,6 +168,7 @@ struct ProjectMDPreset {
         darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
         motionVectors = flag(fallback.motionVectors, "bMotionVectors", "motion_vectors")
         redBlueStereo = flag(fallback.redBlueStereo, "bRedBlueStereo", "red_blue_stereo")
+        textureWrap = flag(fallback.textureWrap, "bTexWrap", "texture_wrap")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -423,6 +427,26 @@ struct ProjectMDPreset {
         echoAlpha: 0.24
     )
 
+    static let textureWrap = ProjectMDPreset(
+        identifier: "projectmd.texture-wrap",
+        displayName: "Texture Wrap",
+        version: 1,
+        zoom: 1.04,
+        rotation: 0.72,
+        decay: 0.970,
+        warp: 0.014,
+        ringFrequency: 17.0,
+        ringSpeed: 1.5,
+        orbitFrequency: 6.0,
+        orbitSpeed: 2.0,
+        tint: SIMD4<Float>(0.02, 0.12, 0.10, 1.0),
+        waveAlpha: 0.36,
+        waveScale: 1.30,
+        textureWrap: 1.0,
+        echoAlpha: 0.34,
+        echoZoom: 1.08
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -462,7 +486,7 @@ struct ProjectMDPreset {
             options: SIMD4<Float>(waveAdditive, waveDots, waveThick, waveSpectrum)
             , innerShape: innerShape, innerShapeColor: innerShapeColor
             , outerShape: outerShape, outerShapeColor: outerShapeColor
-            , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, 0)
+            , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
         )
     }
 
@@ -503,6 +527,7 @@ struct ProjectMDPreset {
             darkenCenter: darkenCenter,
             motionVectors: motionVectors,
             redBlueStereo: redBlueStereo,
+            textureWrap: textureWrap,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
