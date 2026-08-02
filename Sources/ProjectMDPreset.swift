@@ -86,6 +86,18 @@ struct ProjectMDPreset {
     let pixelEquations: [ProjectMDPixelEquation]
     let vertexEquations: [ProjectMDPixelEquation]
 
+    var renderFamilyName: String {
+        switch styleMode {
+        case 4.5..<5.5: return "particle-field"
+        case 5.5..<6.5: return "depth-tunnel"
+        case 6.5..<7.5: return "primitive-mesh"
+        case 7.5..<8.5: return "vector-wave"
+        case 8.5..<9.5: return "volumetric-depth"
+        case 9.5...: return "plasma-field"
+        default: return "milkdrop-subset"
+        }
+    }
+
     init(
         identifier: String,
         displayName: String,
@@ -352,7 +364,43 @@ struct ProjectMDPreset {
             ? 1 : fallback.perPointWarp
         perPixelWarp = values.keys.contains { $0.lowercased().hasPrefix("per_pixel_") }
             ? 1 : fallback.perPixelWarp
-        styleMode = min(max(aliasedNumber(fallback.styleMode, "style_mode", "geometry_style"), 0), 10)
+        let explicitStyleMode = firstValue(["style_mode", "geometry_style", "render_family"])
+            .flatMap(Float.init)
+        if explicitStyleMode != nil {
+            styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 10)
+        } else {
+            // Standard MilkDrop files do not carry ProjectMD's render-family
+            // selector. Route them from the features they actually declare so
+            // the downloaded catalog exercises the independent pipelines while
+            // preserving explicit ProjectMD fixtures and imported metadata.
+            let lowercasedKeys = values.keys.map { $0.lowercased() }
+            let pixelEquationCount = lowercasedKeys.filter { $0.hasPrefix("per_pixel_") }.count
+            let hasNonZeroShape = [
+                "ib_size", "ib_a", "ob_size", "ob_a"
+            ].contains { key in
+                values[key].flatMap(Float.init).map { abs($0) > 0.001 } ?? false
+            }
+            let motionVectorCount = values["nMotionVectorsX"].flatMap(Float.init) ?? 0
+            let importedWaveMode = values["nWaveMode"].flatMap(Float.init) ?? 0
+            let importedEchoAlpha = values["fVideoEchoAlpha"].flatMap(Float.init) ?? 0
+            let importedEchoOrientation = values["nVideoEchoOrientation"].flatMap(Float.init) ?? 0
+
+            if pixelEquationCount >= 24 {
+                styleMode = 10 // Plasma Field: dense per-pixel field equations.
+            } else if pixelEquationCount > 0 {
+                styleMode = 9 // Volumetric Depth: sampled per-pixel deformation.
+            } else if motionVectorCount >= 24 {
+                styleMode = 5 // Particle Field: explicit motion-vector density.
+            } else if hasNonZeroShape {
+                styleMode = 7 // Primitive Mesh: inner/outer shape geometry.
+            } else if importedWaveMode >= 4 {
+                styleMode = 8 // Vector Wave: radial/spectrum waveform modes.
+            } else if importedEchoAlpha > 0.12 || importedEchoOrientation > 0 {
+                styleMode = 6 // Depth Tunnel: video-echo depth and orientation.
+            } else {
+                styleMode = fallback.styleMode
+            }
+        }
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.

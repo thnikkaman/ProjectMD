@@ -590,6 +590,15 @@ actually integrated.
   domain folding, layered field energy, contour bands, and audio-driven color
   energy. Both have separate Metal pipelines and bypass the radial/waveform
   renderer path.
+- Standard downloaded `.milk` files now select those independent families from
+  their declared features when they do not provide ProjectMD metadata: dense
+  `per_pixel_*` equations route to Plasma Field, lighter per-pixel deformation
+  routes to Volumetric Depth, high motion-vector counts route to Particle Field,
+  non-zero inner/outer shapes route to Primitive Mesh, wave modes 4–7 route to
+  Vector Wave, and video-echo depth/orientation routes to Depth Tunnel. Explicit
+  `style_mode`/`geometry_style`/`render_family` metadata remains authoritative.
+  This is dispatch only; unsupported MilkDrop equations and true imported 3D
+  scene geometry remain future parser/renderer work.
 - Iteration 1 of imported-equation support expands the expression engine with
   multi-argument functions (`min`, `max`, `clamp`, `if`, `pow`, `atan2`, and
   common math functions), modulus/power/comparison operators, and animated

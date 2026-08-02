@@ -1433,7 +1433,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         subsetTransition = 0
         diagnostics.record(event: "renderer.preset.updated", fields: [
             "preset": preset.identifier,
-            "preset_version": String(preset.version)
+            "preset_version": String(preset.version),
+            "render_family": preset.renderFamilyName
         ])
     }
 
