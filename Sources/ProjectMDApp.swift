@@ -401,7 +401,7 @@ final class AppOwnedPlaybackController: PlaybackController {
                     "channels": "2",
                     "buffer_frames": "512",
                     "transport": "lock-free-atomic-levels",
-                    "analysis": "goertzel-three-band",
+                    "analysis": "spectrum-64-bin-noise-floor-bands",
                     "test_tone": "pulsed-0.12-to-0.48-peak"
                 ]
             )
@@ -611,15 +611,23 @@ final class PCMAdapter: PCMLevelProvider {
         spectrum = spectrumSnapshot
         spectrumLock.unlock()
         projectmd_pcm_level_write(levelStore, rms)
-        func peakLevel(in range: ClosedRange<Int>) -> Float {
-            let peak = range.reduce(Float(0)) { max($0, spectrumSnapshot[$1]) }
-            return min(max(peak, 0), 1)
+        let sortedSpectrum = spectrumSnapshot.sorted()
+        let noiseFloor = sortedSpectrum[sortedSpectrum.count / 2]
+        func peakLevel(minimumFrequency: Float, maximumFrequency: Float) -> Float {
+            var peak: Float = 0
+            for bin in 0..<spectrumSnapshot.count {
+                let position = Float(bin) / Float(spectrumSnapshot.count - 1)
+                let frequency = 20 * pow(maximumFrequency / 20, position)
+                guard frequency >= minimumFrequency, frequency < maximumFrequency else { continue }
+                peak = max(peak, spectrumSnapshot[bin])
+            }
+            return min(max((peak - noiseFloor) * 1.8, 0), 1)
         }
         projectmd_pcm_level_write_bands(
             levelStore,
-            peakLevel(in: 0...20),
-            peakLevel(in: 21...45),
-            peakLevel(in: 46...63)
+            peakLevel(minimumFrequency: 20, maximumFrequency: 300),
+            peakLevel(minimumFrequency: 300, maximumFrequency: 2_200),
+            peakLevel(minimumFrequency: 2_200, maximumFrequency: 16_000)
         )
     }
 }

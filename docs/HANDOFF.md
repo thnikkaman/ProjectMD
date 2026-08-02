@@ -620,6 +620,9 @@ actually integrated.
 - Iteration 7 derives the visible bass, mid, and treble levels from the same
   64-bin log-spaced spectrum used by the renderer. This removes short-buffer
   Goertzel leakage that could make a midrange test tone appear bass-dominant.
+- Iteration 8 uses frequency-aware 20–300 Hz, 300–2.2 kHz, and 2.2–16 kHz
+  ranges with median-spectrum noise-floor subtraction for the visible bands,
+  reducing low-frequency baseline motion during midrange tests.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
