@@ -467,7 +467,11 @@ struct ProjectMDPreset {
             fallback.tint.w
         )
         frameEquations = values
-            .filter { $0.key.lowercased().hasPrefix("per_frame_") }
+            .filter {
+                let key = $0.key.lowercased()
+                return key.hasPrefix("per_frame_")
+                    || key == "wavecode_0" || key == "wavecode_1" || key == "wavecode_2"
+            }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .flatMap { ProjectMDFrameEquation.parseMany(source: $0.value) }
         pixelEquations = values
@@ -1455,7 +1459,8 @@ struct ProjectMDPreset {
         bass: Float,
         mid: Float,
         treble: Float,
-        transition: Float
+        transition: Float,
+        registers: [Float]
     ) -> ProjectMDMilkdropFrameUniforms {
         // Keep same-family presets visibly distinct even when their imported
         // equations collapse to similar normalized controls. The seed is
@@ -1507,10 +1512,18 @@ struct ProjectMDPreset {
                 min(max(echoAlpha, 0), 1),
                 min(max(waveMode / 7, 0), 1)
             )
+            , registers0: SIMD4<Float>(
+                registers.count > 0 ? registers[0] : 0, registers.count > 1 ? registers[1] : 0,
+                registers.count > 2 ? registers[2] : 0, registers.count > 3 ? registers[3] : 0
+            )
+            , registers1: SIMD4<Float>(
+                registers.count > 4 ? registers[4] : 0, registers.count > 5 ? registers[5] : 0,
+                registers.count > 6 ? registers[6] : 0, registers.count > 7 ? registers[7] : 0
+            )
         )
     }
 
-    func animated(time: Float, bass: Float, mid: Float, treble: Float) -> ProjectMDPreset {
+    func animated(time: Float, bass: Float, mid: Float, treble: Float, registers: inout [Float]) -> ProjectMDPreset {
         guard !frameEquations.isEmpty else { return self }
         var values: [ProjectMDFrameTarget: Float] = [
             .zoom: zoom, .rotation: rotation, .warp: warp, .decay: decay,
@@ -1523,6 +1536,9 @@ struct ProjectMDPreset {
             .orbitFrequency: orbitFrequency, .orbitSpeed: orbitSpeed,
             .echoAlpha: echoAlpha, .echoZoom: echoZoom
         ]
+        for index in 0..<min(registers.count, 8) {
+            values[.register(index)] = registers[index]
+        }
         let variables: [String: Float] = [
             "time": time, "bass": bass, "mid": mid, "treb": treble,
             "treble": treble, "frame": time * 60,
@@ -1543,6 +1559,12 @@ struct ProjectMDPreset {
         for equation in frameEquations {
             let result = equation.expression.evaluate(variables: variables, fields: values)
             values[equation.target] = min(max(result, -8), 8)
+        }
+        if registers.count < 8 {
+            registers = Array(repeating: 0, count: 8)
+        }
+        for index in 0..<8 {
+            registers[index] = values[.register(index)] ?? registers[index]
         }
         var animatedPreset = self
         animatedPreset.zoom = values[.zoom] ?? zoom
@@ -1610,12 +1632,15 @@ struct ProjectMDMilkdropFrameUniforms {
     var advanced: SIMD4<Float>
     var style: SIMD4<Float>
     var family: SIMD4<Float>
+    var registers0: SIMD4<Float>
+    var registers1: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {
     case zoom, rotation, warp, decay, centerX, centerY, translateX, translateY
     case waveRed, waveGreen, waveBlue, waveAlpha, waveScale, waveX, waveY
     case ringFrequency, ringSpeed, orbitFrequency, orbitSpeed, echoAlpha, echoZoom
+    case register(Int)
 
     init?(name: String) {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -1640,6 +1665,14 @@ enum ProjectMDFrameTarget: Hashable {
         case "orbit_speed": self = .orbitSpeed
         case "echo_alpha", "fvideoechoalpha": self = .echoAlpha
         case "echo_zoom", "fvideoechozoom": self = .echoZoom
+        case "q1": self = .register(0)
+        case "q2": self = .register(1)
+        case "q3": self = .register(2)
+        case "q4": self = .register(3)
+        case "q5": self = .register(4)
+        case "q6": self = .register(5)
+        case "q7": self = .register(6)
+        case "q8": self = .register(7)
         default: return nil
         }
     }

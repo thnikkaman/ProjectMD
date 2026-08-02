@@ -301,6 +301,14 @@ rg -q 'parseLogicalOr' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case
   echo "MilkDrop logical equation compatibility contract is missing" >&2
   exit 1
 }
+rg -q 'case register\(Int\)' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'frameRegisters' "$repo_root/Sources/ProjectMDApp.swift" && rg -q 'registers0' "$metal_source" && rg -q 'wavecode_0"' "$repo_root/Sources/ProjectMDPreset.swift" || {
+  echo "persistent MilkDrop register and wavecode contract is missing" >&2
+  exit 1
+}
+rg -q '"sample"' "$repo_root/Sources/ProjectMDApp.swift" && rg -q '"phase"' "$repo_root/Sources/ProjectMDApp.swift" && rg -q '"n"' "$repo_root/Sources/ProjectMDApp.swift" || {
+  echo "expanded per-vertex equation environment contract is missing" >&2
+  exit 1
+}
 rg -q 'pixelEquationTexture' "$swift_source" && rg -q 'updatePixelEquationTexture' "$swift_source" && rg -q 'texture2d<float> pixelEquation' "$metal_source" || {
   echo "sampled per-pixel equation contract is missing" >&2
   exit 1

@@ -1328,6 +1328,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
+    private var frameRegisters = [Float](repeating: 0, count: 8)
     private var frameCount = 0
     var useMilkdropSubset = false
     var audioOnly = false
@@ -1433,6 +1434,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             return
         }
         self.preset = preset
+        frameRegisters = Array(repeating: 0, count: 8)
         subsetTransition = 0
         diagnostics.record(event: "renderer.preset.updated", fields: [
             "preset": preset.identifier,
@@ -1527,7 +1529,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]
         let animatedPreset = preset.animated(
-            time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel
+            time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel,
+            registers: &frameRegisters
         )
         var fallbackUniforms = animatedPreset.frameUniforms(
             time: Float(phase), pulse: Float(pulse),
@@ -1535,7 +1538,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         )
         var milkdropUniforms = animatedPreset.milkdropUniforms(
             time: Float(phase), bass: bassLevel, mid: midLevel,
-            treble: trebleLevel, transition: subsetTransition
+            treble: trebleLevel, transition: subsetTransition, registers: frameRegisters
         )
         let pixelTexture = updatePixelEquationTexture(
             device: view.device!, preset: animatedPreset, time: Float(phase),
@@ -1709,7 +1712,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                         "d": hypot(normalizedX, normalizedY),
                         "ang": atan2(normalizedY, normalizedX),
                         "time": time, "bass": bass, "mid": mid,
-                        "treb": treble, "treble": treble
+                        "treb": treble, "treble": treble,
+                        "vol": (bass + mid + treble) / 3,
+                        "volume": (bass + mid + treble) / 3,
+                        "frame": time * 60, "i": Float(x + y * gridSize),
+                        "n": Float(gridSize * gridSize), "aspect": 1
                     ]
                     let value = preset.pixelEquations.reduce(Float(0)) {
                         $0 + $1.expression.evaluate(variables: variables, fields: [:])
@@ -1745,10 +1752,16 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         var values = [Float](repeating: 0, count: sampleCount)
         for index in 0..<sampleCount {
             let x = Float(index) / Float(sampleCount - 1) * 2 - 1
+            let phase = Float(index) / Float(sampleCount - 1) * .pi * 2
             let variables: [String: Float] = [
                 "x": x, "u": x * 0.5 + 0.5,
                 "time": time, "bass": bass, "mid": mid,
-                "treb": treble, "treble": treble
+                "treb": treble, "treble": treble,
+                "vol": (bass + mid + treble) / 3,
+                "volume": (bass + mid + treble) / 3,
+                "frame": time * 60, "i": Float(index),
+                "n": Float(sampleCount), "sample": samples[index],
+                "phase": phase, "ang": phase, "r": abs(x), "d": abs(x)
             ]
             let equationValue = preset.vertexEquations.reduce(Float(0)) {
                 $0 + $1.expression.evaluate(variables: variables, fields: [:])

@@ -734,6 +734,21 @@ actually integrated.
   launched on the simulator; diagnostics held approximately 60 FPS with
   1.0–3.2 ms frame times and no failure/error events. The physical device was
   not launched or updated.
+- Batched Part 1 equation iteration: frame equations now support persistent
+  MilkDrop-style `q1`–`q8` registers, including assignments found in bounded
+  `wavecode_0`, `wavecode_1`, and `wavecode_2` blocks. Register state resets
+  when the preset changes and is carried into the Metal wavecode layers.
+  Per-vertex equation evaluation now exposes `sample`, `phase`, `ang`, `r`,
+  `d`, `i`, `n`, `vol`, `volume`, `frame`, and the bounded waveform sample
+  value. Per-pixel evaluation receives the corresponding frame/volume/index
+  environment. This remains a compatibility bridge; arbitrary MilkDrop
+  shader programs and unrestricted state are still outside the harness.
+- The batched equation validation passed renderer checks, diff validation, and
+  the unsigned Debug simulator build. The simulator installed and launched
+  successfully with no failure/error/pipeline events. The equation-heavy Plasma
+  preset measured approximately 58–60 FPS with roughly 12.6–13.8 ms frame
+  times; simpler presets remain near the 60-FPS target. The physical device
+  was not launched or updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

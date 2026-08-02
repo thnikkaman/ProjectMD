@@ -45,6 +45,8 @@ struct MilkdropFrameUniforms {
     float4 advanced;
     float4 style;
     float4 family;
+    float4 registers0;
+    float4 registers1;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -751,6 +753,7 @@ fragment float4 projectmd_waveform_fragment(
     waveform = mix(waveform, smoothWaveform, waveSmoothing);
     float waveCodeLayer = abs(sin(samplePhase * modeFrequency + waveCode0Phase + uniforms.timeAudio.x * 3.4
         + cos(angle * 5.0) * (mid * 5.0 + treble * 2.0))) * waveCodeScaling;
+    waveCodeLayer *= 1.0 + clamp(uniforms.registers0.x, -1.0, 1.0) * 0.18;
     float smoothWaveCode = 0.5 + 0.5 * sin(samplePhase * modeFrequency + waveCode0Phase
         + uniforms.timeAudio.x * 3.4 + cos(angle * 5.0) * (mid * 5.0 + treble * 2.0));
     waveCodeLayer = mix(waveCodeLayer, smoothWaveCode * waveCodeScaling, waveCodeSmoothing);
@@ -760,6 +763,7 @@ fragment float4 projectmd_waveform_fragment(
     float waveCode1Smoothing = clamp(uniforms.wavecode1.z, 0.0, 1.0);
     float waveCode1Layer = abs(sin(angle * 42.0 + waveCode1Phase - uniforms.timeAudio.x * 2.6
         + sin(angle * 8.0) * (bass * 3.0 + treble * 5.0))) * waveCode1Scaling;
+    waveCode1Layer *= 1.0 + clamp(uniforms.registers0.y, -1.0, 1.0) * 0.18;
     float smoothWaveCode1 = 0.5 + 0.5 * sin(angle * 42.0 + waveCode1Phase
         - uniforms.timeAudio.x * 2.6 + sin(angle * 8.0) * (bass * 3.0 + treble * 5.0));
     waveCode1Layer = mix(waveCode1Layer, smoothWaveCode1 * waveCode1Scaling, waveCode1Smoothing);
@@ -769,6 +773,7 @@ fragment float4 projectmd_waveform_fragment(
     float waveCode2Smoothing = clamp(uniforms.wavecode2.z, 0.0, 1.0);
     float waveCode2Layer = abs(sin(angle * 31.0 + waveCode2Phase + uniforms.timeAudio.x * 4.1
         + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0))) * waveCode2Scaling;
+    waveCode2Layer *= 1.0 + clamp(uniforms.registers0.z, -1.0, 1.0) * 0.18;
     float smoothWaveCode2 = 0.5 + 0.5 * sin(angle * 31.0 + waveCode2Phase
         + uniforms.timeAudio.x * 4.1 + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0));
     waveCode2Layer = mix(waveCode2Layer, smoothWaveCode2 * waveCode2Scaling, waveCode2Smoothing);
