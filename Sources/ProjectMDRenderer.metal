@@ -128,7 +128,12 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         * petals * bassKick * (0.018 + warp * 1.5);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
-    float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * decay;
+    float2 echoVector = float2(cos(time * 0.7), sin(time * 0.9))
+        * (0.006 + mid * 0.018 + abs(rotation) * 0.002);
+    float3 feedbackCenter = previousFrame.sample(frameSampler, sampleUV).rgb;
+    float3 feedbackA = previousFrame.sample(frameSampler, sampleUV + echoVector).rgb;
+    float3 feedbackB = previousFrame.sample(frameSampler, sampleUV - echoVector * 1.35).rgb;
+    float3 feedback = (feedbackCenter * 0.58 + feedbackA * 0.24 + feedbackB * 0.18) * decay;
 
     float ring = 0.5 + 0.5 * sin(radius * (32.0 + bass * 18.0)
         - time * (2.0 + mid * 3.0));

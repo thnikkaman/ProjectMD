@@ -461,6 +461,9 @@ actually integrated.
   the Metal subset: mirrored radial sectors, a folded ribbon field, and an
   audio-driven orbit glow are composited with the existing feedback and
   waveform stages.
+- The following visual iteration adds three-sample rotating feedback echoes.
+  The center, forward, and reverse samples create layered motion trails, with
+  echo spread responding to mid-band energy and preset rotation.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
