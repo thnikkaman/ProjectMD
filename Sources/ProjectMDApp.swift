@@ -1563,6 +1563,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.setFragmentTexture(pixelTexture, index: 1)
         feedbackEncoder.setFragmentTexture(spectrumTexture, index: 2)
         feedbackEncoder.setFragmentTexture(spectrumHistoryTexture, index: 3)
+        feedbackEncoder.setFragmentTexture(stereoWaveformTexture, index: 5)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
         if useMilkdropSubset && !usesParticleFamily && !usesTunnelFamily && !usesPrimitiveFamily && !usesVectorFamily && !usesVolumetricFamily && !usesPlasmaFamily {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,

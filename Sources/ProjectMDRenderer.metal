@@ -301,6 +301,7 @@ fragment float4 projectmd_volumetric_fragment(
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
     texture2d<float> spectrumHistory [[texture(3)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -308,6 +309,8 @@ fragment float4 projectmd_volumetric_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
     float spectralTrail = spectrumHistory.sample(frameSampler,
         float2(clamp(in.uv.x, 0.0, 1.0), clamp(0.34 + in.uv.y * 0.5, 0.0, 1.0))).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
@@ -318,7 +321,8 @@ fragment float4 projectmd_volumetric_fragment(
     for (int stepIndex = 0; stepIndex < 30; stepIndex++) {
         float distanceAlongRay = 0.045 + float(stepIndex) * 0.068;
         float3 point = rayOrigin + rayDirection * distanceAlongRay;
-        float twist = time * 0.18 + point.z * (1.8 + mid * 1.2);
+        float twist = time * 0.18 + point.z * (1.8 + mid * 1.2)
+            + stereoDifference * 0.22;
         float cs = cos(twist), sn = sin(twist);
         float2 twisted = float2(point.x * cs - point.y * sn, point.x * sn + point.y * cs);
         float shell = exp(-length(twisted) * (2.5 - bass * 0.9));
@@ -345,6 +349,7 @@ fragment float4 projectmd_plasma_fragment(
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
     texture2d<float> spectrumHistory [[texture(3)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -352,9 +357,12 @@ fragment float4 projectmd_plasma_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
     float spectralTrail = spectrumHistory.sample(frameSampler,
         float2(clamp(in.uv.x, 0.0, 1.0), clamp(0.25 + in.uv.y * 0.55, 0.0, 1.0))).r;
     float2 point = (in.uv - 0.5) * float2(1.0, 0.62);
+    point.x += stereoDifference * 0.035;
     float field = 0.0;
     float energy = 1.0;
     for (int octave = 0; octave < 6; octave++) {
@@ -380,6 +388,7 @@ fragment float4 projectmd_vector_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -387,6 +396,8 @@ fragment float4 projectmd_vector_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 base = previousFrame.sample(frameSampler, in.uv).rgb * 0.42;
     float3 lines = float3(0.0);
@@ -399,7 +410,8 @@ fragment float4 projectmd_vector_fragment(
             * (0.045 + traceBand * 0.16);
         wave += sin(centered.x * (frequency * 2.3) - tracePhase * 0.7)
             * (0.014 + traceBand * 0.045);
-        float targetY = (float(trace) - 1.0) * 0.22 + wave;
+        float targetY = (float(trace) - 1.0) * 0.22 + wave
+            + stereoDifference * (float(trace) - 1.0) * 0.035;
         float lineDistance = abs(centered.y - targetY);
         float line = smoothstep(0.012 + traceBand * 0.012, 0.0, lineDistance);
         float3 lineColor = trace == 0
@@ -431,6 +443,7 @@ fragment float4 projectmd_primitives_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -438,6 +451,8 @@ fragment float4 projectmd_primitives_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 base = previousFrame.sample(frameSampler, in.uv).rgb * (0.76 + bass * 0.08);
     float3 shapes = float3(0.0);
@@ -447,6 +462,7 @@ fragment float4 projectmd_primitives_fragment(
         float orbit = time * (0.18 + object * 0.035) + seed;
         float2 center = float2(cos(orbit * 1.13), sin(orbit * 0.87))
             * (0.10 + object * 0.045 + bass * 0.035);
+        center.x += stereoDifference * (0.018 + object * 0.004);
         float rotation = time * (0.32 + object * 0.10) * (objectIndex % 2 == 0 ? 1.0 : -1.0);
         float cs = cos(rotation), sn = sin(rotation);
         float2 local = centered - center;
@@ -482,6 +498,7 @@ fragment float4 projectmd_tunnel_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -489,10 +506,14 @@ fragment float4 projectmd_tunnel_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(centered);
     float angle = atan2(centered.y, centered.x);
-    float2 cameraDrift = float2(sin(time * 0.42), cos(time * 0.31)) * (0.025 + bass * 0.04);
+    float2 cameraDrift = float2(sin(time * 0.42), cos(time * 0.31))
+        * (0.025 + bass * 0.04);
+    cameraDrift.x += stereoDifference * 0.04;
     float2 feedbackUV = centered - cameraDrift;
     float feedbackRadius = length(feedbackUV);
     float feedbackAngle = atan2(feedbackUV.y, feedbackUV.x);
@@ -531,6 +552,7 @@ fragment float4 projectmd_particle_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -538,6 +560,8 @@ fragment float4 projectmd_particle_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
+        - stereoWaveform.sample(frameSampler, in.uv).g;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float2 trailUV = in.uv + float2(sin(time * 0.31), cos(time * 0.23))
         * (0.003 + mid * 0.01);
@@ -555,6 +579,7 @@ fragment float4 projectmd_particle_fragment(
             * (0.012 + mid * 0.028);
         float2 point = float2(cos(angle), sin(angle)) * radius;
         point.x *= 1.0 + sin(time * 0.6 + randomB * 5.0) * 0.24;
+        point.y += stereoDifference * (0.012 + randomB * 0.01);
         point.y *= 0.72 + treble * 0.22;
         float size = (0.003 + (1.0 - age) * 0.018) * (1.0 + bass * 1.8
             + spectrumBand * 0.9);

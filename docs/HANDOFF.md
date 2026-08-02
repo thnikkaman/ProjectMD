@@ -634,6 +634,9 @@ actually integrated.
 - Iteration 11 preserves 128 stereo waveform samples in an `rg32Float` texture.
   Left/right differences now deform the primary and secondary waveform radii,
   while mono or centered stereo remains visually stable.
+- Iteration 12 binds the stereo texture to every independent render family.
+  Left/right differences now add subtle family-specific offsets to volumetric,
+  plasma, vector, primitive, tunnel, and particle geometry as well as the wave.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
