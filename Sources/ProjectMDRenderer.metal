@@ -38,6 +38,7 @@ struct MilkdropFrameUniforms {
     float4 wavecodeColor;
     float4 wavecodePosition;
     float4 wavecodeSeparation;
+    float4 advanced;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -123,6 +124,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float waveScale = clamp(uniforms.wave.y, 0.1, 4.0);
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
+    float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0);
     float ringFrequency = max(uniforms.pattern.x, 1.0);
     float ringSpeed = uniforms.pattern.y;
     float orbitFrequency = max(uniforms.pattern.z, 1.0);
@@ -159,6 +161,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float warpedRadius = length(warped);
     warped = normalize(warped) * pow(max(warpedRadius, 0.001), zoomExponent);
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
+    sampleUV += float2(sin(sampleUV.y * 18.0 + time * 1.7),
+        cos(sampleUV.x * 16.0 - time * 1.2)) * perPixelWarp * (0.006 + bass * 0.012);
     sampleUV = mix(sampleUV, fract(sampleUV), clamp(uniforms.specials.w, 0.0, 1.0));
     float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0);
     float2 mirroredSampleUV = float2(abs(sampleUV.x * 2.0 - 1.0), sampleUV.y);
@@ -246,7 +250,17 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     generated = mix(generated, generated * 0.42, darkenAmount);
     float blend = clamp((waveAlpha + bass * 0.20 + midPulse * 0.08
         + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
-    return float4(mix(feedback, generated, blend), 1.0);
+    float compositeMode = clamp(uniforms.advanced.x, 0.0, 3.0);
+    float3 composite = mix(feedback, generated, blend);
+    if (compositeMode > 0.5 && compositeMode < 1.5) {
+        composite = min(feedback + generated * blend, 1.0);
+    } else if (compositeMode >= 1.5 && compositeMode < 2.5) {
+        composite = mix(feedback, feedback * generated, blend);
+    } else if (compositeMode >= 2.5) {
+        float3 screen = 1.0 - (1.0 - feedback) * (1.0 - generated);
+        composite = mix(feedback, screen, blend);
+    }
+    return float4(composite, 1.0);
 }
 
 fragment float4 projectmd_waveform_fragment(
@@ -337,6 +351,8 @@ fragment float4 projectmd_waveform_fragment(
     float positionedRadius = length(centered - waveOffset * 0.16);
     float thickness = mix(1.0, 1.65, clamp(uniforms.options.z, 0.0, 1.0));
     float primaryRadius = 0.50 + waveform * (0.08 + treble * 0.18) + bass * 0.12;
+    primaryRadius += sin(angle * 7.0 + uniforms.timeAudio.x * 2.0)
+        * clamp(uniforms.advanced.y, 0.0, 1.0) * (0.012 + mid * 0.035);
     float secondaryRadius = 0.50 - secondaryWave * (0.045 + mid * 0.14);
     float line = smoothstep((0.11 + bass * 0.04) * thickness, 0.0,
         abs(positionedRadius - primaryRadius));

@@ -559,6 +559,11 @@ actually integrated.
 - Wavecode layer separation now parses `wavecode_0_sep`, `wavecode_1_sep`,
   and `wavecode_2_sep`, applying bounded angular offsets to the three layers.
   The built-in Separated Wavecode fixture exercises independent placement.
+- The bounded advanced-renderer bridge now recognizes `comp_1` blend mode,
+  wave per-point presence, and per-pixel presence. These drive additive,
+  multiply, or screen compositing plus audio-reactive per-point radius and
+  per-pixel sampling warps. The built-in Advanced Equations fixture exercises
+  all three paths; arbitrary equation execution remains future work.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
