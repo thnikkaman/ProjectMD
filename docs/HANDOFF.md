@@ -604,7 +604,8 @@ actually integrated.
   affect particle speed/size, tunnel depth, primitive radius, and vector-wave
   frequency, making family dispatch change structure as well as pipeline type.
 - Dense imported per-pixel programs use adaptive CPU equation grids: 32×32 for
-  ordinary presets, 16×16 above 24 equations, and 12×12 above 48 equations.
+  ordinary presets, 16×16 above 24 equations, 12×12 above 48 equations, and
+  8×8 above 64 equations.
   The reduced resolution applies only to the expensive compatibility path and
   prevents equation-heavy catalog entries from collapsing the render cadence.
 - Renderer frame diagnostics now include measured FPS and frame encode time at

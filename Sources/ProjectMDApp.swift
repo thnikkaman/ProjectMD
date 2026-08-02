@@ -1668,7 +1668,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         // upload. Keep the normal 32x32 field, but reduce only the pathological
         // equation-heavy presets so they cannot monopolize the render thread.
         let gridSize: Int
-        if preset.pixelEquations.count >= 48 {
+        if preset.pixelEquations.count >= 64 {
+            gridSize = 8
+        } else if preset.pixelEquations.count >= 48 {
             gridSize = 12
         } else if preset.pixelEquations.count >= 24 {
             gridSize = 16

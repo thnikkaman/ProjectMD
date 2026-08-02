@@ -210,7 +210,7 @@ rg -q 'visibilityGapCount' "$swift_source" && rg -q 'frameInterval >= 0.5' "$swi
   echo "offscreen-gap diagnostics contract is missing" >&2
   exit 1
 }
-rg -q 'preset\.pixelEquations\.count >= 48' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 24' "$swift_source" && rg -q 'pixelEquationTexture\?\.width != gridSize' "$swift_source" || {
+rg -q 'preset\.pixelEquations\.count >= 64' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 48' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 24' "$swift_source" && rg -q 'pixelEquationTexture\?\.width != gridSize' "$swift_source" || {
   echo "adaptive per-pixel equation workload contract is missing" >&2
   exit 1
 }
