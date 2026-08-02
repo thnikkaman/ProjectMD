@@ -11,24 +11,26 @@ Last updated: 2026-08-02
 - Mac checkout: `/Users/brian/ProjectMD` on `main`, cloned from
   `https://github.com/thnikkaman/ProjectMD.git`.
 - Repository state: first local iOS app target, diagnostics logger, pinned
-  projectM source, AVAudioEngine PCM source, adapter, and C-compatible
-  projectM bridge seam are implemented locally; the commit is not yet pushed.
+  projectM source, AVAudioEngine PCM source, adapter, C-compatible bridge seam,
+  and the first translated Metal MilkDrop subset are implemented locally. The
+  current changes are uncommitted.
 - Toolchain evidence: Xcode 26.6 (17F113), Swift 6.3.3, deployment target
   iOS 17.0, Swift language mode 5.0.
 - Validation evidence: `xcodebuild -list` succeeded; unsigned Debug builds
   succeeded for both `iphonesimulator` and `iphoneos` arm64 targets.
 - Renderer checks: `Tools/RendererChecks.sh` compiles the Metal shader into a
-  metallib and verifies the three entry points, two-texture feedback contract,
+  metallib and verifies the five entry points, two-texture feedback contract,
   texture rotation, drawable resize hook, guarded render-pass path, and the
   64-byte preset uniform-buffer contract.
 - Build warnings: Xcode reports the existing empty supported-platforms
   destination warning; AppIntents metadata extraction is skipped because the
   target has no AppIntents dependency. Neither blocked compilation.
-- Runtime state: the updated Debug build is installed and launched on the
-  iPhone 17 Pro simulator (`75BAB492-8B4C-4496-889C-020C7E746243`). Diagnostics
-  logging is enabled. The Metal feedback preview now starts immediately on
-  launch, without starting audio; the proof-of-concept audio button was not
-  activated for this renderer validation.
+- Runtime state: the updated Debug build is installed, but not launched, on
+  the iPhone 17 Pro simulator
+  (`75BAB492-8B4C-4496-889C-020C7E746243`). The installed bundle is
+  `com.thnikkaman.ProjectMD`, build `1`. The launch-time Metal feedback
+  fallback remains available; pressing the proof-of-concept button selects the
+  translated MilkDrop subset and starts the generated audio source.
 - Diagnostics: the app now has opt-in local structured logging at
   `Documents/ProjectMD-Diagnostics.log`, with a 512 KiB bound and a UI preview.
   Events cover launch, playback state, PCM-adapter readiness, renderer state,
@@ -39,23 +41,26 @@ Last updated: 2026-08-02
   `vendor/projectm/PROJECTM-4.1.7.md`. Upstream CMake currently rejects iOS
   OpenGL ES builds, so no projectM binary is claimed yet.
 - Bridge status: `CProjectMBridge` is wired through the bridging header and
-  reports `metal-adaptation-not-linked`. It intentionally remains unavailable
-  until the renderer adaptation is implemented; no projectM symbols are linked
-  and no audio work was changed in this step.
+  reports `metal-milkdrop-subset-ready`. It enables the translated Metal stage
+  after the proof-of-concept action; no upstream projectM symbols are linked.
 - Renderer: a first Metal-backed feedback preview now runs at a preferred
   60 FPS without audio. It owns two rotating RGBA render textures, a
-  fullscreen warp/feedback fragment, and a present pass into the MTKView
-  drawable. The original bundled `Concentric Feedback` preset supplies
-  time/zoom/rotation/warp/decay/ring/orbit/tint parameters through the Metal
-  uniform block. It is still not projectM output.
+  fullscreen warp/feedback fragment, a translated MilkDrop subset fragment, a
+  procedural waveform overlay fragment, and a present pass into the MTKView
+  drawable. The original bundled
+  `Concentric Feedback` preset supplies both the fallback parameters and the
+  subset's typed time/audio, motion, center, and color uniforms. It is not the
+  upstream projectM engine.
 - PCM transport: `ProjectMDPCMLevel.c` uses a C11 atomic float so the audio
   tap can publish RMS level without Swift locks, queues, file I/O, or UI work.
-  The Metal renderer reads that level on its display callback.
+  It now publishes RMS plus three atomic Goertzel measurements centered at
+  220 Hz, 880 Hz, and 3520 Hz. The Metal renderer reads those levels on its
+  display callback.
 - Simulator evidence: the Metal feedback build was installed and launched on
   the iPhone 17 Pro simulator. A screenshot visually confirmed animated
   concentric feedback rings before audio started. Diagnostics recorded the
-  fallback reason `metal-adaptation-not-linked` and the Metal preview path;
-  audio was not started for this validation. The latest launch also recorded
+  the Metal fallback path; audio was not started for this validation. The
+  latest launch also recorded
   `renderer.metal.resize`, `renderer.metal.resources.ready` with two textures,
   the preset identifier/version, and a 60-frame cadence event. A clean launch
   screenshot confirmed the parameterized rings after correcting a 16-byte vs
@@ -64,6 +69,174 @@ Last updated: 2026-08-02
   surface in the simulator. The render-pass clear color was moved before
   encoder creation. The corrected build is installed and the simulator
   visually confirmed the preview is working.
+- Latest iteration validation: `git diff --check`,
+  `Tools/RendererChecks.sh`, unsigned Debug simulator compilation, and
+  unsigned Debug physical-device-target compilation passed. The simulator
+  build was installed in place without launching it. The new subset takeover
+  uses a bounded transition parameter, and the waveform overlay has a separate
+  texture/pipeline lifecycle. Its waveform is procedural and driven by the
+  existing RMS-derived test levels, not a real FFT buffer. Xcode retained the known
+  harmless AppIntents metadata-skip warning because the target has no
+  `AppIntents.framework` dependency.
+- Frequency-response iteration: the PCM tap now computes bounded bass/mid/
+  treble levels without allocation or blocking, stores them through the C11
+  atomic adapter, and passes them directly to the Metal subset uniforms.
+  Simulator and physical-device-target Debug builds passed, and the simulator
+  build was installed in place without launching it.
+- Audio-verification iteration: the UI now includes **Audio Diagnostic Mode**.
+  It freezes synthetic phase animation, displays live RMS/bass/mid/treble
+  values from the PCM adapter, and leaves the translated subset driven by PCM
+  levels. The mode is opt-in and does not alter normal visualization behavior.
+  Simulator and physical-device-target Debug builds passed, and the simulator
+  build was installed in place without launching it.
+- Test-tone iteration: the proof-of-concept screen now provides a segmented
+  generated-tone selector for low (220 Hz), mid (880 Hz), and high (3520 Hz)
+  test signals. The selected frequency is passed through the playback
+  interface and recorded in the privacy-safe start diagnostic, allowing the
+  three Goertzel bands to be checked one at a time. Renderer checks, unsigned
+  Debug simulator compilation, unsigned Debug physical-device-target
+  compilation, and in-place simulator installation passed. The simulator was
+  not launched.
+- Audio reset iteration: the proof-of-concept screen now exposes **Stop and
+  reset audio**. It stops and detaches the generated source node, removes the
+  mixer tap, deactivates the audio session, and clears the atomic PCM levels so
+  another test tone can be selected without relaunching. Renderer checks,
+  unsigned Debug simulator compilation, and unsigned Debug physical-device-
+  target compilation passed; the resulting simulator build was installed in
+  place without launching it.
+- Playback lifecycle iteration: **Pause audio** and **Resume audio** now use
+  AVAudioEngine pause/start while preserving the active source node and PCM
+  analyzer state; Start is disabled until Stop and reset audio returns the
+  controller to stopped. Pause/resume diagnostics are recorded. Renderer
+  checks, unsigned Debug simulator compilation, and unsigned Debug
+  physical-device-target compilation passed; the simulator build was
+  installed in place without launching it.
+- Sweep-source iteration: the tone selector now includes **Sweep**, a
+  generated 220–3520 Hz ramp over eight seconds. The existing PCM analyzer and
+  diagnostic readout therefore exercise bass, mid, and treble in one
+  continuous run. Renderer checks, unsigned Debug simulator compilation, and
+  unsigned Debug physical-device-target compilation passed; the simulator
+  build was installed in place without launching it.
+- Meter presentation iteration: Audio Diagnostic Mode now shows live vertical
+  Bass, Mid, and Treble meters above the numeric readout, using the same atomic
+  analyzer values and a 200 ms refresh cadence. Renderer checks, unsigned
+  Debug simulator compilation, and unsigned Debug physical-device-target
+  compilation passed; the simulator build was installed in place without
+  launching it.
+- App-owned file-source iteration: **Choose audio file** opens the iOS
+  document picker. A selected file is scheduled on AVAudioPlayerNode, routed
+  through the mixer tap, and analyzed by the same lock-free PCM adapter as the
+  generated sources. Security-scoped access is released during stop/reset or
+  failed setup; no file path is written to diagnostics. Renderer checks,
+  unsigned Debug simulator compilation, and unsigned Debug physical-device-
+  target compilation passed; the simulator build was installed in place
+  without launching it.
+- File-completion iteration: selected-file scheduling now reports completion
+  back to the main-actor app model. The UI returns to stopped, clears PCM
+  meters, releases the audio node and security-scoped access, and records
+  `playback.completed`; generated sources remain unaffected. Renderer checks,
+  unsigned Debug simulator compilation, and unsigned Debug physical-device-
+  target compilation passed after correcting controller mutability for the
+  completion callback. The simulator build was installed in place without
+  launching it.
+- File-loop iteration: the selected-file controls now include an opt-in **Loop
+  selected audio file** toggle. Looping reschedules the same AVAudioFile at its
+  natural boundary; generated sources and the non-looping completion path are
+  unchanged. Renderer checks, unsigned Debug simulator compilation, and
+  unsigned Debug physical-device-target compilation passed; the simulator
+  build was installed in place without launching it.
+- Track-progress iteration: selected audio files now expose a determinate
+  progress bar based on file frame count and sample rate. It freezes during
+  pause, resets when a loop reschedules, and disappears after stop/completion.
+  Renderer checks, unsigned Debug simulator compilation, and unsigned Debug
+  physical-device-target compilation passed; the simulator build was
+  installed in place without launching it.
+- Preset-selection iteration: the shell now offers **Concentric Feedback**,
+  **Aurora Pulse**, and **Ember Spiral**, three parameter sets for the
+  translated Metal adaptation.
+  Switching recreates only the renderer surface; playback, PCM analysis, and
+  diagnostics remain shared. Renderer checks, unsigned Debug simulator
+  compilation, and unsigned Debug physical-device-target compilation passed;
+  the simulator build was installed in place without launching it.
+- Third-preset iteration: **Ember Spiral** adds a warm, high-rotation parameter
+  set with independent ring and orbit motion. The picker remains a persisted
+  raw-value selection and renderer identity changes do not recreate playback.
+  Renderer checks, unsigned Debug simulator compilation, unsigned Debug
+  physical-device-target compilation, diff validation, and in-place simulator
+  installation passed; the app was not launched automatically.
+- Playback-observability iteration: the shell now presents a live PCM-link
+  status beside the playback state: **Receiving PCM**, **PCM held (paused)**,
+  or **PCM idle**. It is driven from the same analyzer level used by the
+  visualization and refreshes at the existing 200 ms UI cadence. Renderer
+  checks, simulator and physical-device-target Debug builds, diff validation,
+  and simulator installation passed; the app was not launched automatically.
+- Preset-library iteration: preset favorites now persist locally, and Shuffle
+  chooses from the saved favorites when available or from all presets otherwise.
+  This changes only SwiftUI/AppStorage selection state; playback, PCM analysis,
+  and renderer resources remain independent. Renderer checks, simulator and
+  physical-device-target Debug builds, diff validation, and simulator
+  installation passed; the app was not launched automatically.
+- Scrollability iteration: the full ProjectMD control surface is now wrapped in
+  an identifiable vertical ScrollView, with the diagnostics preview retaining
+  its own bounded region. This keeps the visualizer, playback controls, meters,
+  and log actions reachable when the content exceeds the display height.
+  Renderer checks, simulator and physical-device-target Debug builds, diff
+  validation, and simulator installation passed; the app was not launched
+  automatically.
+- Automatic-preset iteration: an opt-in, persisted **Auto-cycle visualizations**
+  toggle advances through all presets or the favorites subset every 20 seconds.
+  The timer changes only the selected renderer identity; it never starts,
+  pauses, resumes, or stops audio. Renderer checks, simulator and
+  physical-device-target Debug builds, diff validation, and simulator
+  installation passed; the app was not launched automatically.
+- Render-settings iteration: persisted controls now select 30 or 60 FPS and
+  Reduced or Native Metal drawable quality. The frame target and transition
+  step update together; reduced quality scales the drawable to 75 percent.
+  These settings do not alter playback, PCM analysis, or preset persistence.
+  Renderer checks, simulator and physical-device-target Debug builds, diff
+  validation, and simulator installation passed; the app was not launched
+  automatically.
+- Renderer-diagnostics iteration: the shell now reports measured FPS, CPU
+  encode time, total frames, and an estimated dropped-frame count from the
+  Metal delegate. Metrics publish at a bounded 15-frame cadence and do not
+  enter the audio callback. Renderer checks, simulator and physical-device-
+  target Debug builds, diff validation, and simulator installation passed; the
+  app was not launched automatically.
+- Inline-diagnostics iteration: the visualizer now carries a compact overlay
+  showing FPS, CPU encode time, and cumulative drops, while the expanded
+  diagnostics section retains frame totals and target settings. This keeps
+  renderer behavior visible beside the animation instead of requiring a
+  scroll. Renderer checks, simulator and physical-device-target Debug builds,
+  diff validation, and simulator installation passed; the app was not launched
+  automatically.
+- Diagnostics-gap iteration: renderer diagnostics now exclude draw-callback
+  gaps of 500 ms or more, which occur when the visualizer is scrolled off-screen
+  and should not be reported as dropped frames. Short on-screen stalls remain
+  counted. Renderer checks, simulator and physical-device-target Debug builds,
+  diff validation, and simulator installation passed; the app was not launched
+  automatically.
+- Preset-resource iteration: the three current adaptation presets are now
+  bundled as app-owned `.milk`-style metadata resources and loaded through
+  `ProjectMDPresetCatalog`, with hard-coded fallback values if a resource is
+  missing or malformed. This establishes the resource boundary for future
+  MilkDrop parsing without claiming arbitrary equation/shader support.
+  Renderer checks, simulator and physical-device-target Debug builds, diff
+  validation, resource presence in the built app, and simulator installation
+  passed; the app was not launched automatically.
+- MilkDrop-scalar iteration: the catalog now accepts standard `[preset00]`
+  sections and maps common scalar aliases (`fDecay`, `rot`, `wave_r/g/b`) into
+  the translated parameter block, while retaining ProjectMD metadata support.
+  Equations, per-frame code, wave code, compositing shaders, and textures remain
+  unsupported until their separate parser/resource stages are implemented.
+  Renderer checks, simulator and physical-device-target Debug builds, diff
+  validation, and simulator installation passed; the app was not launched
+  automatically.
+- Preset-persistence iteration: the selected preset raw value is stored with
+  `@AppStorage("projectmd.selectedPreset")` and restored safely to Concentric
+  Feedback when absent or invalid. Renderer recreation still leaves playback,
+  PCM analysis, and diagnostics shared. Renderer checks, unsigned Debug
+  simulator compilation, unsigned Debug physical-device-target compilation,
+  and simulator installation passed; the app was not launched automatically.
 - Canonical engine candidate: projectM, not the original Windows/DirectX
   MilkDrop plugin.
 
@@ -77,16 +250,69 @@ Last updated: 2026-08-02
 
 ## Exact next continuation point
 
-1. Translate the first projectM/MilkDrop expression subset into Metal
-   uniforms and shader stages behind `ProjectMBridge`, keeping the original
-   Concentric Feedback preset as the fallback fixture.
-2. Add transition and waveform stages only after deterministic shader tests
-   cover their resource lifecycles.
-3. Run on a physical iPhone and record measured frame rate and latency.
+1. Launch the newly installed simulator build manually. Select each generated
+   tone in turn, press **Start proof of concept**, and enable **Audio
+   Diagnostic Mode**. Confirm the corresponding bass, mid, or treble value is
+   highest. Use **Stop and reset audio** between tone tests.
+2. While playing, tap **Pause audio** and confirm playback state changes to
+   paused and the analyzer values hold; tap **Resume audio** and confirm the
+   values and visualization response return. Then use **Stop and reset audio**
+   and verify the values clear.
+3. Select **Sweep**, start playback, and watch the dominant analyzer value move
+   from Bass through Mid toward Treble over roughly eight seconds, in both the
+   meters and numeric readout.
+4. Confirm synthetic animation stops in diagnostic mode, live PCM values are
+   non-zero, and disabling the mode restores normal animation. Confirm
+   diagnostics report `goertzel-three-band` and the selected `frequency_hz`.
+5. Use **Choose audio file** with a short local audio file, start it, and
+   confirm the meters and diagnostic readout respond to the file. Verify Stop
+   and reset releases it cleanly; let the file finish and confirm playback
+   returns to stopped and the meters clear, then confirm generated sources
+   still work.
+6. Enable **Loop selected audio file**, let the file cross its end boundary,
+   and confirm playback remains active and the meters continue responding.
+7. With looping off, confirm the progress bar reaches 100% as the file ends;
+   with looping on, confirm it wraps back to 0% at the boundary.
+8. Switch among **Concentric Feedback**, **Aurora Pulse**, and **Ember Spiral**
+   while stopped, then start a tone or file and confirm each visualization style
+   changes while the meters and playback controls continue working.
+9. Select **Ember Spiral**, quit and relaunch the app manually, and confirm the
+   selected preset remains Ember Spiral. Start playback after relaunch and
+   confirm the persisted renderer choice does not interrupt playback.
+10. While a tone or file is playing, confirm the status reads **Receiving PCM**;
+   pause and confirm **PCM held (paused)**; stop and confirm **PCM idle**. Use
+   this as a quick check that renderer switching did not sever the analyzer
+   path.
+11. Favorite one or more presets, relaunch manually, and confirm the star state
+   persists. Use Shuffle with no favorites and then with favorites, confirming
+   the selected preset comes from the expected set without interrupting
+   playback.
+12. On the simulator, drag vertically from the preset controls through the
+   diagnostic controls and confirm the entire screen scrolls without changing
+   playback state or losing access to the visualizer.
+13. Enable **Auto-cycle visualizations** with at least two presets available,
+   start playback, and confirm the preset changes after 20 seconds while the
+   PCM status and playback state continue. Favorite a subset and confirm the
+   cycle stays within that subset; disable the toggle and confirm it stops.
+14. Switch between 30/60 FPS and Reduced/Native quality while stopped and while
+   playing. Confirm the visualizer remains responsive, the selected settings
+   persist after relaunch, and playback/PCM status are unchanged.
+15. Confirm the compact overlay is visible on the visualizer and that FPS, CPU
+   encode time, and cumulative drops update during playback. Expand
+   **Renderer diagnostics** for frame totals and target settings. Compare 30
+   FPS/Reduced
+   against 60 FPS/Native without treating simulator numbers as physical-device
+   performance acceptance.
+16. This validates the app's generated-audio control path, not microphone or
+   music-library audio.
+17. Run the translated subset on a physical iPhone and record measured frame
+   rate and latency.
 
-Tomorrow's starting point is item 1. Keep audio integration deferred, use
-`Tools/RendererChecks.sh` before simulator inspection, and do not claim
-projectM output until the translated expression subset is actually rendered.
+The translated subset is now compiled behind the bridge. Keep arbitrary audio
+capture and full-spectrum analysis deferred, use
+`Tools/RendererChecks.sh` before simulator inspection, and do not claim full
+projectM output until the upstream engine or a broader compatible adaptation is
+actually integrated.
 
 ## Not yet verified
 

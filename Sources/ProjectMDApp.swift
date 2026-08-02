@@ -2,6 +2,9 @@ import SwiftUI
 import Foundation
 import AVFoundation
 import MetalKit
+import UniformTypeIdentifiers
+import Combine
+import QuartzCore
 
 @main
 struct ProjectMDApp: App {
@@ -21,10 +24,14 @@ final class ProjectMDAppModel: ObservableObject {
     @Published private(set) var diagnosticsEnabled: Bool
     @Published private(set) var diagnosticsPreview = "No diagnostic events yet."
 
-    private let playbackController: PlaybackController
+    private var playbackController: PlaybackController
     private let visualizerController: VisualizerController
     let diagnostics: ProjectMDDiagnostics
     let pcmAdapter: PCMAdapter
+
+    var playbackProgress: Double? {
+        playbackController.progress
+    }
 
     init(
         playbackController: PlaybackController? = nil,
@@ -42,20 +49,66 @@ final class ProjectMDAppModel: ObservableObject {
             pcmLevelProvider: pcmAdapter
         )
         self.diagnosticsEnabled = diagnostics.isEnabled
+        self.playbackController.onPlaybackEnded = { [weak self] in
+            DispatchQueue.main.async {
+                self?.handlePlaybackEnded()
+            }
+        }
         diagnostics.record(event: "app.launch", fields: ["renderer": "placeholder"])
         refreshDiagnosticsPreview()
     }
 
-    func startProofOfConcept() {
-        diagnostics.record(event: "playback.start", fields: ["source": "generated-sine"])
-        playbackController.start()
+    func startProofOfConcept(tone: ProjectMDTestTone, fileURL: URL? = nil, loopFile: Bool = false) {
+        diagnostics.record(event: "playback.start", fields: [
+            "source": fileURL == nil
+                ? (tone.isSweep ? "generated-sweep" : "generated-sine")
+                : "app-owned-audio-file",
+            "frequency_hz": String(Int(tone.frequency))
+        ])
+        playbackController.start(
+            frequency: tone.frequency,
+            sweep: tone.isSweep,
+            fileURL: fileURL,
+            loopFile: loopFile
+        )
         diagnostics.record(event: "playback.state", fields: ["state": playbackController.state.rawValue])
-        diagnostics.record(event: "renderer.start", fields: ["backend": "projectm"])
+        diagnostics.record(event: "renderer.start", fields: ["backend": "metal-milkdrop-subset"])
         visualizerController.start()
         diagnostics.record(event: "renderer.state", fields: ["state": visualizerController.state.rawValue])
 
         playbackState = playbackController.state
         rendererState = visualizerController.state
+        refreshDiagnosticsPreview()
+    }
+
+    func stopProofOfConcept() {
+        playbackController.stop()
+        pcmAdapter.reset()
+        diagnostics.record(event: "playback.stop")
+        playbackState = playbackController.state
+        refreshDiagnosticsPreview()
+    }
+
+    func pauseProofOfConcept() {
+        playbackController.pause()
+        diagnostics.record(event: "playback.pause")
+        playbackState = playbackController.state
+        refreshDiagnosticsPreview()
+    }
+
+    func resumeProofOfConcept() {
+        playbackController.resume()
+        diagnostics.record(event: "playback.resume")
+        playbackState = playbackController.state
+        refreshDiagnosticsPreview()
+    }
+
+    private func handlePlaybackEnded() {
+        guard playbackState == .playing else { return }
+        playbackController.stop()
+        pcmAdapter.reset()
+        diagnostics.record(event: "playback.completed")
+        playbackState = playbackController.state
         refreshDiagnosticsPreview()
     }
 
@@ -70,6 +123,93 @@ final class ProjectMDAppModel: ObservableObject {
 
     func refreshDiagnosticsPreview() {
         diagnosticsPreview = diagnostics.recentText()
+    }
+}
+
+enum ProjectMDTestTone: String, CaseIterable, Identifiable {
+    case low
+    case mid
+    case high
+    case sweep
+
+    var id: String { rawValue }
+
+    var frequency: Double {
+        switch self {
+        case .low: return 220
+        case .mid: return 880
+        case .high: return 3520
+        case .sweep: return 220
+        }
+    }
+
+    var isSweep: Bool { self == .sweep }
+
+    var label: String {
+        switch self {
+        case .low: return "Low · 220 Hz"
+        case .mid: return "Mid · 880 Hz"
+        case .high: return "High · 3520 Hz"
+        case .sweep: return "Sweep · 220–3520 Hz"
+        }
+    }
+}
+
+enum ProjectMDPresetChoice: String, CaseIterable, Identifiable {
+    case concentricFeedback
+    case auroraPulse
+    case emberSpiral
+
+    var id: String { rawValue }
+
+    var preset: ProjectMDPreset {
+        switch self {
+        case .concentricFeedback:
+            return ProjectMDPresetCatalog.preset(named: "concentric-feedback", fallback: .concentricFeedback)
+        case .auroraPulse:
+            return ProjectMDPresetCatalog.preset(named: "aurora-pulse", fallback: .auroraPulse)
+        case .emberSpiral:
+            return ProjectMDPresetCatalog.preset(named: "ember-spiral", fallback: .emberSpiral)
+        }
+    }
+}
+
+enum ProjectMDFrameRate: Int, CaseIterable, Identifiable {
+    case thirty = 30
+    case sixty = 60
+
+    var id: Int { rawValue }
+    var label: String { "\(rawValue) FPS" }
+}
+
+enum ProjectMDRenderQuality: String, CaseIterable, Identifiable {
+    case reduced
+    case native
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .reduced: return "Reduced"
+        case .native: return "Native"
+        }
+    }
+
+    var scale: CGFloat {
+        self == .reduced ? 0.75 : 1.0
+    }
+}
+
+final class ProjectMDRenderStats: ObservableObject {
+    @Published private(set) var framesPerSecond: Double = 0
+    @Published private(set) var frameTimeMilliseconds: Double = 0
+    @Published private(set) var frameCount = 0
+    @Published private(set) var droppedFrames = 0
+
+    func update(fps: Double, frameTimeMilliseconds: Double, frameCount: Int, droppedFrames: Int) {
+        self.framesPerSecond = fps
+        self.frameTimeMilliseconds = frameTimeMilliseconds
+        self.frameCount = frameCount
+        self.droppedFrames = droppedFrames
     }
 }
 
@@ -150,6 +290,7 @@ final class ProjectMDDiagnostics {
 
 enum PlaybackState: String {
     case stopped
+    case paused
     case playing
     case failed
 }
@@ -157,12 +298,17 @@ enum PlaybackState: String {
 enum RendererState: String {
     case placeholder
     case metalPreview
-    case projectMReady
+    case metalMilkdropSubset
 }
 
 protocol PlaybackController {
     var state: PlaybackState { get }
-    func start()
+    var progress: Double? { get }
+    var onPlaybackEnded: (() -> Void)? { get set }
+    func start(frequency: Double, sweep: Bool, fileURL: URL?, loopFile: Bool)
+    func pause()
+    func resume()
+    func stop()
 }
 
 final class AppOwnedPlaybackController: PlaybackController {
@@ -171,7 +317,18 @@ final class AppOwnedPlaybackController: PlaybackController {
     private let pcmAdapter: PCMAdapter
     private let diagnostics: ProjectMDDiagnostics
     private(set) var state = PlaybackState.stopped
+    var progress: Double? {
+        fileStartTime == nil ? nil : currentFileProgress()
+    }
+    var onPlaybackEnded: (() -> Void)?
     private var sourceNode: AVAudioSourceNode?
+    private var playerNode: AVAudioPlayerNode?
+    private var fileAccessURL: URL?
+    private var scheduledFile: AVAudioFile?
+    private var loopFile = false
+    private var fileStartTime: TimeInterval?
+    private var accumulatedPause: TimeInterval = 0
+    private var pauseStartTime: TimeInterval?
 
     init(diagnostics: ProjectMDDiagnostics, pcmAdapter: PCMAdapter) {
         self.diagnostics = diagnostics
@@ -179,9 +336,9 @@ final class AppOwnedPlaybackController: PlaybackController {
         self.audioFormat = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
     }
 
-    func start() {
-        guard state != .playing else {
-            diagnostics.record(event: "playback.start.ignored", fields: ["reason": "already-playing"])
+    func start(frequency: Double, sweep: Bool, fileURL: URL?, loopFile: Bool) {
+        guard state == .stopped else {
+            diagnostics.record(event: "playback.start.ignored", fields: ["reason": state.rawValue])
             return
         }
 
@@ -189,33 +346,63 @@ final class AppOwnedPlaybackController: PlaybackController {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
+            self.loopFile = loopFile
 
-            var phase = 0.0
-            let phaseIncrement = 2.0 * Double.pi * 220.0 / audioFormat.sampleRate
-            let node = AVAudioSourceNode(format: audioFormat) { _, _, frameCount, audioBufferList in
-                let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-                for buffer in buffers {
-                    guard let data = buffer.mData else { continue }
-                    let sampleCount = Int(frameCount) * max(Int(buffer.mNumberChannels), 1)
-                    let samples = data.assumingMemoryBound(to: Float.self)
-                    for index in 0..<sampleCount {
-                        samples[index] = Float(sin(phase) * 0.1)
-                        phase += phaseIncrement
-                        if phase >= 2.0 * Double.pi { phase -= 2.0 * Double.pi }
-                    }
+            if let fileURL {
+                guard fileURL.startAccessingSecurityScopedResource() else {
+                    throw NSError(domain: "ProjectMDPlayback", code: 1,
+                                  userInfo: [NSLocalizedDescriptionKey: "Audio file access was denied."])
                 }
-                return noErr
-            }
+                fileAccessURL = fileURL
+                let file = try AVAudioFile(forReading: fileURL)
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                engine.connect(node, to: engine.mainMixerNode, format: file.processingFormat)
+                scheduledFile = file
+                playerNode = node
+                fileStartTime = ProcessInfo.processInfo.systemUptime
+                accumulatedPause = 0
+                pauseStartTime = nil
+                scheduleFile(file, on: node)
+            } else {
+                var phase = 0.0
+                var sampleIndex: Int64 = 0
+                let sampleRate = audioFormat.sampleRate
+                let node = AVAudioSourceNode(format: audioFormat) { _, _, frameCount, audioBufferList in
+                    let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
+                    for buffer in buffers {
+                        guard let data = buffer.mData else { continue }
+                        let sampleCount = Int(frameCount) * max(Int(buffer.mNumberChannels), 1)
+                        let samples = data.assumingMemoryBound(to: Float.self)
+                        for index in 0..<sampleCount {
+                            let sweepProgress = sweep
+                                ? Double(sampleIndex).truncatingRemainder(dividingBy: sampleRate * 8.0)
+                                    / (sampleRate * 8.0)
+                                : 0
+                            let currentFrequency = sweep
+                                ? 220.0 + (3520.0 - 220.0) * sweepProgress
+                                : frequency
+                            let phaseIncrement = 2.0 * Double.pi * currentFrequency / sampleRate
+                            samples[index] = Float(sin(phase) * 0.1)
+                            phase += phaseIncrement
+                            if phase >= 2.0 * Double.pi { phase -= 2.0 * Double.pi }
+                            sampleIndex += 1
+                        }
+                    }
+                    return noErr
+                }
 
-            engine.attach(node)
-            engine.connect(node, to: engine.mainMixerNode, format: audioFormat)
-            engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: audioFormat) { [pcmAdapter] buffer, _ in
+                engine.attach(node)
+                engine.connect(node, to: engine.mainMixerNode, format: audioFormat)
+                sourceNode = node
+            }
+            engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { [pcmAdapter] buffer, _ in
                 pcmAdapter.receive(buffer)
             }
             engine.prepare()
             try engine.start()
 
-            sourceNode = node
+            playerNode?.play()
             state = .playing
             diagnostics.record(
                 event: "pcm.adapter.ready",
@@ -223,19 +410,105 @@ final class AppOwnedPlaybackController: PlaybackController {
                     "sample_rate": "44100",
                     "channels": "2",
                     "buffer_frames": "512",
-                    "transport": "lock-free-atomic-level"
+                    "transport": "lock-free-atomic-levels",
+                    "analysis": "goertzel-three-band"
                 ]
             )
-            diagnostics.record(event: "audio.engine.started", fields: ["source": "generated-sine"])
+            diagnostics.record(event: "audio.engine.started", fields: [
+                "source": fileURL == nil
+                    ? (sweep ? "generated-sweep" : "generated-sine")
+                    : "app-owned-audio-file",
+                "frequency_hz": String(Int(frequency))
+            ])
         } catch {
+            fileAccessURL?.stopAccessingSecurityScopedResource()
+            fileAccessURL = nil
             state = .failed
             diagnostics.record(event: "playback.failure", fields: ["reason": String(describing: error)])
         }
+    }
+
+    private func scheduleFile(_ file: AVAudioFile, on node: AVAudioPlayerNode) {
+        node.scheduleFile(file, at: nil) { [weak self, weak node] in
+            guard let self else { return }
+            if self.loopFile, self.state == .playing, let node {
+                self.fileStartTime = ProcessInfo.processInfo.systemUptime
+                self.accumulatedPause = 0
+                self.pauseStartTime = nil
+                self.scheduleFile(file, on: node)
+                node.play()
+            } else {
+                self.onPlaybackEnded?()
+            }
+        }
+    }
+
+    func pause() {
+        guard state == .playing else { return }
+        if fileStartTime != nil {
+            pauseStartTime = ProcessInfo.processInfo.systemUptime
+        }
+        engine.pause()
+        state = .paused
+    }
+
+    func resume() {
+        guard state == .paused else { return }
+        do {
+            if let pauseStartTime {
+                accumulatedPause += ProcessInfo.processInfo.systemUptime - pauseStartTime
+            }
+            self.pauseStartTime = nil
+            try engine.start()
+            state = .playing
+        } catch {
+            state = .failed
+            diagnostics.record(event: "playback.resume.failure", fields: ["reason": String(describing: error)])
+        }
+    }
+
+    func stop() {
+        guard state == .playing || state == .paused else { return }
+        engine.stop()
+        engine.mainMixerNode.removeTap(onBus: 0)
+        if let sourceNode {
+            engine.detach(sourceNode)
+        }
+        if let playerNode {
+            playerNode.stop()
+            engine.detach(playerNode)
+        }
+        sourceNode = nil
+        playerNode = nil
+        scheduledFile = nil
+        loopFile = false
+        fileStartTime = nil
+        accumulatedPause = 0
+        pauseStartTime = nil
+        fileAccessURL?.stopAccessingSecurityScopedResource()
+        fileAccessURL = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        state = .stopped
+    }
+
+    private func currentFileProgress() -> Double {
+        guard let file = scheduledFile,
+              let fileStartTime,
+              file.processingFormat.sampleRate > 0 else { return 0 }
+        let duration = Double(file.length) / file.processingFormat.sampleRate
+        guard duration > 0 else { return 0 }
+        let now = pauseStartTime ?? ProcessInfo.processInfo.systemUptime
+        let elapsed = max(now - fileStartTime - accumulatedPause, 0)
+        return min(max(elapsed / duration, 0), 1)
     }
 }
 
 protocol PCMLevelProvider: AnyObject {
     var currentLevel: Float { get }
+    var bassLevel: Float { get }
+    var midLevel: Float { get }
+    var trebleLevel: Float { get }
+    func reset()
 }
 
 final class PCMAdapter: PCMLevelProvider {
@@ -253,6 +526,14 @@ final class PCMAdapter: PCMLevelProvider {
         projectmd_pcm_level_read(levelStore)
     }
 
+    var bassLevel: Float { projectmd_pcm_level_read_bass(levelStore) }
+    var midLevel: Float { projectmd_pcm_level_read_mid(levelStore) }
+    var trebleLevel: Float { projectmd_pcm_level_read_treble(levelStore) }
+
+    func reset() {
+        projectmd_pcm_level_reset(levelStore)
+    }
+
     func receive(_ buffer: AVAudioPCMBuffer) {
         guard let channelData = buffer.floatChannelData else { return }
         let frameCount = Int(buffer.frameLength)
@@ -266,6 +547,36 @@ final class PCMAdapter: PCMLevelProvider {
         }
         let rms = sqrt(sumOfSquares / Float(frameCount))
         projectmd_pcm_level_write(levelStore, rms)
+        let sampleRate = Float(buffer.format.sampleRate)
+        projectmd_pcm_level_write_bands(
+            levelStore,
+            goertzelLevel(samples: samples, count: frameCount, sampleRate: sampleRate, targetFrequency: 220),
+            goertzelLevel(samples: samples, count: frameCount, sampleRate: sampleRate, targetFrequency: 880),
+            goertzelLevel(samples: samples, count: frameCount, sampleRate: sampleRate, targetFrequency: 3520)
+        )
+    }
+
+    /// Measures three fixed bands without allocating or blocking the audio tap.
+    /// This is a bounded Goertzel analysis, not a general-purpose FFT.
+    private func goertzelLevel(
+        samples: UnsafePointer<Float>,
+        count: Int,
+        sampleRate: Float,
+        targetFrequency: Float
+    ) -> Float {
+        guard count > 0, sampleRate > 0 else { return 0 }
+        let omega = 2 * Float.pi * targetFrequency / sampleRate
+        let coefficient = 2 * cos(omega)
+        var previous: Float = 0
+        var previousPrevious: Float = 0
+        for index in 0..<count {
+            let current = samples[index] + coefficient * previous - previousPrevious
+            previousPrevious = previous
+            previous = current
+        }
+        let power = max(previous * previous + previousPrevious * previousPrevious
+            - coefficient * previous * previousPrevious, 0)
+        return min(max(sqrt(power) * 2.5 / Float(count), 0), 1)
     }
 }
 
@@ -325,8 +636,8 @@ final class ProjectMVisualizerController: VisualizerController {
 
     func start() {
         if bridge.start() {
-            state = .projectMReady
-            diagnostics.record(event: "renderer.backend.ready", fields: ["backend": "projectm"])
+            state = .metalMilkdropSubset
+            diagnostics.record(event: "renderer.backend.ready", fields: ["backend": "metal-milkdrop-subset"])
         } else {
             state = .metalPreview
             diagnostics.record(
@@ -340,9 +651,78 @@ final class ProjectMVisualizerController: VisualizerController {
 
 struct ContentView: View {
     @ObservedObject var model: ProjectMDAppModel
+    @StateObject private var renderStats = ProjectMDRenderStats()
+    @State private var audioDiagnosticMode = false
+    @State private var selectedTestTone = ProjectMDTestTone.low
+    @State private var selectedAudioURL: URL?
+    @State private var showingAudioImporter = false
+    @State private var loopSelectedFile = false
+    @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.rawValue
+    @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
+    @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
+    @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
+    @AppStorage("projectmd.renderQuality") private var renderQualityRawValue = ProjectMDRenderQuality.native.rawValue
+    private let presetCycleTimer = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
+
+    private var selectedPreset: ProjectMDPresetChoice {
+        ProjectMDPresetChoice(rawValue: selectedPresetRawValue) ?? .concentricFeedback
+    }
+
+    private var frameRate: ProjectMDFrameRate {
+        ProjectMDFrameRate(rawValue: frameRateRawValue) ?? .sixty
+    }
+
+    private var renderQuality: ProjectMDRenderQuality {
+        ProjectMDRenderQuality(rawValue: renderQualityRawValue) ?? .native
+    }
+
+    private var favoritePresetIDs: Set<String> {
+        Set(favoritePresetIDsRawValue.split(separator: ",").map(String.init))
+    }
+
+    private var selectedPresetIsFavorite: Bool {
+        favoritePresetIDs.contains(selectedPreset.id)
+    }
+
+    private func toggleSelectedPresetFavorite() {
+        var updated = favoritePresetIDs
+        if selectedPresetIsFavorite {
+            updated.remove(selectedPreset.id)
+        } else {
+            updated.insert(selectedPreset.id)
+        }
+        favoritePresetIDsRawValue = updated.sorted().joined(separator: ",")
+    }
+
+    private func shufflePreset() {
+        let candidates = ProjectMDPresetChoice.allCases.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        guard let choice = candidates.randomElement() else { return }
+        selectedPresetRawValue = choice.rawValue
+    }
+
+    private func advancePreset() {
+        let candidates = ProjectMDPresetChoice.allCases.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        guard candidates.count > 1,
+              let currentIndex = candidates.firstIndex(where: { $0.rawValue == selectedPresetRawValue }) else {
+            return
+        }
+        selectedPresetRawValue = candidates[(currentIndex + 1) % candidates.count].rawValue
+    }
+
+    private var pcmStatus: (label: String, color: Color) {
+        let level = model.pcmAdapter.currentLevel
+        if model.playbackState == .playing && level > 0.001 {
+            return ("Receiving PCM", .green)
+        }
+        if model.playbackState == .paused {
+            return ("PCM held (paused)", .orange)
+        }
+        return ("PCM idle", .secondary)
+    }
 
     var body: some View {
-        VStack(spacing: 20) {
+        ScrollView(.vertical) {
+            VStack(spacing: 20) {
             Image(systemName: "waveform")
                 .font(.system(size: 56))
                 .foregroundStyle(.tint)
@@ -353,25 +733,194 @@ struct ContentView: View {
             Text("Visualizer shell ready")
                 .foregroundStyle(.secondary)
 
-            MetalVisualizerView(
-                isActive: true,
-                levelProvider: model.pcmAdapter,
-                diagnostics: model.diagnostics
-            )
-                .frame(height: 220)
-                .clipShape(RoundedRectangle(cornerRadius: 18))
+            ZStack(alignment: .topLeading) {
+                MetalVisualizerView(
+                    isActive: true,
+                    levelProvider: model.pcmAdapter,
+                    diagnostics: model.diagnostics,
+                    useMilkdropSubset: model.rendererState == .metalMilkdropSubset,
+                    audioOnly: audioDiagnosticMode,
+                    preset: selectedPreset.preset,
+                    frameRate: frameRate,
+                    renderQuality: renderQuality,
+                    renderStats: renderStats
+                )
+                    .id(selectedPreset.id)
+                    .frame(height: 220)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(String(format: "%.1f FPS · %.2f ms", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
+                    Text("Drops: \(renderStats.droppedFrames) cumulative")
+                }
+                .font(.caption2.monospaced())
+                .foregroundStyle(.white)
+                .padding(7)
+                .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 8))
+                .padding(8)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Live renderer diagnostics: \(String(format: "%.1f frames per second, %.2f milliseconds, %d cumulative drops", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds, renderStats.droppedFrames))")
+            }
+            .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
 
             Text("Playback: \(model.playbackState.rawValue) · Renderer: \(model.rendererState.rawValue)")
                 .font(.footnote.monospaced())
 
-            Text("Preset: Concentric Feedback · Metal subset v1")
+            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                Label(pcmStatus.label, systemImage: "waveform.path.ecg")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(pcmStatus.color)
+                    .accessibilityLabel("PCM link: \(pcmStatus.label)")
+            }
+
+            Text("Preset: \(selectedPreset.preset.displayName) · MilkDrop subset v1")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
+            Picker("Preset", selection: $selectedPresetRawValue) {
+                ForEach(ProjectMDPresetChoice.allCases) { choice in
+                    Text(choice.preset.displayName).tag(choice.rawValue)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            HStack {
+                Button {
+                    toggleSelectedPresetFavorite()
+                } label: {
+                    Label(
+                        selectedPresetIsFavorite ? "Favorited" : "Favorite",
+                        systemImage: selectedPresetIsFavorite ? "star.fill" : "star"
+                    )
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel(selectedPresetIsFavorite ? "Remove preset from favorites" : "Add preset to favorites")
+
+                Button {
+                    shufflePreset()
+                } label: {
+                    Label("Shuffle", systemImage: "shuffle")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityHint(favoritePresetIDs.isEmpty ? "Chooses from all presets" : "Chooses from favorite presets")
+            }
+
+            Toggle("Auto-cycle visualizations", isOn: $autoCyclePresets)
+                .accessibilityHint("Changes the visualization every 20 seconds and never changes playback")
+
+            HStack {
+                Picker("Frame rate", selection: $frameRateRawValue) {
+                    ForEach(ProjectMDFrameRate.allCases) { rate in
+                        Text(rate.label).tag(rate.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Picker("Render quality", selection: $renderQualityRawValue) {
+                    ForEach(ProjectMDRenderQuality.allCases) { quality in
+                        Text(quality.label).tag(quality.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Picker("Test tone", selection: $selectedTestTone) {
+                ForEach(ProjectMDTestTone.allCases) { tone in
+                    Text(tone.label).tag(tone)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            HStack {
+                Button("Choose audio file") {
+                    showingAudioImporter = true
+                }
+                .buttonStyle(.bordered)
+
+                Text(selectedAudioURL?.lastPathComponent ?? "Generated source")
+                    .font(.caption)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+            }
+
+            Toggle("Loop selected audio file", isOn: $loopSelectedFile)
+                .disabled(selectedAudioURL == nil)
+
             Button("Start proof of concept") {
-                model.startProofOfConcept()
+                model.startProofOfConcept(
+                    tone: selectedTestTone,
+                    fileURL: selectedAudioURL,
+                    loopFile: loopSelectedFile
+                )
             }
             .buttonStyle(.borderedProminent)
+            .disabled(model.playbackState == .playing || model.playbackState == .paused)
+
+            HStack {
+                Button(model.playbackState == .paused ? "Resume audio" : "Pause audio") {
+                    if model.playbackState == .paused {
+                        model.resumeProofOfConcept()
+                    } else {
+                        model.pauseProofOfConcept()
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(model.playbackState != .playing && model.playbackState != .paused)
+
+                Button("Stop and reset audio") {
+                    model.stopProofOfConcept()
+                }
+                .buttonStyle(.bordered)
+                .disabled(model.playbackState != .playing && model.playbackState != .paused)
+            }
+
+            Toggle("Audio Diagnostic Mode", isOn: $audioDiagnosticMode)
+
+            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                VStack(spacing: 8) {
+                    HStack(spacing: 14) {
+                        AudioBandMeter(label: "Bass", level: model.pcmAdapter.bassLevel, color: .blue)
+                        AudioBandMeter(label: "Mid", level: model.pcmAdapter.midLevel, color: .green)
+                        AudioBandMeter(label: "Treble", level: model.pcmAdapter.trebleLevel, color: .orange)
+                    }
+                    .frame(height: 84)
+
+                    Text(String(
+                        format: "PCM RMS %.3f · Bass %.3f · Mid %.3f · Treble %.3f",
+                        model.pcmAdapter.currentLevel,
+                        model.pcmAdapter.bassLevel,
+                        model.pcmAdapter.midLevel,
+                        model.pcmAdapter.trebleLevel
+                    ))
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(audioDiagnosticMode ? .primary : .secondary)
+
+                    if let progress = model.playbackProgress {
+                        ProgressView(value: progress)
+                        Text(String(format: "Track progress %.0f%%", progress * 100))
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            Text(audioDiagnosticMode
+                ? "Animation is frozen; changes here come from the PCM tap."
+                : "Enable Audio Diagnostic Mode to separate audio response from animation.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            DisclosureGroup("Renderer diagnostics") {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(String(format: "Measured %.1f FPS · %.2f ms CPU encode", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
+                    Text("Frames \(renderStats.frameCount) · Cumulative drops \(renderStats.droppedFrames)")
+                    Text("Target \(frameRate.rawValue) FPS · \(renderQuality.label) drawable")
+                }
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
 
             Divider()
 
@@ -398,8 +947,50 @@ struct ContentView: View {
                 model.refreshDiagnosticsPreview()
             }
             .font(.footnote)
+            }
+            .frame(maxWidth: .infinity)
+            .padding()
         }
-        .padding()
+        .scrollIndicators(.visible)
+        .accessibilityIdentifier("projectmd.mainScrollView")
+        .onReceive(presetCycleTimer) { _ in
+            guard autoCyclePresets else { return }
+            advancePreset()
+        }
+        .fileImporter(
+            isPresented: $showingAudioImporter,
+            allowedContentTypes: [.audio],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result {
+                selectedAudioURL = urls.first
+            }
+        }
+    }
+}
+
+struct AudioBandMeter: View {
+    let label: String
+    let level: Float
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 3) {
+            GeometryReader { proxy in
+                VStack {
+                    Spacer(minLength: 0)
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(color.gradient)
+                        .frame(height: proxy.size.height * CGFloat(min(max(level, 0), 1)))
+                }
+                .frame(maxWidth: .infinity)
+                .background(Color.secondary.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -407,23 +998,55 @@ struct MetalVisualizerView: UIViewRepresentable {
     let isActive: Bool
     let levelProvider: PCMLevelProvider
     let diagnostics: ProjectMDDiagnostics
+    let useMilkdropSubset: Bool
+    let audioOnly: Bool
+    let preset: ProjectMDPreset
+    let frameRate: ProjectMDFrameRate
+    let renderQuality: ProjectMDRenderQuality
+    let renderStats: ProjectMDRenderStats
 
     func makeCoordinator() -> MetalPreviewRenderer {
-        MetalPreviewRenderer(levelProvider: levelProvider, diagnostics: diagnostics)
+        let renderer = MetalPreviewRenderer(
+            levelProvider: levelProvider,
+            diagnostics: diagnostics,
+            preset: preset,
+            renderStats: renderStats
+        )
+        renderer.audioOnly = audioOnly
+        renderer.frameRate = frameRate.rawValue
+        return renderer
     }
 
     func makeUIView(context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.delegate = context.coordinator
         view.colorPixelFormat = .bgra8Unorm
-        view.preferredFramesPerSecond = 60
+        view.preferredFramesPerSecond = frameRate.rawValue
         view.enableSetNeedsDisplay = false
         view.isPaused = !isActive
+        updateDrawableSize(view, quality: renderQuality)
         return view
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
         view.isPaused = !isActive
+        context.coordinator.useMilkdropSubset = useMilkdropSubset
+        context.coordinator.audioOnly = audioOnly
+        context.coordinator.frameRate = frameRate.rawValue
+        view.preferredFramesPerSecond = frameRate.rawValue
+        updateDrawableSize(view, quality: renderQuality)
+    }
+
+    private func updateDrawableSize(_ view: MTKView, quality: ProjectMDRenderQuality) {
+        guard view.bounds.width > 1, view.bounds.height > 1 else { return }
+        let scale = view.window?.screen.scale ?? UIScreen.main.scale
+        let target = CGSize(
+            width: view.bounds.width * scale * quality.scale,
+            height: view.bounds.height * scale * quality.scale
+        )
+        if abs(view.drawableSize.width - target.width) > 1 || abs(view.drawableSize.height - target.height) > 1 {
+            view.drawableSize = target
+        }
     }
 }
 
@@ -431,24 +1054,37 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private let levelProvider: PCMLevelProvider
     private let diagnostics: ProjectMDDiagnostics
     private let preset: ProjectMDPreset
+    private let renderStats: ProjectMDRenderStats
     private var commandQueue: MTLCommandQueue?
     private var feedbackPipeline: MTLRenderPipelineState?
+    private var milkdropPipeline: MTLRenderPipelineState?
+    private var waveformPipeline: MTLRenderPipelineState?
     private var presentPipeline: MTLRenderPipelineState?
     private var samplerState: MTLSamplerState?
     private var feedbackTextures: [MTLTexture] = []
+    private var waveformTexture: MTLTexture?
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
     private var frameCount = 0
+    var useMilkdropSubset = false
+    var audioOnly = false
+    var frameRate = 60
+    private var subsetTransition: Float = 0
+    private var lastFrameTime = CACurrentMediaTime()
+    private var estimatedDroppedFrames = 0
+    private var visibilityGapCount = 0
 
     init(
         levelProvider: PCMLevelProvider,
         diagnostics: ProjectMDDiagnostics,
-        preset: ProjectMDPreset = .concentricFeedback
+        preset: ProjectMDPreset = .concentricFeedback,
+        renderStats: ProjectMDRenderStats = ProjectMDRenderStats()
     ) {
         self.levelProvider = levelProvider
         self.diagnostics = diagnostics
         self.preset = preset
+        self.renderStats = renderStats
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
@@ -464,11 +1100,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         if commandQueue == nil {
             commandQueue = device.makeCommandQueue()
         }
-        if feedbackPipeline == nil || presentPipeline == nil || samplerState == nil {
+        if feedbackPipeline == nil || milkdropPipeline == nil || waveformPipeline == nil || presentPipeline == nil || samplerState == nil {
             makePipelines(device: device, pixelFormat: view.colorPixelFormat)
         }
         makeFeedbackTexturesIfNeeded(device: device, size: view.drawableSize)
-        guard feedbackPipeline != nil, presentPipeline != nil, samplerState != nil else {
+        guard feedbackPipeline != nil, milkdropPipeline != nil, waveformPipeline != nil, presentPipeline != nil, samplerState != nil else {
             diagnostics.record(event: "renderer.metal.pipeline.failed")
             return
         }
@@ -479,30 +1115,56 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             ])
             return
         }
+        if useMilkdropSubset {
+            subsetTransition = min(subsetTransition + (1.0 / Float(max(frameRate, 1))), 1.0)
+        } else {
+            subsetTransition = 0
+        }
         drawFrame(in: view)
     }
 
     private func drawFrame(in view: MTKView) {
+        let frameStart = CACurrentMediaTime()
+        let frameInterval = frameStart - lastFrameTime
+        lastFrameTime = frameStart
+        // A ScrollView can stop delivering draw callbacks while this view is
+        // off-screen. Treat that as a visibility gap, not as dropped frames.
+        if frameInterval >= 0.5 {
+            visibilityGapCount += 1
+        } else if frameInterval > (1.5 / Double(max(frameRate, 1))) {
+            estimatedDroppedFrames += max(1, Int((frameInterval * Double(frameRate)).rounded()) - 1)
+        }
         guard let descriptor = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,
               let commandBuffer = commandQueue?.makeCommandBuffer(),
               feedbackTextures.count == 2,
+              let waveformTexture,
               let feedbackPipeline,
+              let milkdropPipeline,
+              let waveformPipeline,
               let presentPipeline,
               let samplerState else {
             return
         }
 
-        phase += 0.035
-        let animatedPulse = (sin(phase) + 1.0) * 0.5
+        if !audioOnly {
+            phase += 0.035
+        }
+        let animatedPulse = audioOnly ? 0 : (sin(phase) + 1.0) * 0.5
         let audioPulse = min(max(Double(levelProvider.currentLevel) * 8.0, 0.0), 1.0)
+        let bassLevel = min(max(levelProvider.bassLevel * 8.0, 0), 1)
+        let midLevel = min(max(levelProvider.midLevel * 8.0, 0), 1)
+        let trebleLevel = min(max(levelProvider.trebleLevel * 8.0, 0), 1)
         let pulse = max(animatedPulse, audioPulse)
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]
-        var uniforms = preset.frameUniforms(
-            time: Float(phase),
-            pulse: Float(pulse),
+        var fallbackUniforms = preset.frameUniforms(
+            time: Float(phase), pulse: Float(pulse),
             aspect: Float(view.drawableSize.width / max(view.drawableSize.height, 1))
+        )
+        var milkdropUniforms = preset.milkdropUniforms(
+            time: Float(phase), bass: bassLevel, mid: midLevel,
+            treble: trebleLevel, transition: subsetTransition
         )
 
         let feedbackDescriptor = MTLRenderPassDescriptor()
@@ -513,16 +1175,36 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         guard let feedbackEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: feedbackDescriptor) else {
             return
         }
-        feedbackEncoder.setRenderPipelineState(feedbackPipeline)
+        feedbackEncoder.setRenderPipelineState(useMilkdropSubset ? milkdropPipeline : feedbackPipeline)
         feedbackEncoder.setFragmentTexture(readTexture, index: 0)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
-        feedbackEncoder.setFragmentBytes(
-            &uniforms,
-            length: MemoryLayout<ProjectMDFrameUniforms>.stride,
-            index: 0
-        )
+        if useMilkdropSubset {
+            feedbackEncoder.setFragmentBytes(&milkdropUniforms,
+                length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
+        } else {
+            feedbackEncoder.setFragmentBytes(&fallbackUniforms,
+                length: MemoryLayout<ProjectMDFrameUniforms>.stride, index: 0)
+        }
         feedbackEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         feedbackEncoder.endEncoding()
+
+        if useMilkdropSubset {
+            let waveformDescriptor = MTLRenderPassDescriptor()
+            waveformDescriptor.colorAttachments[0].texture = waveformTexture
+            waveformDescriptor.colorAttachments[0].loadAction = .clear
+            waveformDescriptor.colorAttachments[0].storeAction = .store
+            waveformDescriptor.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+            guard let waveformEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: waveformDescriptor) else {
+                return
+            }
+            waveformEncoder.setRenderPipelineState(waveformPipeline)
+            waveformEncoder.setFragmentTexture(writeTexture, index: 0)
+            waveformEncoder.setFragmentSamplerState(samplerState, index: 0)
+            waveformEncoder.setFragmentBytes(&milkdropUniforms,
+                length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
+            waveformEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+            waveformEncoder.endEncoding()
+        }
 
         descriptor.colorAttachments[0].loadAction = .dontCare
         descriptor.colorAttachments[0].storeAction = .store
@@ -530,7 +1212,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             return
         }
         presentEncoder.setRenderPipelineState(presentPipeline)
-        presentEncoder.setFragmentTexture(writeTexture, index: 0)
+        presentEncoder.setFragmentTexture(useMilkdropSubset ? waveformTexture : writeTexture, index: 0)
         presentEncoder.setFragmentSamplerState(samplerState, index: 0)
         presentEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         presentEncoder.endEncoding()
@@ -538,6 +1220,20 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
         readTextureIndex = 1 - readTextureIndex
         frameCount += 1
+        if frameCount % 15 == 0 {
+            let measuredFPS = frameInterval > 0 ? 1.0 / frameInterval : 0
+            let encodeMilliseconds = (CACurrentMediaTime() - frameStart) * 1000.0
+            let totalFrames = frameCount
+            let dropped = estimatedDroppedFrames
+            DispatchQueue.main.async { [renderStats] in
+                renderStats.update(
+                    fps: measuredFPS,
+                    frameTimeMilliseconds: encodeMilliseconds,
+                    frameCount: totalFrames,
+                    droppedFrames: dropped
+                )
+            }
+        }
         if frameCount == 1 {
             diagnostics.record(event: "renderer.metal.resources.ready", fields: [
                 "textures": "2",
@@ -549,7 +1245,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         } else if frameCount % 60 == 0 {
             diagnostics.record(event: "renderer.metal.frame", fields: [
                 "count": String(frameCount),
-                "fps_target": "60"
+                "fps_target": String(frameRate)
             ])
         }
     }
@@ -558,6 +1254,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         guard let library = device.makeDefaultLibrary(),
               let vertex = library.makeFunction(name: "projectmd_fullscreen_vertex"),
               let feedback = library.makeFunction(name: "projectmd_feedback_fragment"),
+              let milkdrop = library.makeFunction(name: "projectmd_milkdrop_subset_fragment"),
+              let waveform = library.makeFunction(name: "projectmd_waveform_fragment"),
               let present = library.makeFunction(name: "projectmd_present_fragment") else {
             return
         }
@@ -567,6 +1265,18 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackDescriptor.fragmentFunction = feedback
         feedbackDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         feedbackPipeline = try? device.makeRenderPipelineState(descriptor: feedbackDescriptor)
+
+        let milkdropDescriptor = MTLRenderPipelineDescriptor()
+        milkdropDescriptor.vertexFunction = vertex
+        milkdropDescriptor.fragmentFunction = milkdrop
+        milkdropDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        milkdropPipeline = try? device.makeRenderPipelineState(descriptor: milkdropDescriptor)
+
+        let waveformDescriptor = MTLRenderPipelineDescriptor()
+        waveformDescriptor.vertexFunction = vertex
+        waveformDescriptor.fragmentFunction = waveform
+        waveformDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        waveformPipeline = try? device.makeRenderPipelineState(descriptor: waveformDescriptor)
 
         let presentDescriptor = MTLRenderPipelineDescriptor()
         presentDescriptor.vertexFunction = vertex
@@ -597,6 +1307,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             device.makeTexture(descriptor: descriptor),
             device.makeTexture(descriptor: descriptor)
         ].compactMap { $0 }
+        waveformTexture = device.makeTexture(descriptor: descriptor)
         readTextureIndex = 0
         textureSize = size
     }

@@ -13,6 +13,14 @@ struct FrameUniforms {
     float4 tint;
 };
 
+struct MilkdropFrameUniforms {
+    float4 timeAudio;
+    float4 motion;
+    float4 center;
+    float4 color;
+    float4 stages;
+};
+
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
     constexpr float2 positions[4] = {
         float2(-1.0, -1.0), float2(1.0, -1.0),
@@ -73,4 +81,62 @@ fragment float4 projectmd_present_fragment(
     texture2d<float> renderedFrame [[texture(0)]],
     sampler frameSampler [[sampler(0)]]) {
     return renderedFrame.sample(frameSampler, in.uv);
+}
+
+// First explicit MilkDrop subset: per-frame audio/time variables, zoom/rot/
+// decay/warp, center/translation, and wave color. This is deliberately a
+// small translated stage; it is not the upstream projectM C++ engine.
+fragment float4 projectmd_milkdrop_subset_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float zoom = uniforms.motion.x;
+    float rotation = uniforms.motion.y;
+    float decay = clamp(uniforms.motion.z, 0.0, 1.0);
+    float warp = uniforms.motion.w;
+
+    float2 centered = in.uv - uniforms.center.xy;
+    centered *= zoom;
+    float angle = rotation * time;
+    float2 rotated = float2(
+        centered.x * cos(angle) - centered.y * sin(angle),
+        centered.x * sin(angle) + centered.y * cos(angle));
+    float radius = length(rotated);
+    float2 warped = rotated + float2(
+        sin(rotated.y * 18.0 + time * 1.4),
+        cos(rotated.x * 16.0 - time * 1.1)) * warp * (0.5 + bass);
+    float2 sampleUV = warped + 0.5 + uniforms.center.zw;
+    float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * decay;
+
+    float ring = 0.5 + 0.5 * sin(radius * 32.0 - time * (2.0 + mid * 3.0));
+    float glow = smoothstep(0.72, 0.0, radius) * (0.35 + treble * 0.65);
+    float3 generated = uniforms.color.rgb * (0.65 + ring * 0.45)
+        + float3(bass * 0.18, mid * 0.22, treble * 0.30) + glow;
+    float blend = clamp((uniforms.color.a + bass * 0.16) * uniforms.stages.x, 0.0, 1.0);
+    return float4(mix(feedback, generated, blend), 1.0);
+}
+
+fragment float4 projectmd_waveform_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> renderedFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float2 centered = in.uv * 2.0 - 1.0;
+    float radius = length(centered);
+    float angle = atan2(centered.y, centered.x);
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
+        + sin(angle * 9.0) * bass * 3.0));
+    float line = smoothstep(0.11 + bass * 0.04, 0.0,
+        abs(radius - (0.50 + waveform * (0.08 + treble * 0.10))));
+    float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30) * (0.5 + treble);
+    float alpha = line * (0.16 + bass * 0.32) * uniforms.stages.y;
+    float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
+    return float4(mix(base, base + accent, clamp(alpha, 0.0, 1.0)), 1.0);
 }

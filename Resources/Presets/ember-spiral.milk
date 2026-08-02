@@ -1,0 +1,15 @@
+[projectmd]
+identifier=projectmd.ember-spiral
+display_name=Ember Spiral
+version=1
+zoom=0.98
+rotation=1.35
+decay=0.978
+warp=0.012
+ring_frequency=34.0
+ring_speed=1.15
+orbit_frequency=2.0
+orbit_speed=-1.9
+tint_r=0.20
+tint_g=0.045
+tint_b=0.012

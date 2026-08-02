@@ -10,8 +10,9 @@ visualizer can later be embedded in a full music-player experience.
 
 ## Current status
 
-The repository now contains the first buildable SwiftUI iOS shell. It does not
-yet include projectM, real audio playback, or physical-device acceptance. See
+The repository now contains a buildable SwiftUI iOS shell and the first
+translated Metal MilkDrop subset. It does not yet include the upstream
+projectM engine or physical-device acceptance. See
 [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
 [docs/HANDOFF.md](docs/HANDOFF.md) for the authoritative continuation point.
 
@@ -24,6 +25,55 @@ The first working app should:
 3. Copy the same PCM stream into a projectM audio adapter.
 4. Render one selected `.milk` preset at a stable display cadence.
 5. Allow the user to pause, resume, and choose another preset.
+
+The current Metal subset evaluates a deliberately small expression surface:
+time/audio level, zoom, rotation, decay, warp, center/translation, and color.
+It now eases into the translated stage and adds a procedural waveform overlay
+driven by bounded three-band PCM analysis.
+It is rendered through the bridge as an adaptation stage; it must not be
+described as full projectM output or a general-purpose FFT implementation.
+
+Audio Diagnostic Mode freezes synthetic animation and displays the live PCM
+RMS and three band measurements, making the audio-to-visualizer control path
+inspectable during development.
+
+The diagnostic screen also offers selectable generated test tones at 220 Hz,
+880 Hz, and 3520 Hz so each analyzer band can be exercised deliberately.
+Stop and reset audio clears the PCM levels and releases the audio engine, so
+the tone can be changed without relaunching the app.
+Pause and Resume preserve the active generated tone and expose the basic
+playback lifecycle needed before replacing the test source with a file player.
+The **Sweep** source moves continuously from 220 Hz to 3520 Hz over eight
+seconds, making analyzer handoff visible in one run.
+Three live vertical meters now mirror the numeric Bass/Mid/Treble readouts.
+Choose audio file opens the iOS document picker and routes a selected,
+app-authorized audio file through AVAudioPlayerNode and the same PCM tap.
+When a selected file reaches its end, the playback state returns to stopped,
+the PCM levels clear, and the completion is recorded diagnostically.
+Selected files can optionally loop for continuous visualization sessions.
+Selected-file playback also exposes a determinate progress bar that follows
+elapsed duration, pauses with playback, and resets at loop boundaries.
+The renderer now includes selectable adaptation presets **Concentric Feedback**,
+**Aurora Pulse**, and **Ember Spiral**. The selected preset is persisted through
+relaunch.
+The shell also shows whether active playback is delivering PCM to the analyzer,
+including a paused/held state.
+Preset favorites persist locally, and Shuffle chooses from favorites when any
+have been saved or from the full preset set otherwise.
+An optional Auto-cycle visualizations toggle advances through the selected
+preset set every 20 seconds without changing playback.
+Persisted render settings provide 30/60 FPS and Reduced/Native drawable
+quality choices.
+Renderer diagnostics expose measured FPS, CPU encode time, frame count, and
+cumulative drops in a compact overlay on the visualizer.
+Long gaps caused by scrolling the visualizer off-screen are excluded from the
+dropped-frame count.
+The current adaptation presets are loaded from bundled `.milk`-style metadata
+through a catalog service with safe fallback values. The loader now accepts
+standard MilkDrop scalar aliases such as `fDecay`, `rot`, and `wave_r`; arbitrary
+MilkDrop equations and shader programs are not yet interpreted.
+The complete control surface is vertically scrollable so the visualizer and
+diagnostics remain reachable on shorter screens.
 
 System-wide audio capture from unrelated apps is not assumed. iOS sandboxing
 and media APIs make app-owned playback the reliable first target; microphone or

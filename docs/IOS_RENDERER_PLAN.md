@@ -5,8 +5,10 @@ rejects OpenGL ES when the platform is iOS. The app therefore keeps two
 separate boundaries:
 
 1. `ProjectMBridge` owns the future C-compatible projectM calls and PCM feed.
-   The current `CProjectMBridge` now crosses the Swift/C boundary and reports
-   `metal-adaptation-not-linked` without pretending that projectM is ready.
+   The current `CProjectMBridge` crosses the Swift/C boundary and exposes a
+   small translated Metal MilkDrop subset. It reports
+   `metal-milkdrop-subset-ready`; this is an adaptation stage, not the upstream
+   projectM engine.
 2. `MetalPreviewRenderer` currently validates the iOS display surface and
    owns a first Metal-backed feedback slice: two rotating RGBA render
    textures, a fullscreen warp fragment, and a final present pass. It can run
@@ -15,6 +17,13 @@ separate boundaries:
 3. `ProjectMDPreset` supplies the original bundled `Concentric Feedback`
    parameter set. Its time, zoom, rotation, warp, decay, ring, orbit, and tint
    values are uploaded through a 64-byte Metal uniform block.
+
+Preset resources now pass through `ProjectMDPresetCatalog`, which loads the
+app-owned `.milk` metadata files and maps a small set of standard MilkDrop
+scalar aliases into `ProjectMDPreset`. Missing or malformed resources fall back
+to the compiled defaults. This is a resource/parser boundary, not yet a full
+MilkDrop interpreter: equations, per-frame and wave code, compositing shaders,
+and texture packs remain unsupported.
 
 ## Upstream-to-Metal mapping
 
@@ -33,10 +42,24 @@ iOS mapping is therefore:
 - projectM's texture/sampler ownership → explicit Metal sampler and texture
   resources owned by `MetalPreviewRenderer`.
 
-This slice deliberately does not translate MilkDrop expressions, GLSL
-shaders, transitions, noise textures, or projectM's C++ preset engine. Those
-remain the next adaptation layers, and the current generated pattern must not
-be described as projectM output.
+The translated subset now eases in through a bounded transition parameter and
+adds a separate procedural waveform overlay pass. The PCM adapter supplies
+bounded Goertzel measurements for three fixed frequency bands; this is a
+real-time-friendly first analysis stage, not a general-purpose FFT waveform.
+
+This slice deliberately does not translate arbitrary MilkDrop expressions,
+GLSL shaders, transitions, noise textures, or projectM's C++ preset engine.
+Those remain the next adaptation layers, and the current generated pattern
+must not be described as full projectM output.
+
+## First translated expression subset
+
+The Metal adaptation evaluates a fixed, typed uniform block with four groups:
+`timeAudio`, `motion`, `center`, and `color`. The supported values are time
+plus three deterministic audio-reactive levels, zoom/rotation/decay/warp,
+center and translation, and RGB/blend color. This gives the renderer a stable
+place to add a real PCM spectrum and parsed preset expressions later without
+putting parser or C++ ownership into SwiftUI.
 
 The next projectM integration work must inventory the upstream renderer's
 OpenGL calls, shader assumptions, feedback textures, and framebuffer lifecycle

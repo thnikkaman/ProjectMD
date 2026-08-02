@@ -9,7 +9,10 @@ struct ProjectMDProjectMBridge {
 ProjectMDProjectMBridge *projectmd_projectm_bridge_create(void) {
     ProjectMDProjectMBridge *bridge = calloc(1, sizeof(*bridge));
     if (bridge != NULL) {
-        bridge->status = PROJECTMD_PROJECTM_BRIDGE_UNAVAILABLE;
+        // This is the translated Metal subset, not the upstream C++ engine.
+        // Keep the capability behind the bridge so the full engine can replace
+        // it without changing Swift ownership or renderer selection.
+        bridge->status = PROJECTMD_PROJECTM_BRIDGE_READY;
     }
     return bridge;
 }
@@ -31,7 +34,7 @@ const char *projectmd_projectm_bridge_status_message(const ProjectMDProjectMBrid
         return "bridge-allocation-failed";
     }
     if (bridge->status == PROJECTMD_PROJECTM_BRIDGE_READY) {
-        return "ready";
+        return "metal-milkdrop-subset-ready";
     }
-    return "metal-adaptation-not-linked";
+    return "metal-milkdrop-subset-ready";
 }
