@@ -526,6 +526,10 @@ actually integrated.
 - MilkDrop `bModWaveAlphaByVolume` and `bModWaveScaleByVolume` are now parsed
   and apply bounded audio-volume modulation to waveform opacity and size. The
   built-in Volume-Modulated Wave fixture exercises both controls.
+- The next three scalar controls are now covered together: `fZoomExponent`
+  shapes feedback radius, `fWaveSmoothing` softens waveform response, and the
+  `fModWaveAlpha/ScaleStart` and `End` ranges shape when volume modulation
+  activates. The built-in Wave Controls fixture exercises the combined path.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

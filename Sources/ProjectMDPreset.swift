@@ -46,6 +46,12 @@ struct ProjectMDPreset {
     let waveMode: Float
     let modWaveAlphaByVolume: Float
     let modWaveScaleByVolume: Float
+    let modWaveAlphaStart: Float
+    let modWaveAlphaEnd: Float
+    let modWaveScaleStart: Float
+    let modWaveScaleEnd: Float
+    let zoomExponent: Float
+    let waveSmoothing: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -93,6 +99,12 @@ struct ProjectMDPreset {
         waveMode: Float = 0,
         modWaveAlphaByVolume: Float = 0,
         modWaveScaleByVolume: Float = 0,
+        modWaveAlphaStart: Float = 0,
+        modWaveAlphaEnd: Float = 1,
+        modWaveScaleStart: Float = 0,
+        modWaveScaleEnd: Float = 1,
+        zoomExponent: Float = 1,
+        waveSmoothing: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -139,6 +151,12 @@ struct ProjectMDPreset {
         self.waveMode = waveMode
         self.modWaveAlphaByVolume = modWaveAlphaByVolume
         self.modWaveScaleByVolume = modWaveScaleByVolume
+        self.modWaveAlphaStart = modWaveAlphaStart
+        self.modWaveAlphaEnd = modWaveAlphaEnd
+        self.modWaveScaleStart = modWaveScaleStart
+        self.modWaveScaleEnd = modWaveScaleEnd
+        self.zoomExponent = zoomExponent
+        self.waveSmoothing = waveSmoothing
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -209,6 +227,12 @@ struct ProjectMDPreset {
         waveMode = min(max(aliasedNumber(fallback.waveMode, "nWaveMode", "wave_mode"), 0), 7)
         modWaveAlphaByVolume = flag(fallback.modWaveAlphaByVolume, "bModWaveAlphaByVolume", "mod_wave_alpha_by_volume")
         modWaveScaleByVolume = flag(fallback.modWaveScaleByVolume, "bModWaveScaleByVolume", "mod_wave_scale_by_volume")
+        modWaveAlphaStart = min(max(aliasedNumber(fallback.modWaveAlphaStart, "fModWaveAlphaStart", "mod_wave_alpha_start"), 0), 1)
+        modWaveAlphaEnd = min(max(aliasedNumber(fallback.modWaveAlphaEnd, "fModWaveAlphaEnd", "mod_wave_alpha_end"), 0), 1)
+        modWaveScaleStart = min(max(aliasedNumber(fallback.modWaveScaleStart, "fModWaveScaleStart", "mod_wave_scale_start"), 0), 1)
+        modWaveScaleEnd = min(max(aliasedNumber(fallback.modWaveScaleEnd, "fModWaveScaleEnd", "mod_wave_scale_end"), 0), 1)
+        zoomExponent = min(max(aliasedNumber(fallback.zoomExponent, "fZoomExponent", "zoom_exponent"), 0.5), 2)
+        waveSmoothing = min(max(aliasedNumber(fallback.waveSmoothing, "fWaveSmoothing", "wave_smoothing"), 0), 1)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -663,6 +687,34 @@ struct ProjectMDPreset {
         echoZoom: 1.03
     )
 
+    static let waveControls = ProjectMDPreset(
+        identifier: "projectmd.wave-controls",
+        displayName: "Wave Controls",
+        version: 1,
+        zoom: 1.02,
+        rotation: 0.45,
+        decay: 0.975,
+        warp: 0.008,
+        ringFrequency: 19.0,
+        ringSpeed: -1.2,
+        orbitFrequency: 4.0,
+        orbitSpeed: 1.5,
+        tint: SIMD4<Float>(0.03, 0.10, 0.15, 1.0),
+        waveAlpha: 0.34,
+        waveScale: 1.16,
+        waveMode: 2.0,
+        modWaveAlphaByVolume: 1.0,
+        modWaveScaleByVolume: 1.0,
+        modWaveAlphaStart: 0.12,
+        modWaveAlphaEnd: 0.72,
+        modWaveScaleStart: 0.08,
+        modWaveScaleEnd: 0.60,
+        zoomExponent: 1.22,
+        waveSmoothing: 0.58,
+        echoAlpha: 0.25,
+        echoZoom: 1.02
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -705,7 +757,8 @@ struct ProjectMDPreset {
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
             , effects: SIMD4<Float>(invertColors, solarizeColors, blurFeedback, brightenColors)
             , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, waveMode)
-            , modulation: SIMD4<Float>(modWaveAlphaByVolume, modWaveScaleByVolume, 0, 0)
+            , modulation: SIMD4<Float>(modWaveAlphaByVolume, modWaveScaleByVolume, zoomExponent, waveSmoothing)
+            , waveRanges: SIMD4<Float>(modWaveAlphaStart, modWaveAlphaEnd, modWaveScaleStart, modWaveScaleEnd)
         )
     }
 
@@ -757,6 +810,12 @@ struct ProjectMDPreset {
             waveMode: waveMode,
             modWaveAlphaByVolume: modWaveAlphaByVolume,
             modWaveScaleByVolume: modWaveScaleByVolume,
+            modWaveAlphaStart: modWaveAlphaStart,
+            modWaveAlphaEnd: modWaveAlphaEnd,
+            modWaveScaleStart: modWaveScaleStart,
+            modWaveScaleEnd: modWaveScaleEnd,
+            zoomExponent: zoomExponent,
+            waveSmoothing: waveSmoothing,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -787,6 +846,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var effects: SIMD4<Float>
     var effects2: SIMD4<Float>
     var modulation: SIMD4<Float>
+    var waveRanges: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

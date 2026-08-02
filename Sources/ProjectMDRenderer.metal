@@ -30,6 +30,7 @@ struct MilkdropFrameUniforms {
     float4 effects;
     float4 effects2;
     float4 modulation;
+    float4 waveRanges;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -110,6 +111,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float rotation = uniforms.motion.y;
     float decay = clamp(uniforms.motion.z, 0.0, 1.0);
     float warp = uniforms.motion.w;
+    float zoomExponent = clamp(uniforms.modulation.z, 0.5, 2.0);
     float waveAlpha = clamp(uniforms.wave.x, 0.0, 1.0);
     float waveScale = clamp(uniforms.wave.y, 0.1, 4.0);
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
@@ -144,6 +146,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float petals = 0.5 + 0.5 * sin(petalAngle * (6.0 + mid * 8.0) + time * (1.0 + treble * 3.0));
     warped += float2(cos(petalAngle), sin(petalAngle))
         * petals * bassKick * (0.018 + warp * 1.5);
+    float warpedRadius = length(warped);
+    warped = normalize(warped) * pow(max(warpedRadius, 0.001), zoomExponent);
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
     sampleUV = mix(sampleUV, fract(sampleUV), clamp(uniforms.specials.w, 0.0, 1.0));
     float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0);
@@ -249,12 +253,23 @@ fragment float4 projectmd_waveform_fragment(
     float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0);
     float bandEnergy = bass * 0.45 + mid * 0.35 + treble * 0.20;
     float spectrumGain = mix(1.0, 0.62 + bandEnergy * 1.35, spectrumMode);
+    float waveSmoothing = clamp(uniforms.modulation.w, 0.0, 1.0);
+    float alphaVolume = (uniforms.waveRanges.y > uniforms.waveRanges.x)
+        ? smoothstep(uniforms.waveRanges.x, uniforms.waveRanges.y, bandEnergy)
+        : step(uniforms.waveRanges.x, bandEnergy);
+    float scaleVolume = (uniforms.waveRanges.w > uniforms.waveRanges.z)
+        ? smoothstep(uniforms.waveRanges.z, uniforms.waveRanges.w, bandEnergy)
+        : step(uniforms.waveRanges.z, bandEnergy);
     float modulatedAlpha = uniforms.wave.x
-        * (1.0 + clamp(uniforms.modulation.x, 0.0, 1.0) * bandEnergy * 1.6);
+        * (1.0 + clamp(uniforms.modulation.x, 0.0, 1.0) * alphaVolume * 1.6);
     float modulatedScale = uniforms.wave.y
-        * (1.0 + clamp(uniforms.modulation.y, 0.0, 1.0) * (bass * 0.95 + mid * 0.35));
+        * (1.0 + clamp(uniforms.modulation.y, 0.0, 1.0) * scaleVolume
+            * (bass * 0.95 + mid * 0.35));
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
         + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y * spectrumGain;
+    float smoothWaveform = 0.5 + 0.5 * sin(angle * 72.0
+        + uniforms.timeAudio.x * 4.0 + sin(angle * 9.0) * bass * 3.0);
+    waveform = mix(waveform, smoothWaveform, waveSmoothing);
     if (waveMode == 1) {
         waveform = abs(sin(angle * 36.0 + uniforms.timeAudio.x * 3.0
             + length(centered) * 18.0 * mid)) * modulatedScale * spectrumGain;
