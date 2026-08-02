@@ -73,6 +73,9 @@ struct ProjectMDPreset {
     let maximizeWaveColor: Float
     let waveCodeMode: Float
     let waveCodeSamples: Float
+    let waveCode0Separation: Float
+    let waveCode1Separation: Float
+    let waveCode2Separation: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -147,6 +150,9 @@ struct ProjectMDPreset {
         maximizeWaveColor: Float = 0,
         waveCodeMode: Float = 0,
         waveCodeSamples: Float = 32,
+        waveCode0Separation: Float = 0,
+        waveCode1Separation: Float = 0,
+        waveCode2Separation: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -220,6 +226,9 @@ struct ProjectMDPreset {
         self.maximizeWaveColor = maximizeWaveColor
         self.waveCodeMode = waveCodeMode
         self.waveCodeSamples = waveCodeSamples
+        self.waveCode0Separation = waveCode0Separation
+        self.waveCode1Separation = waveCode1Separation
+        self.waveCode2Separation = waveCode2Separation
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -317,6 +326,9 @@ struct ProjectMDPreset {
         maximizeWaveColor = flag(fallback.maximizeWaveColor, "bMaximizeWaveColor", "maximize_wave_color")
         waveCodeMode = min(max(aliasedNumber(fallback.waveCodeMode, "wavecode_0_mode", "wavecode_mode"), 0), 3)
         waveCodeSamples = min(max(aliasedNumber(fallback.waveCodeSamples, "wavecode_0_samples", "wavecode_samples"), 8), 96)
+        waveCode0Separation = min(max(aliasedNumber(fallback.waveCode0Separation, "wavecode_0_sep"), -1), 1)
+        waveCode1Separation = min(max(aliasedNumber(fallback.waveCode1Separation, "wavecode_1_sep"), -1), 1)
+        waveCode2Separation = min(max(aliasedNumber(fallback.waveCode2Separation, "wavecode_2_sep"), -1), 1)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -996,6 +1008,46 @@ struct ProjectMDPreset {
         echoZoom: 1.04
     )
 
+    static let separatedWavecode = ProjectMDPreset(
+        identifier: "projectmd.separated-wavecode",
+        displayName: "Separated Wavecode",
+        version: 1,
+        zoom: 1.02,
+        rotation: 0.22,
+        decay: 0.974,
+        warp: 0.011,
+        ringFrequency: 20.0,
+        ringSpeed: -1.2,
+        orbitFrequency: 4.0,
+        orbitSpeed: 1.7,
+        tint: SIMD4<Float>(0.03, 0.12, 0.14, 1.0),
+        waveAlpha: 0.34,
+        waveScale: 1.15,
+        waveMode: 2.0,
+        waveCodeEnabled: 1.0,
+        waveCodeScaling: 1.18,
+        waveCodeSmoothing: 0.28,
+        waveCode1Enabled: 1.0,
+        waveCode1Scaling: 0.90,
+        waveCode1Smoothing: 0.52,
+        waveCode2Enabled: 1.0,
+        waveCode2Scaling: 0.70,
+        waveCode2Smoothing: 0.72,
+        waveCodeRed: 0.08,
+        waveCodeGreen: 0.78,
+        waveCodeBlue: 0.92,
+        waveCodeAlpha: 0.84,
+        waveCodeX: 0.50,
+        waveCodeY: 0.50,
+        waveCodeMode: 1.0,
+        waveCodeSamples: 28.0,
+        waveCode0Separation: -0.34,
+        waveCode1Separation: 0.08,
+        waveCode2Separation: 0.42,
+        echoAlpha: 0.29,
+        echoZoom: 1.04
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -1046,6 +1098,7 @@ struct ProjectMDPreset {
             , wavecode2: SIMD4<Float>(waveCode2Enabled, waveCode2Scaling, waveCode2Smoothing, 0)
             , wavecodeColor: SIMD4<Float>(waveCodeRed, waveCodeGreen, waveCodeBlue, 1)
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
+            , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)
         )
     }
 
@@ -1124,6 +1177,9 @@ struct ProjectMDPreset {
             maximizeWaveColor: maximizeWaveColor,
             waveCodeMode: waveCodeMode,
             waveCodeSamples: waveCodeSamples,
+            waveCode0Separation: waveCode0Separation,
+            waveCode1Separation: waveCode1Separation,
+            waveCode2Separation: waveCode2Separation,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -1161,6 +1217,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var wavecode2: SIMD4<Float>
     var wavecodeColor: SIMD4<Float>
     var wavecodePosition: SIMD4<Float>
+    var wavecodeSeparation: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

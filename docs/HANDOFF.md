@@ -556,6 +556,9 @@ actually integrated.
   `wavecode_0_mode`, and `wavecode_0_samples`, applying bounded color
   normalization, harmonic selection, and angular sampling. The built-in
   Wavecode Modes fixture exercises the behavior.
+- Wavecode layer separation now parses `wavecode_0_sep`, `wavecode_1_sep`,
+  and `wavecode_2_sep`, applying bounded angular offsets to the three layers.
+  The built-in Separated Wavecode fixture exercises independent placement.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

@@ -1340,6 +1340,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.maximizeWaveColor != preset.maximizeWaveColor
                 || self.preset.waveCodeMode != preset.waveCodeMode
                 || self.preset.waveCodeSamples != preset.waveCodeSamples
+                || self.preset.waveCode0Separation != preset.waveCode0Separation
+                || self.preset.waveCode1Separation != preset.waveCode1Separation
+                || self.preset.waveCode2Separation != preset.waveCode2Separation
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return
