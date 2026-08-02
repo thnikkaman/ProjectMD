@@ -1319,6 +1319,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.modWaveScaleEnd != preset.modWaveScaleEnd
                 || self.preset.zoomExponent != preset.zoomExponent
                 || self.preset.waveSmoothing != preset.waveSmoothing
+                || self.preset.scaleX != preset.scaleX
+                || self.preset.scaleY != preset.scaleY
+                || self.preset.warpScale != preset.warpScale
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

@@ -530,6 +530,10 @@ actually integrated.
   shapes feedback radius, `fWaveSmoothing` softens waveform response, and the
   `fModWaveAlpha/ScaleStart` and `End` ranges shape when volume modulation
   activates. The built-in Wave Controls fixture exercises the combined path.
+- The following three geometry scalars are now covered together: `sx` and
+  `sy` apply independent horizontal/vertical coordinate scaling, while
+  `fWarpScale` controls warp amplitude. The built-in Wave Geometry fixture
+  exercises the combined geometry path.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

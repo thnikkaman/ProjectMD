@@ -31,6 +31,7 @@ struct MilkdropFrameUniforms {
     float4 effects2;
     float4 modulation;
     float4 waveRanges;
+    float4 geometry;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -126,6 +127,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     // bass breathes the scale, mid rotates the field, and treble sharpens
     // the high-frequency contour/color response.
     centered *= zoom * (1.0 + bass * 0.22);
+    centered *= float2(clamp(uniforms.geometry.x, 0.5, 1.5),
+        clamp(uniforms.geometry.y, 0.5, 1.5));
     float angle = rotation * time + sin(time * 1.4) * mid * 0.85;
     float2 rotated = float2(
         centered.x * cos(angle) - centered.y * sin(angle),
@@ -141,7 +144,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         + radius * 42.0 - time * (1.5 + treble * 4.0));
     float2 warped = rotated + float2(
         sin(rotated.y * 18.0 + time * 1.4),
-        cos(rotated.x * 16.0 - time * 1.1)) * warp * (0.5 + bass);
+        cos(rotated.x * 16.0 - time * 1.1)) * warp
+        * clamp(uniforms.geometry.z, 0.1, 3.0) * (0.5 + bass);
     float petalAngle = atan2(rotated.y, rotated.x);
     float petals = 0.5 + 0.5 * sin(petalAngle * (6.0 + mid * 8.0) + time * (1.0 + treble * 3.0));
     warped += float2(cos(petalAngle), sin(petalAngle))
