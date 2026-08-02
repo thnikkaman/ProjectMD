@@ -123,7 +123,7 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'auroraPulse' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'emberSpiral' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'CreamOfTheCrop' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'FileManager.default.enumerator' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "preset-selection contract is missing" >&2
     exit 1
 }
@@ -212,7 +212,7 @@ rg -q 'useMilkdropSubset \? milkdropPipeline : feedbackPipeline' "$swift_source"
     exit 1
 }
 
-rg -q 'ProjectMDPresetCatalog' "$swift_source" && rg -q 'Bundle.main.url' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && [[ -f "$repo_root/Resources/Presets/concentric-feedback.milk" ]] || {
+rg -q 'ProjectMDPresetCatalog' "$swift_source" && rg -q 'Bundle.main.url' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && [[ -d "$repo_root/Resources/Presets/CreamOfTheCrop" ]] || {
     echo "bundled preset catalog contract is missing" >&2
     exit 1
 }
@@ -234,7 +234,7 @@ rg -q 'struct ProjectMDExpressionParser' "$repo_root/Sources/ProjectMDPreset.swi
     echo "per-frame equation evaluation contract is missing" >&2
     exit 1
 }
-rg -q 'case "min"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "clamp"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'equationMotion' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'case "min"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "clamp"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'equationMotion' "$repo_root/Sources/ProjectMDPreset.swift" || {
   echo "expanded equation-engine contract is missing" >&2
   exit 1
 }

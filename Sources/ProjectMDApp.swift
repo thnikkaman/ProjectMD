@@ -1134,6 +1134,9 @@ struct ContentView: View {
                 }.value
                 guard !Task.isCancelled else { return }
                 presetChoices = choices
+                if !choices.contains(where: { $0.id == selectedPresetRawValue }) {
+                    selectedPresetRawValue = choices.first?.id ?? selectedPresetRawValue
+                }
             }
             restoreImportedPreset()
         }

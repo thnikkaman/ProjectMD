@@ -13,9 +13,6 @@
 		AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* ProjectMDRenderer.metal */; };
 		AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* ProjectMDPreset.swift */; };
 		AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */; };
-		AA0000000000000000000007 /* concentric-feedback.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000023 /* concentric-feedback.milk */; };
-		AA0000000000000000000008 /* aurora-pulse.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000024 /* aurora-pulse.milk */; };
-		AA0000000000000000000009 /* ember-spiral.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000025 /* ember-spiral.milk */; };
 		AA000000000000000000000B /* 100-square.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* 100-square.milk */; };
 		AA000000000000000000000A /* CreamOfTheCrop in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000026 /* CreamOfTheCrop */; };
 /* End PBXBuildFile section */
@@ -31,9 +28,6 @@
 		AA0000000000000000000017 /* ProjectMDRenderer.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = ProjectMDRenderer.metal; sourceTree = "<group>"; };
 		AA0000000000000000000018 /* ProjectMDPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPreset.swift; sourceTree = "<group>"; };
 		AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPresetCatalog.swift; sourceTree = "<group>"; };
-		AA0000000000000000000023 /* concentric-feedback.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/concentric-feedback.milk; sourceTree = "<group>"; };
-		AA0000000000000000000024 /* aurora-pulse.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/aurora-pulse.milk; sourceTree = "<group>"; };
-		AA0000000000000000000025 /* ember-spiral.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/ember-spiral.milk; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -77,9 +71,6 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000010 /* ProjectMD.app */,
-				AA0000000000000000000023 /* concentric-feedback.milk */,
-				AA0000000000000000000024 /* aurora-pulse.milk */,
-				AA0000000000000000000025 /* ember-spiral.milk */,
 				AA0000000000000000000027 /* 100-square.milk */,
 				AA0000000000000000000026 /* CreamOfTheCrop */,
 			);
@@ -143,9 +134,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AA0000000000000000000007 /* concentric-feedback.milk in Resources */,
-				AA0000000000000000000008 /* aurora-pulse.milk in Resources */,
-				AA0000000000000000000009 /* ember-spiral.milk in Resources */,
 				AA000000000000000000000B /* 100-square.milk in Resources */,
 				AA000000000000000000000A /* CreamOfTheCrop in Resources */,
 			);

@@ -20,60 +20,20 @@ enum ProjectMDPresetCatalog {
     private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
 
     static func choices() -> [ProjectMDPresetChoice] {
-        // Keep the built-in experience curated: one representative style per
-        // major procedural family. The full Cream of the Crop catalog remains
-        // bundled for direct .milk importing without making Previous/Next
-        // cycle through thousands of near-duplicate entries.
-        return [
-            ProjectMDPresetChoice(id: "concentricFeedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
-            ProjectMDPresetChoice(id: "auroraPulse", displayName: "Aurora Pulse", fallback: .auroraPulse),
-            ProjectMDPresetChoice(id: "emberSpiral", displayName: "Ember Spiral", fallback: .emberSpiral),
-            ProjectMDPresetChoice(id: "positionedWave", displayName: "Offset Wave", fallback: .positionedWave),
-            ProjectMDPresetChoice(
-                id: "projectm-test-100-square",
-                displayName: "100 Square (projectM test)",
-                url: Bundle.main.url(forResource: "100-square", withExtension: "milk"),
+        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil),
+              let enumerator = FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
+              ) else { return [] }
+        return enumerator.compactMap { item in
+            guard let url = item as? URL, url.pathExtension.lowercased() == "milk" else { return nil }
+            let relativePath = url.path.replacingOccurrences(of: root.path + "/", with: "")
+            return ProjectMDPresetChoice(
+                id: "cream-of-the-crop/\(relativePath)",
+                displayName: url.deletingPathExtension().lastPathComponent,
+                url: url,
                 fallback: .concentricFeedback
-            ),
-            ProjectMDPresetChoice(id: "additiveWave", displayName: "Additive Wave", fallback: .additiveWave),
-            ProjectMDPresetChoice(id: "dottedWave", displayName: "Dotted Wave", fallback: .dottedWave),
-            ProjectMDPresetChoice(id: "thickWave", displayName: "Thick Wave", fallback: .thickWave),
-            ProjectMDPresetChoice(id: "spectrumWave", displayName: "Spectrum Wave", fallback: .spectrumWave),
-            ProjectMDPresetChoice(id: "boxShape", displayName: "Box Shape", fallback: .boxShape),
-            ProjectMDPresetChoice(id: "darkenedCore", displayName: "Darkened Core", fallback: .darkenedCore),
-            ProjectMDPresetChoice(id: "motionVectors", displayName: "Motion Vectors", fallback: .motionVectors),
-            ProjectMDPresetChoice(id: "stereoSplit", displayName: "Stereo Split", fallback: .stereoSplit),
-            ProjectMDPresetChoice(id: "textureWrap", displayName: "Texture Wrap", fallback: .textureWrap),
-            ProjectMDPresetChoice(id: "invertedFeedback", displayName: "Inverted Feedback", fallback: .invertedFeedback),
-            ProjectMDPresetChoice(id: "solarizedFeedback", displayName: "Solarized Feedback", fallback: .solarizedFeedback),
-            ProjectMDPresetChoice(id: "softBlur", displayName: "Soft Blur", fallback: .softBlur),
-            ProjectMDPresetChoice(id: "brightenedFeedback", displayName: "Brightened Feedback", fallback: .brightenedFeedback),
-            ProjectMDPresetChoice(id: "darkenedFeedback", displayName: "Darkened Feedback", fallback: .darkenedFeedback),
-            ProjectMDPresetChoice(id: "mirroredFeedback", displayName: "Mirrored Feedback", fallback: .mirroredFeedback),
-            ProjectMDPresetChoice(id: "echoOrientation", displayName: "Echo Orientation", fallback: .echoOrientation),
-            ProjectMDPresetChoice(id: "waveMode", displayName: "Wave Mode", fallback: .waveMode),
-            ProjectMDPresetChoice(id: "volumeModulatedWave", displayName: "Volume-Modulated Wave", fallback: .volumeModulatedWave),
-            ProjectMDPresetChoice(id: "waveControls", displayName: "Wave Controls", fallback: .waveControls),
-            ProjectMDPresetChoice(id: "waveGeometry", displayName: "Wave Geometry", fallback: .waveGeometry),
-            ProjectMDPresetChoice(id: "wavecodeLayer", displayName: "Wavecode Layer", fallback: .wavecodeLayer),
-            ProjectMDPresetChoice(id: "dualWavecode", displayName: "Dual Wavecode", fallback: .dualWavecode),
-            ProjectMDPresetChoice(id: "tripleWavecode", displayName: "Triple Wavecode", fallback: .tripleWavecode),
-            ProjectMDPresetChoice(id: "colorWavecode", displayName: "Color Wavecode", fallback: .colorWavecode),
-            ProjectMDPresetChoice(id: "placedWavecode", displayName: "Placed Wavecode", fallback: .placedWavecode),
-            ProjectMDPresetChoice(id: "wavecodeModes", displayName: "Wavecode Modes", fallback: .wavecodeModes),
-            ProjectMDPresetChoice(id: "separatedWavecode", displayName: "Separated Wavecode", fallback: .separatedWavecode),
-            ProjectMDPresetChoice(id: "advancedEquations", displayName: "Advanced Equations", fallback: .advancedEquations),
-            ProjectMDPresetChoice(id: "equationMotion", displayName: "Equation Motion", fallback: .equationMotion),
-            ProjectMDPresetChoice(id: "tunnelGeometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry),
-            ProjectMDPresetChoice(id: "vortexGeometry", displayName: "Vortex Geometry", fallback: .vortexGeometry),
-            ProjectMDPresetChoice(id: "latticeGeometry", displayName: "Lattice Geometry", fallback: .latticeGeometry),
-            ProjectMDPresetChoice(id: "particleField", displayName: "Particle Field", fallback: .particleField),
-            ProjectMDPresetChoice(id: "depthTunnel", displayName: "Depth Tunnel", fallback: .depthTunnel),
-            ProjectMDPresetChoice(id: "primitiveMesh", displayName: "Primitive Mesh", fallback: .primitiveMesh),
-            ProjectMDPresetChoice(id: "vectorWave", displayName: "Vector Wave", fallback: .vectorWave),
-            ProjectMDPresetChoice(id: "volumetricDepth", displayName: "Volumetric Depth", fallback: .volumetricDepth),
-            ProjectMDPresetChoice(id: "plasmaField", displayName: "Plasma Field", fallback: .plasmaField)
-        ]
+            )
+        }.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {

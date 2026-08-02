@@ -647,14 +647,11 @@ actually integrated.
   successful renderer/backend readiness, preset transitions, and generated-tone
   startup; no actionable failure or pipeline error was found in the reviewed
   tail/current run.
-- ProjectMD bundles 9,795 Cream of the Crop `.milk` presets alongside the three
-  authored fallback presets, but the built-in rotation is intentionally curated
-  to one representative major style each: Concentric Feedback, Aurora Pulse,
-  and Ember Spiral. Incremental renderer features add one representative test
-  preset at a time; Offset Wave exercises wave positioning, and the restored
-  100 Square projectM parser fixture remains in the built-in list.
-  Previous/next wraps across the current compact list; any individual `.milk`
-  file remains importable for focused testing.
+- ProjectMD bundles 9,795 Cream of the Crop `.milk` presets and the built-in
+  rotation enumerates that downloaded library recursively. Previous/next wraps
+  across the full library; generated authored presets are no longer in the
+  built-in list. The separate `100-square` projectM parser fixture remains
+  importable for focused testing.
 - Standard MilkDrop wave/echo scalar values now influence the translated
   renderer. A bounded parser evaluates a useful per-frame subset (`zoom`,
   `rot`, `warp`, `decay`, and wave color targets) with `time`, `bass`, `mid`,
