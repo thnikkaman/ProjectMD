@@ -36,7 +36,8 @@ enum ProjectMDPresetCatalog {
                 fallback: .concentricFeedback
             ),
             ProjectMDPresetChoice(id: "additiveWave", displayName: "Additive Wave", fallback: .additiveWave),
-            ProjectMDPresetChoice(id: "dottedWave", displayName: "Dotted Wave", fallback: .dottedWave)
+            ProjectMDPresetChoice(id: "dottedWave", displayName: "Dotted Wave", fallback: .dottedWave),
+            ProjectMDPresetChoice(id: "thickWave", displayName: "Thick Wave", fallback: .thickWave)
         ]
     }
 
@@ -135,6 +136,7 @@ struct ProjectMDPresetChoice: Identifiable {
             waveY: parsed.waveY,
             waveAdditive: parsed.waveAdditive,
             waveDots: parsed.waveDots,
+            waveThick: parsed.waveThick,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations

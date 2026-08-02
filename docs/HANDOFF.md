@@ -485,6 +485,8 @@ actually integrated.
   compositing. The built-in Additive Wave fixture exercises that mode.
 - MilkDrop `bUseDots`/`wave_dots` is now parsed and applies a moving dotted
   waveform mask. The built-in Dotted Wave fixture exercises that mode.
+- MilkDrop `bDrawThick`/`wave_thick` is now parsed and widens waveform strokes.
+  The built-in Thick Wave fixture exercises that mode.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

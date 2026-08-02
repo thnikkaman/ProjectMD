@@ -188,10 +188,12 @@ fragment float4 projectmd_waveform_fragment(
         + cos(angle * 7.0) * mid * 4.0)) * (0.55 + uniforms.wave.y * 0.35);
     float2 waveOffset = (uniforms.stages.zw - 0.5) * 2.0;
     float positionedRadius = length(centered - waveOffset * 0.16);
+    float thickness = mix(1.0, 1.65, clamp(uniforms.options.z, 0.0, 1.0));
     float primaryRadius = 0.50 + waveform * (0.08 + treble * 0.18) + bass * 0.12;
     float secondaryRadius = 0.50 - secondaryWave * (0.045 + mid * 0.14);
-    float line = smoothstep(0.11 + bass * 0.04, 0.0, abs(positionedRadius - primaryRadius));
-    float secondaryLine = smoothstep(0.075 + mid * 0.045, 0.0,
+    float line = smoothstep((0.11 + bass * 0.04) * thickness, 0.0,
+        abs(positionedRadius - primaryRadius));
+    float secondaryLine = smoothstep((0.075 + mid * 0.045) * thickness, 0.0,
         abs(positionedRadius - secondaryRadius));
     float spokes = pow(max(0.0, 0.5 + 0.5 * sin(angle * 12.0
         + uniforms.timeAudio.x * 1.5)), 6.0) * bass * 0.7;
