@@ -102,6 +102,10 @@ rg -q 'starfieldPipeline' "$swift_source" && rg -q 'usesStarfieldFamily' "$swift
   echo "starfield render-family pipeline contract is missing" >&2
   exit 1
 }
+rg -q 'stepIndex < 16' "$metal_source" || {
+  echo "bounded volumetric ray-march contract is missing" >&2
+  exit 1
+}
 rg -q 'peakLevel' "$swift_source" && rg -q 'noiseFloor' "$swift_source" && rg -q 'analysisMaximumFrequency' "$swift_source" && rg -q 'spectrumSnapshot' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
     echo "spectrum-derived three-band PCM analysis contract is missing" >&2
     exit 1
@@ -152,6 +156,10 @@ rg -q 'bAdditiveWaves' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'bWav
 }
 rg -q 'importedMotionVectorStrength' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'var family: SIMD4<Float>' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'float4 family;' "$metal_source" || {
     echo "family-specific imported intensity contract is missing" >&2
+    exit 1
+}
+rg -q 'parseMany' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q '"volume"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'fwavealpha' "$repo_root/Sources/ProjectMDPreset.swift" || {
+    echo "multi-assignment per-frame parser contract is missing" >&2
     exit 1
 }
 rg -q 'renderFamilyName' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'render_family' "$swift_source" || {
@@ -225,7 +233,7 @@ rg -q 'visibilityGapCount' "$swift_source" && rg -q 'frameInterval >= 0.5' "$swi
   echo "offscreen-gap diagnostics contract is missing" >&2
   exit 1
 }
-rg -q 'preset\.pixelEquations\.count >= 64' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 48' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 24' "$swift_source" && rg -q 'pixelEquationTexture\?\.width != gridSize' "$swift_source" || {
+rg -q 'preset\.pixelEquations\.count >= 48' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 24' "$swift_source" && rg -q 'preset\.pixelEquations\.count >= 8' "$swift_source" && rg -q 'pixelEquationTexture\?\.width != gridSize' "$swift_source" || {
   echo "adaptive per-pixel equation workload contract is missing" >&2
   exit 1
 }

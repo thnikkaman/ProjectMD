@@ -442,7 +442,7 @@ struct ProjectMDPreset {
         frameEquations = values
             .filter { $0.key.lowercased().hasPrefix("per_frame_") }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-            .compactMap { ProjectMDFrameEquation(source: $0.value) }
+            .flatMap { ProjectMDFrameEquation.parseMany(source: $0.value) }
         pixelEquations = values
             .filter { $0.key.lowercased().hasPrefix("per_pixel_") }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
@@ -1486,7 +1486,10 @@ struct ProjectMDPreset {
         ]
         let variables: [String: Float] = [
             "time": time, "bass": bass, "mid": mid, "treb": treble,
-            "treble": treble, "frame": time * 60
+            "treble": treble, "frame": time * 60,
+            "vol": min(max((bass + mid + treble) / 3, 0), 1),
+            "volume": min(max((bass + mid + treble) / 3, 0), 1),
+            "beat": min(max(bass * 0.6 + mid * 0.3 + treble * 0.1, 0), 1)
         ]
         for equation in frameEquations {
             let result = equation.expression.evaluate(variables: variables, fields: values)
@@ -1615,8 +1618,8 @@ enum ProjectMDFrameTarget: Hashable {
 
     init?(name: String) {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "zoom": self = .zoom
-        case "rot", "rotation": self = .rotation
+        case "zoom", "fzoom": self = .zoom
+        case "rot", "rotation", "frotation": self = .rotation
         case "warp": self = .warp
         case "fdecay", "decay": self = .decay
         case "cx", "center_x", "fcenterx": self = .centerX
@@ -1626,10 +1629,10 @@ enum ProjectMDFrameTarget: Hashable {
         case "wave_r": self = .waveRed
         case "wave_g": self = .waveGreen
         case "wave_b": self = .waveBlue
-        case "wave_a", "wave_alpha": self = .waveAlpha
+        case "wave_a", "wave_alpha", "fwavealpha": self = .waveAlpha
         case "wave_scale", "fwave_scale": self = .waveScale
-        case "wave_x": self = .waveX
-        case "wave_y": self = .waveY
+        case "wave_x", "fwavex": self = .waveX
+        case "wave_y", "fwavey": self = .waveY
         case "ring_frequency": self = .ringFrequency
         case "ring_speed": self = .ringSpeed
         case "orbit_frequency": self = .orbitFrequency
@@ -1651,6 +1654,11 @@ struct ProjectMDFrameEquation {
               let expression = ProjectMDExpression(source: parts[1]) else { return nil }
         self.target = target
         self.expression = expression
+    }
+
+    static func parseMany(source: String) -> [ProjectMDFrameEquation] {
+        source.split(separator: ";", omittingEmptySubsequences: true)
+            .compactMap { ProjectMDFrameEquation(source: String($0)) }
     }
 }
 

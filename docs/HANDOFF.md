@@ -604,8 +604,8 @@ actually integrated.
   affect particle speed/size, tunnel depth, primitive radius, and vector-wave
   frequency, making family dispatch change structure as well as pipeline type.
 - Dense imported per-pixel programs use adaptive CPU equation grids: 32×32 for
-  ordinary presets, 16×16 above 24 equations, 12×12 above 48 equations, and
-  8×8 above 64 equations.
+  ordinary presets, 16×16 above 8 equations, 12×12 above 24 equations, and
+  8×8 above 48 equations.
   The reduced resolution applies only to the expensive compatibility path and
   prevents equation-heavy catalog entries from collapsing the render cadence.
 - Renderer frame diagnostics now include measured FPS and frame encode time at
@@ -618,6 +618,13 @@ actually integrated.
   folded mirrored sectors, Ribbon Field uses layered flowing bands, and
   Starfield uses bounded depth-scaled star particles. Imported presets route
   to them from echo orientation, wavecode, and high motion-vector density.
+- Imported `per_frame_*` values now support multiple semicolon-separated
+  assignments per line, common `fZoom`/`fRotation`/`fWave*` aliases, and
+  `vol`/`volume`/`beat` variables derived from the live analyzer. This allows
+  more of the downloaded catalog's original motion logic to reach the renderer.
+- The volumetric family ray march is bounded to 16 samples per pixel, down from
+  30, preserving its depth structure while keeping imported volumetric presets
+  from monopolizing the frame budget.
 - Iteration 1 of imported-equation support expands the expression engine with
   multi-argument functions (`min`, `max`, `clamp`, `if`, `pow`, `atan2`, and
   common math functions), modulus/power/comparison operators, and animated

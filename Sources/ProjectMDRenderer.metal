@@ -320,8 +320,8 @@ fragment float4 projectmd_volumetric_fragment(
     float3 rayDirection = normalize(float3(centered * 0.52, 1.0));
     float3 color = float3(0.0);
     float transmittance = 1.0;
-    for (int stepIndex = 0; stepIndex < 30; stepIndex++) {
-        float distanceAlongRay = 0.045 + float(stepIndex) * 0.068;
+    for (int stepIndex = 0; stepIndex < 16; stepIndex++) {
+        float distanceAlongRay = 0.045 + float(stepIndex) * 0.127;
         float3 point = rayOrigin + rayDirection * distanceAlongRay;
         float twist = time * 0.18 + point.z * (1.8 + mid * 1.2)
             + stereoDifference * 0.22;
