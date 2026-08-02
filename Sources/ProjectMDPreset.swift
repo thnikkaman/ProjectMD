@@ -1230,6 +1230,8 @@ struct ProjectMDPreset {
             ProjectMDFrameEquation(source: "wave_scale = max(0.2, 0.8 + mid * 1.8 + sin(time * 1.3) * 0.12)")!,
             ProjectMDFrameEquation(source: "ring_frequency = 15 + floor(treble * 8) + 4 * abs(sin(time * 0.4))")!,
             ProjectMDFrameEquation(source: "orbit_speed = if(bass > 0.25, -1.8, 0.7)")!,
+            ProjectMDFrameEquation(source: "translate_x = if((bass > 0.2) && (treble < 0.8), sign(mid - 0.5) * 0.02, 0)")!,
+            ProjectMDFrameEquation(source: "wave_y = lerp(0.2, 0.8, clamp(mid, 0, 1))")!,
             ProjectMDFrameEquation(source: "echo_zoom = clamp(1 + 0.04 * sin(time * 0.9), 0.8, 1.2)")!
         ],
         pixelEquations: [
@@ -1526,7 +1528,17 @@ struct ProjectMDPreset {
             "treble": treble, "frame": time * 60,
             "vol": min(max((bass + mid + treble) / 3, 0), 1),
             "volume": min(max((bass + mid + treble) / 3, 0), 1),
-            "beat": min(max(bass * 0.6 + mid * 0.3 + treble * 0.1, 0), 1)
+            "beat": min(max(bass * 0.6 + mid * 0.3 + treble * 0.1, 0), 1),
+            // Common MilkDrop environment values. Geometry dimensions are
+            // intentionally bounded compatibility defaults for this 2D
+            // renderer rather than claims about the source preset mesh.
+            "fps": 60,
+            "aspect": 1,
+            "meshx": 32,
+            "meshy": 24,
+            "pixelsx": 1,
+            "pixelsy": 1,
+            "progress": 0
         ]
         for equation in frameEquations {
             let result = equation.expression.evaluate(variables: variables, fields: values)
@@ -1681,8 +1693,8 @@ struct ProjectMDExpression {
 private indirect enum ProjectMDExpressionNode {
     case number(Float)
     case variable(String)
-    case unary(Character, ProjectMDExpressionNode)
-    case binary(Character, ProjectMDExpressionNode, ProjectMDExpressionNode)
+    case unary(String, ProjectMDExpressionNode)
+    case binary(String, ProjectMDExpressionNode, ProjectMDExpressionNode)
     case function(String, [ProjectMDExpressionNode])
 
     func evaluate(variables: [String: Float], fields: [ProjectMDFrameTarget: Float]) -> Float {
@@ -1691,10 +1703,16 @@ private indirect enum ProjectMDExpressionNode {
         case .variable(let name):
             if let value = variables[name] { return value }
             if let target = ProjectMDFrameTarget(name: name) { return fields[target] ?? 0 }
+            if name == "pi" { return .pi }
+            if name == "e" { return exp(1) }
             return 0
         case .unary(let op, let value):
             let result = value.evaluate(variables: variables, fields: fields)
-            return op == "-" ? -result : result
+            switch op {
+            case "-": return -result
+            case "!": return result == 0 ? 1 : 0
+            default: return result
+            }
         case .binary(let op, let left, let right):
             let lhs = left.evaluate(variables: variables, fields: fields)
             let rhs = right.evaluate(variables: variables, fields: fields)
@@ -1708,6 +1726,11 @@ private indirect enum ProjectMDExpressionNode {
             case "<": return lhs < rhs ? 1 : 0
             case ">": return lhs > rhs ? 1 : 0
             case "=": return abs(lhs - rhs) < 0.00001 ? 1 : 0
+            case "!=": return abs(lhs - rhs) >= 0.00001 ? 1 : 0
+            case "<=": return lhs <= rhs ? 1 : 0
+            case ">=": return lhs >= rhs ? 1 : 0
+            case "&&": return lhs != 0 && rhs != 0 ? 1 : 0
+            case "||": return lhs != 0 || rhs != 0 ? 1 : 0
             default: return lhs
             }
         case .function(let name, let values):
@@ -1732,6 +1755,15 @@ private indirect enum ProjectMDExpressionNode {
             case "atan2": return arguments.count > 1 ? atan2(arguments[0], arguments[1]) : atan(argument)
             case "clamp": return arguments.count > 2 ? min(max(arguments[0], arguments[1]), arguments[2]) : argument
             case "if": return arguments.count > 2 ? (arguments[0] != 0 ? arguments[1] : arguments[2]) : argument
+            case "sign": return argument < 0 ? -1 : (argument > 0 ? 1 : 0)
+            case "mod": return arguments.count > 1 && abs(arguments[1]) >= 0.00001
+                ? arguments[0].truncatingRemainder(dividingBy: arguments[1]) : 0
+            case "lerp": return arguments.count > 2
+                ? arguments[0] + (arguments[1] - arguments[0]) * arguments[2] : argument
+            case "step": return arguments.count > 1 ? (arguments[1] >= arguments[0] ? 1 : 0) : argument
+            case "above": return arguments.count > 1 && arguments[0] > arguments[1] ? 1 : 0
+            case "below": return arguments.count > 1 && arguments[0] < arguments[1] ? 1 : 0
+            case "equal": return arguments.count > 1 && abs(arguments[0] - arguments[1]) < 0.00001 ? 1 : 0
             default: return argument
             }
         }
@@ -1739,7 +1771,7 @@ private indirect enum ProjectMDExpressionNode {
 }
 
 private struct ProjectMDExpressionParser {
-    private enum Token { case number(Float), identifier(String), op(Character), left, right, comma }
+    private enum Token { case number(Float), identifier(String), op(String), left, right, comma }
     private let tokens: [Token]
     private var index = 0
 
@@ -1747,7 +1779,7 @@ private struct ProjectMDExpressionParser {
 
     init(source: String) {
         var output: [Token] = []
-        var chars = Array(source.lowercased())
+        let chars = Array(source.lowercased())
         var position = 0
         while position < chars.count {
             let character = chars[position]
@@ -1766,7 +1798,15 @@ private struct ProjectMDExpressionParser {
                 output.append(.identifier(String(chars[start..<position])))
                 continue
             }
-            if "+-*/%^<>=!".contains(character) { output.append(.op(character)) }
+            if position + 1 < chars.count {
+                let pair = String([character, chars[position + 1]])
+                if ["&&", "||", "!=", "<=", ">="].contains(pair) {
+                    output.append(.op(pair))
+                    position += 2
+                    continue
+                }
+            }
+            if "+-*/%^<>=!".contains(character) { output.append(.op(String(character))) }
             else if character == "(" { output.append(.left) }
             else if character == ")" { output.append(.right) }
             else if character == "," { output.append(.comma) }
@@ -1775,7 +1815,34 @@ private struct ProjectMDExpressionParser {
         tokens = output
     }
 
-    mutating func parse() -> ProjectMDExpressionNode? { parseAdditive() }
+    mutating func parse() -> ProjectMDExpressionNode? { parseLogicalOr() }
+
+    private mutating func parseLogicalOr() -> ProjectMDExpressionNode? {
+        guard var node = parseLogicalAnd() else { return nil }
+        while let op = matchOperator(["||"]) {
+            guard let rhs = parseLogicalAnd() else { return nil }
+            node = .binary(op, node, rhs)
+        }
+        return node
+    }
+
+    private mutating func parseLogicalAnd() -> ProjectMDExpressionNode? {
+        guard var node = parseComparison() else { return nil }
+        while let op = matchOperator(["&&"]) {
+            guard let rhs = parseComparison() else { return nil }
+            node = .binary(op, node, rhs)
+        }
+        return node
+    }
+
+    private mutating func parseComparison() -> ProjectMDExpressionNode? {
+        guard var node = parseAdditive() else { return nil }
+        while let op = matchOperator(["<", ">", "=", "!=", "<=", ">="]) {
+            guard let rhs = parseAdditive() else { return nil }
+            node = .binary(op, node, rhs)
+        }
+        return node
+    }
 
     private mutating func parseAdditive() -> ProjectMDExpressionNode? {
         guard var node = parseMultiplicative() else { return nil }
@@ -1788,7 +1855,7 @@ private struct ProjectMDExpressionParser {
 
     private mutating func parseMultiplicative() -> ProjectMDExpressionNode? {
         guard var node = parseUnary() else { return nil }
-        while let op = matchOperator(["*", "/", "%", "^", "<", ">", "="]) {
+        while let op = matchOperator(["*", "/", "%", "^"]) {
             guard let rhs = parseUnary() else { return nil }
             node = .binary(op, node, rhs)
         }
@@ -1796,7 +1863,7 @@ private struct ProjectMDExpressionParser {
     }
 
     private mutating func parseUnary() -> ProjectMDExpressionNode? {
-        if let op = matchOperator(["+", "-"]) {
+        if let op = matchOperator(["+", "-", "!"]) {
             guard let value = parseUnary() else { return nil }
             return .unary(op, value)
         }
@@ -1817,7 +1884,7 @@ private struct ProjectMDExpressionParser {
                     index += 1
                     return .function(name, arguments)
                 }
-                while let value = parseAdditive() {
+                while let value = parseLogicalOr() {
                     arguments.append(value)
                     if index < tokens.count, case .comma = tokens[index] {
                         index += 1
@@ -1831,14 +1898,14 @@ private struct ProjectMDExpressionParser {
             }
             return .variable(name)
         case .left:
-            guard let value = parseAdditive(), index < tokens.count, case .right = tokens[index] else { return nil }
+            guard let value = parseLogicalOr(), index < tokens.count, case .right = tokens[index] else { return nil }
             index += 1
             return value
         default: return nil
         }
     }
 
-    private mutating func matchOperator(_ expected: [Character]) -> Character? {
+    private mutating func matchOperator(_ expected: [String]) -> String? {
         guard index < tokens.count, case .op(let op) = tokens[index], expected.contains(op) else { return nil }
         index += 1
         return op

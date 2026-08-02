@@ -297,6 +297,10 @@ rg -q 'case "min"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "cl
   echo "expanded equation-engine contract is missing" >&2
   exit 1
 }
+rg -q 'parseLogicalOr' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "&&"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "!="' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "lerp"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q '"meshx": 32' "$repo_root/Sources/ProjectMDPreset.swift" || {
+  echo "MilkDrop logical equation compatibility contract is missing" >&2
+  exit 1
+}
 rg -q 'pixelEquationTexture' "$swift_source" && rg -q 'updatePixelEquationTexture' "$swift_source" && rg -q 'texture2d<float> pixelEquation' "$metal_source" || {
   echo "sampled per-pixel equation contract is missing" >&2
   exit 1

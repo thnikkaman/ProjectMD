@@ -722,6 +722,18 @@ actually integrated.
   successfully; the current diagnostics showed approximately 60 FPS with
   1.1–3.0 ms frame times and no renderer failure events. The physical device
   was not launched or updated.
+- Equation compatibility iteration: the bounded expression engine now parses
+  logical OR/AND, `!=`, `<=`, `>=`, unary boolean `!`, and nested logical
+  expressions inside function arguments. It also supports common MilkDrop
+  helpers `sign`, `mod`, `lerp`, `step`, `above`, `below`, and `equal`, plus
+  standard constants and environment values including `pi`, `e`, `fps`,
+  `aspect`, `meshx`, `meshy`, `pixelsx`, `pixelsy`, and `progress`. The
+  Equation Motion fixture exercises the new logical and interpolation paths.
+- Equation validation passed `Tools/RendererChecks.sh`, `git diff --check`,
+  and the unsigned Debug simulator build. The updated app installed and
+  launched on the simulator; diagnostics held approximately 60 FPS with
+  1.0–3.2 ms frame times and no failure/error events. The physical device was
+  not launched or updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior
