@@ -478,6 +478,13 @@ actually integrated.
 - The expression subset now supports per-frame center and translation targets
   (`cx`, `cy`, `dx`, and `dy`, including common aliases). These values feed the
   Metal coordinate origin and echo offset and can animate with audio/time.
+- Validation policy: before adding another renderer feature, inspect the latest
+  simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
+  failure, pipeline, audio, and playback events, and resolve regressions first.
+  The current 6,375-line simulator log shows steady 60 FPS frame events,
+  successful renderer/backend readiness, preset transitions, and generated-tone
+  startup; no actionable failure or pipeline error was found in the reviewed
+  tail/current run.
 - ProjectMD bundles 9,795 Cream of the Crop `.milk` presets alongside the three
   authored fallback presets, but the built-in rotation is intentionally curated
   to one representative major style each: Concentric Feedback, Aurora Pulse,
