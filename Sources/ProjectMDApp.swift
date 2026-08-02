@@ -500,6 +500,7 @@ protocol PCMLevelProvider: AnyObject {
     var midLevel: Float { get }
     var trebleLevel: Float { get }
     var waveformSamples: [Float] { get }
+    var stereoWaveformSamples: [Float] { get }
     var spectrumSamples: [Float] { get }
     func reset()
 }
@@ -507,8 +508,10 @@ protocol PCMLevelProvider: AnyObject {
 final class PCMAdapter: PCMLevelProvider {
     private let levelStore: OpaquePointer
     private let waveformLock = NSLock()
+    private let stereoWaveformLock = NSLock()
     private let spectrumLock = NSLock()
     private var waveform: [Float] = Array(repeating: 0, count: 128)
+    private var stereoWaveform: [Float] = Array(repeating: 0, count: 256)
     private var spectrum: [Float] = Array(repeating: 0, count: 64)
 
     init() {
@@ -535,6 +538,11 @@ final class PCMAdapter: PCMLevelProvider {
         spectrumLock.lock()
         defer { spectrumLock.unlock() }
         return spectrum
+    }
+    var stereoWaveformSamples: [Float] {
+        stereoWaveformLock.lock()
+        defer { stereoWaveformLock.unlock() }
+        return stereoWaveform
     }
 
     func reset() {
@@ -570,6 +578,7 @@ final class PCMAdapter: PCMLevelProvider {
         let divisor = Float(max(1, samplesPerBuffer * bufferCount))
         let rms = sqrt(sumOfSquares / divisor)
         var waveformSnapshot = [Float](repeating: 0, count: 128)
+        var stereoWaveformSnapshot = [Float](repeating: 0, count: 256)
         for index in 0..<waveformSnapshot.count {
             let sourceFrame = min(frameCount - 1, index * frameCount / waveformSnapshot.count)
             var sample: Float = 0
@@ -581,10 +590,25 @@ final class PCMAdapter: PCMLevelProvider {
                 sample += samples[sampleIndex]
             }
             waveformSnapshot[index] = sample / Float(channelCount)
+            let leftSamples = channelData[0]
+            let rightSamples = buffer.format.isInterleaved
+                ? channelData[0]
+                : channelData[min(channelCount - 1, 1)]
+            let leftIndex = buffer.format.isInterleaved
+                ? sourceFrame * channelCount
+                : sourceFrame
+            let rightIndex = buffer.format.isInterleaved
+                ? sourceFrame * channelCount + min(channelCount - 1, 1)
+                : sourceFrame
+            stereoWaveformSnapshot[index * 2] = leftSamples[leftIndex]
+            stereoWaveformSnapshot[index * 2 + 1] = rightSamples[rightIndex]
         }
         waveformLock.lock()
         waveform = waveformSnapshot
         waveformLock.unlock()
+        stereoWaveformLock.lock()
+        stereoWaveform = stereoWaveformSnapshot
+        stereoWaveformLock.unlock()
         var spectrumSnapshot = [Float](repeating: 0, count: 64)
         let nyquist = max(sampleRate * 0.5, 20)
         let analysisMaximumFrequency = min(nyquist, 16_000)
@@ -1293,6 +1317,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var spectrumHistoryTexture: MTLTexture?
     private var spectrumHistory = [Float](repeating: 0, count: 64 * 24)
     private var waveformHistoryTexture: MTLTexture?
+    private var stereoWaveformTexture: MTLTexture?
     private var waveformHistory = [Float](repeating: 0, count: 128 * 12)
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
@@ -1510,6 +1535,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             device: view.device!, preset: animatedPreset, time: Float(phase),
             bass: bassLevel, mid: midLevel, treble: trebleLevel
         )
+        let stereoWaveformTexture = updateStereoWaveformTexture(device: view.device!)
         let waveformHistoryTexture = updateWaveformHistoryTexture(device: view.device!)
         let spectrumTexture = updateSpectrumTexture(device: view.device!)
         let spectrumHistoryTexture = updateSpectrumHistoryTexture(device: view.device!)
@@ -1562,6 +1588,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             waveformEncoder.setFragmentTexture(waveformSamplesTexture, index: 1)
             waveformEncoder.setFragmentTexture(spectrumTexture, index: 2)
             waveformEncoder.setFragmentTexture(waveformHistoryTexture, index: 4)
+            waveformEncoder.setFragmentTexture(stereoWaveformTexture, index: 5)
             waveformEncoder.setFragmentSamplerState(samplerState, index: 0)
             waveformEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
@@ -1773,6 +1800,23 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             bytesPerRow: sampleCount * MemoryLayout<Float>.stride
         )
         return waveformHistoryTexture!
+    }
+
+    private func updateStereoWaveformTexture(device: MTLDevice) -> MTLTexture {
+        let sampleCount = 128
+        if stereoWaveformTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .rg32Float, width: sampleCount, height: 1, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            stereoWaveformTexture = device.makeTexture(descriptor: descriptor)
+        }
+        let samples = levelProvider.stereoWaveformSamples
+        stereoWaveformTexture?.replace(
+            region: MTLRegionMake2D(0, 0, sampleCount, 1), mipmapLevel: 0,
+            withBytes: samples, bytesPerRow: sampleCount * 2 * MemoryLayout<Float>.stride
+        )
+        return stereoWaveformTexture!
     }
 
     private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {

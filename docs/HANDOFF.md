@@ -631,6 +631,9 @@ actually integrated.
   parser’s full 0–7 wave-mode range now produces distinct geometry styles.
 - Iteration 10 keeps a 12-frame waveform history texture. The waveform pass
   samples older waveform shapes by radius to create audio-shape echo trails.
+- Iteration 11 preserves 128 stereo waveform samples in an `rg32Float` texture.
+  Left/right differences now deform the primary and secondary waveform radii,
+  while mono or centered stereo remains visually stable.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

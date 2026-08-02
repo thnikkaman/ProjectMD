@@ -578,6 +578,7 @@ fragment float4 projectmd_waveform_fragment(
     texture2d<float> waveformSamples [[texture(1)]],
     texture2d<float> spectrumSamples [[texture(2)]],
     texture2d<float> waveformHistory [[texture(4)]],
+    texture2d<float> stereoWaveform [[texture(5)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
@@ -606,6 +607,8 @@ fragment float4 projectmd_waveform_fragment(
     float samplePhase = floor(angle * waveCodeSamples) / waveCodeSamples;
     float waveformSampleX = fract(angle / 6.2831853 + 0.5);
     float realWaveform = waveformSamples.sample(frameSampler, float2(waveformSampleX, 0.5)).r;
+    float2 stereoSamples = stereoWaveform.sample(frameSampler, float2(waveformSampleX, 0.5)).rg;
+    float stereoDifference = stereoSamples.x - stereoSamples.y;
     float historyDepth = clamp((length(centered) - 0.16) / 0.72, 0.0, 1.0);
     float waveformTrail = waveformHistory.sample(frameSampler,
         float2(waveformSampleX, 0.04 + historyDepth * 0.92)).r;
@@ -691,9 +694,11 @@ fragment float4 projectmd_waveform_fragment(
     float positionedRadius = length(centered - waveOffset * 0.16);
     float thickness = mix(1.0, 1.65, clamp(uniforms.options.z, 0.0, 1.0));
     float primaryRadius = 0.50 + waveform * (0.08 + treble * 0.18) + bass * 0.12;
+    primaryRadius += stereoDifference * (0.035 + treble * 0.06);
     primaryRadius += sin(angle * 7.0 + uniforms.timeAudio.x * 2.0)
         * clamp(uniforms.advanced.y, 0.0, 1.0) * (0.012 + mid * 0.035);
     float secondaryRadius = 0.50 - secondaryWave * (0.045 + mid * 0.14);
+    secondaryRadius -= stereoDifference * (0.025 + mid * 0.04);
     float line = smoothstep((0.11 + bass * 0.04) * thickness, 0.0,
         abs(positionedRadius - primaryRadius));
     float secondaryLine = smoothstep((0.075 + mid * 0.045) * thickness, 0.0,
