@@ -20,8 +20,9 @@
   target has no AppIntents dependency. Neither blocked compilation.
 - Runtime state: the updated Debug build is installed and launched on the
   iPhone 17 Pro simulator (`75BAB492-8B4C-4496-889C-020C7E746243`). Diagnostics
-  logging is enabled. The current Metal preview launch is recorded; the proof
-  of concept button has not yet been activated after this update.
+  logging is enabled. The Metal feedback preview now starts immediately on
+  launch, without starting audio; the proof-of-concept audio button was not
+  activated for this renderer validation.
 - Diagnostics: the app now has opt-in local structured logging at
   `Documents/ProjectMD-Diagnostics.log`, with a 512 KiB bound and a UI preview.
   Events cover launch, playback state, PCM-adapter readiness, renderer state,
@@ -35,17 +36,18 @@
   reports `metal-adaptation-not-linked`. It intentionally remains unavailable
   until the renderer adaptation is implemented; no projectM symbols are linked
   and no audio work was changed in this step.
-- Renderer: a clear-only MetalKit preview surface now runs at a preferred
-  60 FPS while playback is active. It validates the iOS display surface and
-  cadence and now reacts to the PCM adapter's lock-free RMS level; it is not
-  projectM output.
+- Renderer: a first Metal-backed feedback preview now runs at a preferred
+  60 FPS without audio. It owns two rotating RGBA render textures, a
+  fullscreen warp/feedback fragment, and a present pass into the MTKView
+  drawable. It is still not projectM output.
 - PCM transport: `ProjectMDPCMLevel.c` uses a C11 atomic float so the audio
   tap can publish RMS level without Swift locks, queues, file I/O, or UI work.
   The Metal renderer reads that level on its display callback.
-- Simulator evidence: the PCM-reactive build was installed and visually
-  confirmed working. The latest log recorded stereo 44.1 kHz, 512-frame audio,
-  `transport=lock-free-atomic-level`, `audio.engine.started`, a 60 FPS Metal
-  preview, and the expected unavailable projectM backend.
+- Simulator evidence: the Metal feedback build was installed and launched on
+  the iPhone 17 Pro simulator. A screenshot visually confirmed animated
+  concentric feedback rings before audio started. Diagnostics recorded the
+  fallback reason `metal-adaptation-not-linked` and the Metal preview path;
+  audio was not started for this validation.
 - Runtime observation: the first Metal preview build showed a black framed
   surface in the simulator. The render-pass clear color was moved before
   encoder creation. The corrected build is installed and the simulator
@@ -63,13 +65,12 @@
 
 ## Exact next continuation point
 
-1. Inventory the upstream renderer's OpenGL calls, shader assumptions,
-   feedback textures, and framebuffer lifecycle, then map each to a Metal
-   implementation boundary.
-2. Implement the first Metal-backed renderer slice behind `ProjectMBridge`,
-   keeping the current preview as the fallback.
+1. Add deterministic Metal fixture checks for resize, feedback ping-pong, and
+   drawable/pipeline failures.
+2. Translate the first legally usable MilkDrop preset subset into Metal
+   uniforms and shader stages behind `ProjectMBridge`.
 3. Add a legally cleared bundled preset and connect it only after the Metal
-   resource lifecycle is proven with deterministic visual fixtures.
+   resource lifecycle is proven with those fixtures.
 4. Run on a physical iPhone and record measured frame rate and latency.
 
 ## Not yet verified

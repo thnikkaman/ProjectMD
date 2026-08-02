@@ -10,6 +10,7 @@
 		AA0000000000000000000001 /* ProjectMDApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* ProjectMDApp.swift */; };
 		AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* ProjectMDPCMLevel.c */; };
 		AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* ProjectMDProjectMBridge.c */; };
+		AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* ProjectMDRenderer.metal */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -20,6 +21,7 @@
 		AA0000000000000000000014 /* ProjectMDPCMLevel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDPCMLevel.h; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* ProjectMDProjectMBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ProjectMDProjectMBridge.c; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* ProjectMDProjectMBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDProjectMBridge.h; sourceTree = "<group>"; };
+		AA0000000000000000000017 /* ProjectMDRenderer.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = ProjectMDRenderer.metal; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +52,7 @@
 				AA0000000000000000000014 /* ProjectMDPCMLevel.h */,
 				AA0000000000000000000015 /* ProjectMDProjectMBridge.c */,
 				AA0000000000000000000016 /* ProjectMDProjectMBridge.h */,
+				AA0000000000000000000017 /* ProjectMDRenderer.metal */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -132,6 +135,7 @@
 				AA0000000000000000000001 /* ProjectMDApp.swift in Sources */,
 				AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */,
 				AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */,
+				AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

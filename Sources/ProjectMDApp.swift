@@ -354,7 +354,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
 
             MetalVisualizerView(
-                isActive: model.playbackState == .playing,
+                isActive: true,
                 levelProvider: model.pcmAdapter
             )
                 .frame(height: 220)
@@ -424,6 +424,12 @@ struct MetalVisualizerView: UIViewRepresentable {
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private let levelProvider: PCMLevelProvider
     private var commandQueue: MTLCommandQueue?
+    private var feedbackPipeline: MTLRenderPipelineState?
+    private var presentPipeline: MTLRenderPipelineState?
+    private var samplerState: MTLSamplerState?
+    private var feedbackTextures: [MTLTexture] = []
+    private var readTextureIndex = 0
+    private var textureSize = CGSize.zero
     private var phase = 0.0
 
     init(levelProvider: PCMLevelProvider) {
@@ -431,20 +437,29 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-        // The clear-only preview has no size-dependent resources yet.
+        textureSize = .zero
     }
 
     func draw(in view: MTKView) {
-        if commandQueue == nil, let device = view.device {
+        guard let device = view.device else { return }
+        if commandQueue == nil {
             commandQueue = device.makeCommandQueue()
         }
+        if feedbackPipeline == nil || presentPipeline == nil || samplerState == nil {
+            makePipelines(device: device, pixelFormat: view.colorPixelFormat)
+        }
+        makeFeedbackTexturesIfNeeded(device: device, size: view.drawableSize)
         drawFrame(in: view)
     }
 
     private func drawFrame(in view: MTKView) {
         guard let descriptor = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,
-              let commandBuffer = commandQueue?.makeCommandBuffer() else {
+              let commandBuffer = commandQueue?.makeCommandBuffer(),
+              feedbackTextures.count == 2,
+              let feedbackPipeline,
+              let presentPipeline,
+              let samplerState else {
             return
         }
 
@@ -452,17 +467,85 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let animatedPulse = (sin(phase) + 1.0) * 0.5
         let audioPulse = min(max(Double(levelProvider.currentLevel) * 8.0, 0.0), 1.0)
         let pulse = max(animatedPulse, audioPulse)
-        descriptor.colorAttachments[0].clearColor = MTLClearColor(
-            red: 0.04 + pulse * 0.12,
-            green: 0.12 + pulse * 0.28,
-            blue: 0.26 + pulse * 0.55,
-            alpha: 1.0
-        )
-        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else {
+        let readTexture = feedbackTextures[readTextureIndex]
+        let writeTexture = feedbackTextures[1 - readTextureIndex]
+        var uniforms = SIMD4<Float>(Float(phase), Float(pulse),
+                                     Float(view.drawableSize.width / max(view.drawableSize.height, 1)), 0)
+
+        let feedbackDescriptor = MTLRenderPassDescriptor()
+        feedbackDescriptor.colorAttachments[0].texture = writeTexture
+        feedbackDescriptor.colorAttachments[0].loadAction = .clear
+        feedbackDescriptor.colorAttachments[0].storeAction = .store
+        feedbackDescriptor.colorAttachments[0].clearColor = MTLClearColor(red: 0.02, green: 0.04, blue: 0.10, alpha: 1)
+        guard let feedbackEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: feedbackDescriptor) else {
             return
         }
-        encoder.endEncoding()
+        feedbackEncoder.setRenderPipelineState(feedbackPipeline)
+        feedbackEncoder.setFragmentTexture(readTexture, index: 0)
+        feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
+        feedbackEncoder.setFragmentBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        feedbackEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        feedbackEncoder.endEncoding()
+
+        descriptor.colorAttachments[0].loadAction = .dontCare
+        descriptor.colorAttachments[0].storeAction = .store
+        guard let presentEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else {
+            return
+        }
+        presentEncoder.setRenderPipelineState(presentPipeline)
+        presentEncoder.setFragmentTexture(writeTexture, index: 0)
+        presentEncoder.setFragmentSamplerState(samplerState, index: 0)
+        presentEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        presentEncoder.endEncoding()
         commandBuffer.present(drawable)
         commandBuffer.commit()
+        readTextureIndex = 1 - readTextureIndex
+    }
+
+    private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {
+        guard let library = device.makeDefaultLibrary(),
+              let vertex = library.makeFunction(name: "projectmd_fullscreen_vertex"),
+              let feedback = library.makeFunction(name: "projectmd_feedback_fragment"),
+              let present = library.makeFunction(name: "projectmd_present_fragment") else {
+            return
+        }
+
+        let feedbackDescriptor = MTLRenderPipelineDescriptor()
+        feedbackDescriptor.vertexFunction = vertex
+        feedbackDescriptor.fragmentFunction = feedback
+        feedbackDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        feedbackPipeline = try? device.makeRenderPipelineState(descriptor: feedbackDescriptor)
+
+        let presentDescriptor = MTLRenderPipelineDescriptor()
+        presentDescriptor.vertexFunction = vertex
+        presentDescriptor.fragmentFunction = present
+        presentDescriptor.colorAttachments[0].pixelFormat = pixelFormat
+        presentPipeline = try? device.makeRenderPipelineState(descriptor: presentDescriptor)
+
+        let samplerDescriptor = MTLSamplerDescriptor()
+        samplerDescriptor.minFilter = .linear
+        samplerDescriptor.magFilter = .linear
+        samplerDescriptor.sAddressMode = .repeat
+        samplerDescriptor.tAddressMode = .repeat
+        samplerState = device.makeSamplerState(descriptor: samplerDescriptor)
+    }
+
+    private func makeFeedbackTexturesIfNeeded(device: MTLDevice, size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        guard feedbackTextures.count != 2 || textureSize != size else { return }
+
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm,
+            width: Int(size.width),
+            height: Int(size.height),
+            mipmapped: false
+        )
+        descriptor.usage = [.renderTarget, .shaderRead]
+        feedbackTextures = [
+            device.makeTexture(descriptor: descriptor),
+            device.makeTexture(descriptor: descriptor)
+        ].compactMap { $0 }
+        readTextureIndex = 0
+        textureSize = size
     }
 }

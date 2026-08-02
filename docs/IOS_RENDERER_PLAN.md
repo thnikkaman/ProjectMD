@@ -8,7 +8,32 @@ separate boundaries:
    The current `CProjectMBridge` now crosses the Swift/C boundary and reports
    `metal-adaptation-not-linked` without pretending that projectM is ready.
 2. `MetalPreviewRenderer` currently validates the iOS display surface and
-   reacts to the PCM adapter's lock-free level signal.
+   owns a first Metal-backed feedback slice: two rotating RGBA render
+   textures, a fullscreen warp fragment, and a final present pass. It can run
+   without starting audio; the PCM level remains an optional input until the
+   audio phase is resumed.
+
+## Upstream-to-Metal mapping
+
+The projectM renderer is organized around OpenGL framebuffers and textures,
+GLSL 3.30 preset/transition shaders, and a per-frame render call. The first
+iOS mapping is therefore:
+
+- `Renderer::Framebuffer` read/draw attachments → two `MTLTexture` feedback
+  targets rotated once per frame.
+- fullscreen quad vertex path → `projectmd_fullscreen_vertex`.
+- preset warp/feedback fragment stage →
+  `projectmd_feedback_fragment` with a bounded UV distortion and prior-frame
+  sample.
+- default framebuffer presentation → `projectmd_present_fragment` into the
+  `MTKView` drawable.
+- projectM's texture/sampler ownership → explicit Metal sampler and texture
+  resources owned by `MetalPreviewRenderer`.
+
+This slice deliberately does not translate MilkDrop expressions, GLSL
+shaders, transitions, noise textures, or projectM's C++ preset engine. Those
+remain the next adaptation layers, and the current generated pattern must not
+be described as projectM output.
 
 The next projectM integration work must inventory the upstream renderer's
 OpenGL calls, shader assumptions, feedback textures, and framebuffer lifecycle
