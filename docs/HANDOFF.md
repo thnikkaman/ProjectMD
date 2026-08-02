@@ -37,8 +37,8 @@
   cadence only; it is not projectM output and does not yet consume PCM.
 - Runtime observation: the first Metal preview build showed a black framed
   surface in the simulator. The render-pass clear color was moved before
-  encoder creation, and the corrected build is installed; visual confirmation
-  of the corrected color remains pending.
+  encoder creation. The corrected build is installed and the simulator
+  visually confirmed the preview is working.
 - Canonical engine candidate: projectM, not the original Windows/DirectX
   MilkDrop plugin.
 
