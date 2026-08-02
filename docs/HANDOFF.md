@@ -749,6 +749,18 @@ actually integrated.
   preset measured approximately 58–60 FPS with roughly 12.6–13.8 ms frame
   times; simpler presets remain near the 60-FPS target. The physical device
   was not launched or updated.
+- Broad effect-fidelity iteration: standard `fGammaAdj`/`gamma_adjustment` is
+  now parsed and transported through the MilkDrop uniforms. A shared Metal
+  effect pass applies gamma, inversion, solarization, brighten, and darken
+  controls consistently to the independent Particle, Tunnel, Primitive,
+  Vector, Volumetric, Plasma, Kaleidoscope, Ribbon, and Starfield families.
+  This keeps imported effect flags meaningful after family dispatch instead of
+  limiting them to the radial subset.
+- Effect-pass validation passed `Tools/RendererChecks.sh`, diff validation,
+  and the unsigned Debug simulator build. The simulator installed and launched
+  successfully on a Starfield catalog preset at approximately 60 FPS with
+  1.0–1.9 ms frame times and no failure/error/pipeline events. The physical
+  device was not launched or updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

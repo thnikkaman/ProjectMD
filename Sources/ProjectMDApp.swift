@@ -1403,6 +1403,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.scaleX != preset.scaleX
                 || self.preset.scaleY != preset.scaleY
                 || self.preset.warpScale != preset.warpScale
+                || self.preset.gammaAdjustment != preset.gammaAdjustment
                 || self.preset.waveCodeEnabled != preset.waveCodeEnabled
                 || self.preset.waveCodeScaling != preset.waveCodeScaling
                 || self.preset.waveCodeSmoothing != preset.waveCodeSmoothing

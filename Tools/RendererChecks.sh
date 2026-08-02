@@ -305,6 +305,10 @@ rg -q 'case register\(Int\)' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q
   echo "persistent MilkDrop register and wavecode contract is missing" >&2
   exit 1
 }
+rg -q 'gammaAdjustment' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'fGammaAdj' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'projectmd_apply_effects' "$metal_source" || {
+  echo "shared MilkDrop effect-pass contract is missing" >&2
+  exit 1
+}
 rg -q '"sample"' "$repo_root/Sources/ProjectMDApp.swift" && rg -q '"phase"' "$repo_root/Sources/ProjectMDApp.swift" && rg -q '"n"' "$repo_root/Sources/ProjectMDApp.swift" || {
   echo "expanded per-vertex equation environment contract is missing" >&2
   exit 1

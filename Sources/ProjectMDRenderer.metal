@@ -49,6 +49,23 @@ struct MilkdropFrameUniforms {
     float4 registers1;
 };
 
+inline float3 projectmd_apply_effects(
+    float3 color,
+    constant MilkdropFrameUniforms &uniforms) {
+    float3 processed = clamp(color, 0.0, 1.0);
+    float invertAmount = clamp(uniforms.effects.x, 0.0, 1.0);
+    float solarizeAmount = clamp(uniforms.effects.y, 0.0, 1.0);
+    float brightenAmount = clamp(uniforms.effects.w, 0.0, 1.0);
+    float darkenAmount = clamp(uniforms.effects2.x, 0.0, 1.0);
+    float gamma = clamp(uniforms.geometry.w, 0.5, 2.5);
+    processed = mix(processed, 1.0 - processed, invertAmount);
+    processed = mix(processed, abs(processed * 2.0 - 1.0), solarizeAmount);
+    processed = mix(processed, min(processed * 1.38 + 0.04, 1.0), brightenAmount);
+    processed = mix(processed, processed * 0.42, darkenAmount);
+    processed = pow(max(processed, 0.0001), float3(1.0 / gamma));
+    return clamp(processed, 0.0, 1.0);
+}
+
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
     constexpr float2 positions[4] = {
         float2(-1.0, -1.0), float2(1.0, -1.0),
@@ -349,7 +366,7 @@ fragment float4 projectmd_volumetric_fragment(
     }
     float3 previous = previousFrame.sample(frameSampler, in.uv).rgb * (0.20 + transmittance * 0.20);
     color += previous;
-    return float4(min(color, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(color, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_plasma_fragment(
@@ -389,7 +406,7 @@ fragment float4 projectmd_plasma_fragment(
         0.08 + (1.0 - contour) * 0.40 + mid * 0.20,
         0.22 + field * 0.10 + bass * 0.30);
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * 0.16;
-    return float4(min(feedback + plasmaColor * (0.42 + field * 0.08), 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + plasmaColor * (0.42 + field * 0.08), 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_vector_fragment(
@@ -446,7 +463,7 @@ fragment float4 projectmd_vector_fragment(
             * step(abs(centered.y - 0.40), barLevel);
         lines += barMask * float3(0.20 + treble * 0.32, 0.42 + mid * 0.32, 0.58 + bass * 0.3);
     }
-    return float4(min(base + lines, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(base + lines, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_primitives_fragment(
@@ -502,7 +519,7 @@ fragment float4 projectmd_primitives_fragment(
     float2 grid = abs(fract(centered * (8.0 + treble * 5.0)) - 0.5);
     float gridLines = smoothstep(0.035, 0.0, min(grid.x, grid.y)) * (0.06 + mid * 0.14);
     shapes += gridLines * float3(0.16, 0.20, 0.28);
-    return float4(min(base + shapes, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(base + shapes, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_tunnel_fragment(
@@ -559,7 +576,7 @@ fragment float4 projectmd_tunnel_fragment(
     float vanishingPoint = exp(-dot(centered - cameraDrift, centered - cameraDrift)
         / (0.004 + bass * 0.018));
     tunnel += vanishingPoint * float3(0.24 + treble * 0.22, 0.18 + mid * 0.20, 0.26 + bass * 0.32);
-    return float4(min(trails + tunnel, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(trails + tunnel, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_particle_fragment(
@@ -609,7 +626,7 @@ fragment float4 projectmd_particle_fragment(
     float core = exp(-dot(centered, centered) / (0.018 + bass * 0.025));
     particles += core * float3(0.22 + treble * 0.3,
         0.15 + mid * 0.25, 0.28 + bass * 0.35);
-    return float4(min(trails + particles, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(trails + particles, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_kaleidoscope_fragment(
@@ -632,7 +649,7 @@ fragment float4 projectmd_kaleidoscope_fragment(
     float radial = 0.5 + 0.5 * sin(radius * (30.0 + uniforms.family.w * 18.0) - time * (1.0 + treble));
     float mirror = smoothstep(0.06, 0.0, abs(foldedAngle - sector * 0.5));
     float3 color = float3(0.12 + treble * 0.34, 0.18 + mid * 0.30, 0.32 + bass * 0.42);
-    return float4(min(feedback + color * (radial * 0.22 + mirror * 0.16), 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + color * (radial * 0.22 + mirror * 0.16), 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_ribbon_fragment(
@@ -660,7 +677,7 @@ fragment float4 projectmd_ribbon_fragment(
         ribbons += line * color * (0.45 + treble * 0.65);
     }
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * (0.70 + bass * 0.12);
-    return float4(min(feedback + ribbons, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + ribbons, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_starfield_fragment(
@@ -688,7 +705,7 @@ fragment float4 projectmd_starfield_fragment(
         stars += glow * float3(0.20 + treble * 0.55, 0.28 + mid * 0.42, 0.45 + bass * 0.48);
     }
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * 0.68;
-    return float4(min(feedback + stars * 0.42, 1.0), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + stars * 0.42, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_waveform_fragment(

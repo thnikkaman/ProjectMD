@@ -58,6 +58,7 @@ struct ProjectMDPreset {
     let scaleX: Float
     let scaleY: Float
     let warpScale: Float
+    let gammaAdjustment: Float
     let waveCodeEnabled: Float
     let waveCodeScaling: Float
     let waveCodeSmoothing: Float
@@ -159,6 +160,7 @@ struct ProjectMDPreset {
         scaleX: Float = 1,
         scaleY: Float = 1,
         warpScale: Float = 1,
+        gammaAdjustment: Float = 1,
         waveCodeEnabled: Float = 0,
         waveCodeScaling: Float = 1,
         waveCodeSmoothing: Float = 0,
@@ -244,6 +246,7 @@ struct ProjectMDPreset {
         self.scaleX = scaleX
         self.scaleY = scaleY
         self.warpScale = warpScale
+        self.gammaAdjustment = gammaAdjustment
         self.waveCodeEnabled = waveCodeEnabled
         self.waveCodeScaling = waveCodeScaling
         self.waveCodeSmoothing = waveCodeSmoothing
@@ -373,6 +376,7 @@ struct ProjectMDPreset {
         scaleX = min(max(aliasedNumber(fallback.scaleX, "sx", "scale_x"), 0.5), 1.5)
         scaleY = min(max(aliasedNumber(fallback.scaleY, "sy", "scale_y"), 0.5), 1.5)
         warpScale = min(max(aliasedNumber(fallback.warpScale, "fWarpScale", "warp_scale"), 0.1), 3)
+        gammaAdjustment = min(max(aliasedNumber(fallback.gammaAdjustment, "fGammaAdj", "gamma_adjustment"), 0.5), 2.5)
         waveCodeEnabled = flag(fallback.waveCodeEnabled, "wavecode_0_enabled", "wavecode_enabled")
         waveCodeScaling = min(max(aliasedNumber(fallback.waveCodeScaling, "wavecode_0_scaling", "wavecode_scaling"), 0), 4)
         waveCodeSmoothing = min(max(aliasedNumber(fallback.waveCodeSmoothing, "wavecode_0_smoothing", "wavecode_smoothing"), 0), 1)
@@ -1497,7 +1501,7 @@ struct ProjectMDPreset {
             , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, waveMode)
             , modulation: SIMD4<Float>(modWaveAlphaByVolume, modWaveScaleByVolume, zoomExponent, waveSmoothing)
             , waveRanges: SIMD4<Float>(modWaveAlphaStart, modWaveAlphaEnd, modWaveScaleStart, modWaveScaleEnd)
-            , geometry: SIMD4<Float>(scaleX, scaleY, warpScale, 0)
+            , geometry: SIMD4<Float>(scaleX, scaleY, warpScale, gammaAdjustment)
             , wavecode: SIMD4<Float>(waveCodeEnabled, waveCodeScaling, waveCodeSmoothing, waveCodeMode)
             , wavecode1: SIMD4<Float>(waveCode1Enabled, waveCode1Scaling, waveCode1Smoothing, waveCodeSamples)
             , wavecode2: SIMD4<Float>(waveCode2Enabled, waveCode2Scaling, waveCode2Smoothing, 0)
