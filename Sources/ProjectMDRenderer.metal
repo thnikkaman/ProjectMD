@@ -244,11 +244,23 @@ fragment float4 projectmd_waveform_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    int waveMode = int(clamp(floor(uniforms.effects2.w + 0.5), 0.0, 7.0));
     float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0);
     float bandEnergy = bass * 0.45 + mid * 0.35 + treble * 0.20;
     float spectrumGain = mix(1.0, 0.62 + bandEnergy * 1.35, spectrumMode);
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
         + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y * spectrumGain;
+    if (waveMode == 1) {
+        waveform = abs(sin(angle * 36.0 + uniforms.timeAudio.x * 3.0
+            + length(centered) * 18.0 * mid)) * uniforms.wave.y * spectrumGain;
+    } else if (waveMode == 2) {
+        waveform = abs(sin(angle * 18.0 + uniforms.timeAudio.x * 2.2
+            + sin(angle * 6.0) * (bass * 5.0 + treble * 2.0)))
+            * uniforms.wave.y * spectrumGain;
+    } else if (waveMode == 3) {
+        waveform = pow(abs(sin(angle * 54.0 + uniforms.timeAudio.x * 5.0)), 0.45)
+            * uniforms.wave.y * spectrumGain;
+    }
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
         + cos(angle * 7.0) * mid * 4.0))
         * (0.55 + uniforms.wave.y * 0.35) * spectrumGain;

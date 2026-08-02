@@ -43,6 +43,7 @@ struct ProjectMDPreset {
     let darkenColors: Float
     let mirrorFeedback: Float
     let echoOrientation: Float
+    let waveMode: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -87,6 +88,7 @@ struct ProjectMDPreset {
         darkenColors: Float = 0,
         mirrorFeedback: Float = 0,
         echoOrientation: Float = 0,
+        waveMode: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -130,6 +132,7 @@ struct ProjectMDPreset {
         self.darkenColors = darkenColors
         self.mirrorFeedback = mirrorFeedback
         self.echoOrientation = echoOrientation
+        self.waveMode = waveMode
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -197,6 +200,7 @@ struct ProjectMDPreset {
         darkenColors = flag(fallback.darkenColors, "bDarken", "darken_colors")
         mirrorFeedback = flag(fallback.mirrorFeedback, "bMirror", "mirror_feedback")
         echoOrientation = min(max(aliasedNumber(fallback.echoOrientation, "nVideoEchoOrientation", "echo_orientation"), 0), 3)
+        waveMode = min(max(aliasedNumber(fallback.waveMode, "nWaveMode", "wave_mode"), 0), 7)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -609,6 +613,26 @@ struct ProjectMDPreset {
         echoZoom: 1.04
     )
 
+    static let waveMode = ProjectMDPreset(
+        identifier: "projectmd.wave-mode",
+        displayName: "Wave Mode",
+        version: 1,
+        zoom: 1.015,
+        rotation: 0.38,
+        decay: 0.978,
+        warp: 0.007,
+        ringFrequency: 18.0,
+        ringSpeed: 1.1,
+        orbitFrequency: 5.0,
+        orbitSpeed: -1.4,
+        tint: SIMD4<Float>(0.02, 0.13, 0.10, 1.0),
+        waveAlpha: 0.44,
+        waveScale: 1.18,
+        waveMode: 2.0,
+        echoAlpha: 0.24,
+        echoZoom: 0.96
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -650,7 +674,7 @@ struct ProjectMDPreset {
             , outerShape: outerShape, outerShapeColor: outerShapeColor
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
             , effects: SIMD4<Float>(invertColors, solarizeColors, blurFeedback, brightenColors)
-            , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, 0)
+            , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, waveMode)
         )
     }
 
@@ -699,6 +723,7 @@ struct ProjectMDPreset {
             darkenColors: darkenColors,
             mirrorFeedback: mirrorFeedback,
             echoOrientation: echoOrientation,
+            waveMode: waveMode,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
