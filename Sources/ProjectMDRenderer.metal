@@ -158,6 +158,15 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float3 stereoBlue = previousFrame.sample(frameSampler, sampleUV - stereoOffset).rgb;
     float3 stereoFeedback = float3(stereoRed.r, feedback.g, stereoBlue.b) * decay;
     feedback = mix(feedback, stereoFeedback, stereoAmount);
+    float blurAmount = clamp(uniforms.effects.z, 0.0, 1.0);
+    float2 blurOffset = float2(0.004 + mid * 0.004, 0.0);
+    float3 blurredFeedback = (
+        previousFrame.sample(frameSampler, sampleUV + blurOffset).rgb
+        + previousFrame.sample(frameSampler, sampleUV - blurOffset).rgb
+        + previousFrame.sample(frameSampler, sampleUV + blurOffset.yx).rgb
+        + previousFrame.sample(frameSampler, sampleUV - blurOffset.yx).rgb
+    ) * 0.25 * decay;
+    feedback = mix(feedback, blurredFeedback, blurAmount * 0.72);
 
     float ring = 0.5 + 0.5 * sin(radius * (ringFrequency + bass * 18.0)
         - time * (abs(ringSpeed) + mid * 3.0));
