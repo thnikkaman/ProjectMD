@@ -364,7 +364,10 @@ final class AppOwnedPlaybackController: PlaybackController {
                                 ? 220.0 + (3520.0 - 220.0) * sweepProgress
                                 : frequency
                             let phaseIncrement = 2.0 * Double.pi * currentFrequency / sampleRate
-                            samples[index] = Float(sin(phase) * 0.1)
+                            let toneTime = Double(sampleIndex) / sampleRate
+                            let pulse = 0.5 + 0.5 * sin(2.0 * Double.pi * 1.25 * toneTime)
+                            let amplitude = 0.12 + 0.36 * pulse
+                            samples[index] = Float(sin(phase) * amplitude)
                             phase += phaseIncrement
                             if phase >= 2.0 * Double.pi { phase -= 2.0 * Double.pi }
                             sampleIndex += 1
@@ -392,7 +395,8 @@ final class AppOwnedPlaybackController: PlaybackController {
                     "channels": "2",
                     "buffer_frames": "512",
                     "transport": "lock-free-atomic-levels",
-                    "analysis": "goertzel-three-band"
+                    "analysis": "goertzel-three-band",
+                    "test_tone": "pulsed-0.12-to-0.48-peak"
                 ]
             )
             diagnostics.record(event: "audio.engine.started", fields: [

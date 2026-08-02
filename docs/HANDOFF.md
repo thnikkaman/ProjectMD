@@ -442,6 +442,9 @@ actually integrated.
   reduces visual-band gain before the shader. The previous analyzer gain
   pushed low/mid/high values into the same clamp ceiling, so low, mid, and high
   test tones appeared identical even though the Goertzel paths were distinct.
+- Generated test tones now use a controlled 1.25 Hz amplitude pulse from
+  0.12 to 0.48 peak while retaining their selected frequency. This makes
+  reactivity visible without changing the low/mid/high band-selection test.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
