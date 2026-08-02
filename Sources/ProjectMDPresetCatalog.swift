@@ -27,7 +27,14 @@ enum ProjectMDPresetCatalog {
         return [
             ProjectMDPresetChoice(id: "concentricFeedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
             ProjectMDPresetChoice(id: "auroraPulse", displayName: "Aurora Pulse", fallback: .auroraPulse),
-            ProjectMDPresetChoice(id: "emberSpiral", displayName: "Ember Spiral", fallback: .emberSpiral)
+            ProjectMDPresetChoice(id: "emberSpiral", displayName: "Ember Spiral", fallback: .emberSpiral),
+            ProjectMDPresetChoice(id: "positionedWave", displayName: "Offset Wave", fallback: .positionedWave),
+            ProjectMDPresetChoice(
+                id: "projectm-test-100-square",
+                displayName: "100 Square (projectM test)",
+                url: Bundle.main.url(forResource: "100-square", withExtension: "milk"),
+                fallback: .concentricFeedback
+            )
         ]
     }
 

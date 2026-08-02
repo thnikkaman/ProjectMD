@@ -173,6 +173,26 @@ struct ProjectMDPreset {
         tint: SIMD4<Float>(0.20, 0.045, 0.012, 1.0)
     )
 
+    static let positionedWave = ProjectMDPreset(
+        identifier: "projectmd.positioned-wave",
+        displayName: "Offset Wave",
+        version: 1,
+        zoom: 1.02,
+        rotation: 0.42,
+        decay: 0.974,
+        warp: 0.008,
+        ringFrequency: 22.0,
+        ringSpeed: 1.6,
+        orbitFrequency: 4.0,
+        orbitSpeed: -1.4,
+        tint: SIMD4<Float>(0.045, 0.08, 0.22, 1.0),
+        waveAlpha: 0.36,
+        waveScale: 1.6,
+        waveX: 0.22,
+        waveY: 0.68,
+        echoAlpha: 0.22
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),

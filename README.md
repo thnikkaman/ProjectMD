@@ -54,9 +54,11 @@ Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
 The renderer bundles the projectM preset catalog but presents three curated
-built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—so
-Previous and Next stay useful instead of cycling through thousands of similar
-entries. Any individual `.milk` file can still be imported for testing.
+built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—plus
+incremental feature fixtures, beginning with Offset Wave and the restored
+100 Square projectM parser test. Each new renderer capability gets one
+representative preset added to this list. Any individual `.milk` file can still
+be imported for testing.
 The shell also shows whether active playback is delivering PCM to the analyzer,
 including a paused/held state.
 Preset favorites persist locally, and Shuffle chooses from favorites when any

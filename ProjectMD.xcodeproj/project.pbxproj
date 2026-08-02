@@ -16,6 +16,7 @@
 		AA0000000000000000000007 /* concentric-feedback.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000023 /* concentric-feedback.milk */; };
 		AA0000000000000000000008 /* aurora-pulse.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000024 /* aurora-pulse.milk */; };
 		AA0000000000000000000009 /* ember-spiral.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000025 /* ember-spiral.milk */; };
+		AA000000000000000000000B /* 100-square.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* 100-square.milk */; };
 		AA000000000000000000000A /* CreamOfTheCrop in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000026 /* CreamOfTheCrop */; };
 /* End PBXBuildFile section */
 
@@ -33,6 +34,7 @@
 		AA0000000000000000000023 /* concentric-feedback.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/concentric-feedback.milk; sourceTree = "<group>"; };
 		AA0000000000000000000024 /* aurora-pulse.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/aurora-pulse.milk; sourceTree = "<group>"; };
 		AA0000000000000000000025 /* ember-spiral.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/ember-spiral.milk; sourceTree = "<group>"; };
+		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -78,6 +80,7 @@
 				AA0000000000000000000023 /* concentric-feedback.milk */,
 				AA0000000000000000000024 /* aurora-pulse.milk */,
 				AA0000000000000000000025 /* ember-spiral.milk */,
+				AA0000000000000000000027 /* 100-square.milk */,
 				AA0000000000000000000026 /* CreamOfTheCrop */,
 			);
 			name = Products;
@@ -143,6 +146,7 @@
 				AA0000000000000000000007 /* concentric-feedback.milk in Resources */,
 				AA0000000000000000000008 /* aurora-pulse.milk in Resources */,
 				AA0000000000000000000009 /* ember-spiral.milk in Resources */,
+				AA000000000000000000000B /* 100-square.milk in Resources */,
 				AA000000000000000000000A /* CreamOfTheCrop in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
