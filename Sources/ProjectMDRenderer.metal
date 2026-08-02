@@ -108,18 +108,30 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         centered.x * cos(angle) - centered.y * sin(angle),
         centered.x * sin(angle) + centered.y * cos(angle));
     float radius = length(rotated);
+    float bassKick = bass * bass;
+    float midPulse = mid * mid;
     float2 warped = rotated + float2(
         sin(rotated.y * 18.0 + time * 1.4),
         cos(rotated.x * 16.0 - time * 1.1)) * warp * (0.5 + bass);
+    float petalAngle = atan2(rotated.y, rotated.x);
+    float petals = 0.5 + 0.5 * sin(petalAngle * (6.0 + mid * 8.0) + time * (1.0 + treble * 3.0));
+    warped += float2(cos(petalAngle), sin(petalAngle))
+        * petals * bassKick * (0.018 + warp * 1.5);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
     float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * decay;
 
-    float ring = 0.5 + 0.5 * sin(radius * 32.0 - time * (2.0 + mid * 3.0));
+    float ring = 0.5 + 0.5 * sin(radius * (32.0 + bass * 18.0)
+        - time * (2.0 + mid * 3.0));
     float glow = smoothstep(0.72, 0.0, radius) * (0.35 + treble * 0.65);
-    float3 generated = uniforms.color.rgb * (0.65 + ring * 0.45)
-        + float3(bass * 0.18, mid * 0.22, treble * 0.30) + glow;
-    float blend = clamp((uniforms.color.a + bass * 0.16 + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
+    float3 audioColor = float3(
+        bass * 0.24 + treble * 0.08,
+        mid * 0.26 + bass * 0.06,
+        treble * 0.34 + mid * 0.10);
+    float3 generated = uniforms.color.rgb * (0.60 + ring * 0.48)
+        + audioColor + glow + petals * bassKick * float3(0.10, 0.16, 0.22);
+    float blend = clamp((uniforms.color.a + bass * 0.20 + midPulse * 0.08
+        + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);
 }
 
@@ -132,13 +144,24 @@ fragment float4 projectmd_waveform_fragment(
     float radius = length(centered);
     float angle = atan2(centered.y, centered.x);
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
         + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y;
-    float line = smoothstep(0.11 + bass * 0.04, 0.0,
-        abs(radius - (0.50 + waveform * (0.08 + treble * 0.10))));
-    float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30) * (0.5 + treble);
-    float alpha = line * (uniforms.wave.x + bass * 0.32) * uniforms.stages.y;
+    float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
+        + cos(angle * 7.0) * mid * 4.0)) * (0.55 + uniforms.wave.y * 0.35);
+    float primaryRadius = 0.50 + waveform * (0.08 + treble * 0.10) + bass * 0.045;
+    float secondaryRadius = 0.50 - secondaryWave * (0.045 + mid * 0.06);
+    float line = smoothstep(0.11 + bass * 0.04, 0.0, abs(radius - primaryRadius));
+    float secondaryLine = smoothstep(0.075 + mid * 0.025, 0.0,
+        abs(radius - secondaryRadius));
+    float spokes = pow(max(0.0, 0.5 + 0.5 * sin(angle * 12.0
+        + uniforms.timeAudio.x * 1.5)), 6.0) * bass * 0.7;
+    float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30)
+        * (0.5 + treble) + float3(0.10, 0.06, 0.18) * mid;
+    float alpha = (line * (uniforms.wave.x + bass * 0.32)
+        + secondaryLine * (0.35 + mid * 0.45) + spokes)
+        * uniforms.stages.y;
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     return float4(mix(base, base + accent, clamp(alpha, 0.0, 1.0)), 1.0);
 }
