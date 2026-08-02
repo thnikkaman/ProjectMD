@@ -457,6 +457,10 @@ actually integrated.
   playback is active. Previously the source node captured the frequency only
   at Start, so changing Low/Mid/High during playback continued analyzing the
   original tone. Imported audio playback is not restarted by tone selection.
+- The next visual iteration adds a procedural kaleidoscope/orbital layer to
+  the Metal subset: mirrored radial sectors, a folded ribbon field, and an
+  audio-driven orbit glow are composited with the existing feedback and
+  waveform stages.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog

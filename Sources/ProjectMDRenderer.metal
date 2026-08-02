@@ -113,6 +113,12 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float radius = length(rotated);
     float bassKick = bass * bass;
     float midPulse = mid * mid;
+    float radialAngle = atan2(rotated.y, rotated.x);
+    float sectorCount = 6.0 + mid * 6.0;
+    float sectorAngle = 6.2831853 / sectorCount;
+    float foldedAngle = abs(fract(radialAngle / sectorAngle + 0.5) - 0.5) * sectorAngle;
+    float kaleidoRibbon = 0.5 + 0.5 * sin(foldedAngle * 34.0
+        + radius * 42.0 - time * (1.5 + treble * 4.0));
     float2 warped = rotated + float2(
         sin(rotated.y * 18.0 + time * 1.4),
         cos(rotated.x * 16.0 - time * 1.1)) * warp * (0.5 + bass);
@@ -135,7 +141,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         treble * 0.34 + mid * 0.10);
     float3 generated = uniforms.color.rgb * (0.60 + ring * 0.48)
         + audioColor + glow + trebleContour * float3(0.22, 0.32, 0.55)
-        + petals * bassKick * float3(0.10, 0.16, 0.22);
+        + petals * bassKick * float3(0.10, 0.16, 0.22)
+        + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24);
     float blend = clamp((uniforms.color.a + bass * 0.20 + midPulse * 0.08
         + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);
@@ -163,10 +170,16 @@ fragment float4 projectmd_waveform_fragment(
         abs(radius - secondaryRadius));
     float spokes = pow(max(0.0, 0.5 + 0.5 * sin(angle * 12.0
         + uniforms.timeAudio.x * 1.5)), 6.0) * bass * 0.7;
+    float orbitRadius = 0.24 + bass * 0.10;
+    float orbitPhase = uniforms.timeAudio.x * (0.8 + mid * 1.8);
+    float2 orbitCenter = float2(cos(orbitPhase), sin(orbitPhase)) * orbitRadius;
+    float orbitDistance = length(centered - orbitCenter);
+    float orbitGlow = smoothstep(0.055 + treble * 0.035, 0.0, orbitDistance)
+        * (0.35 + treble * 0.65);
     float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30)
         * (0.5 + treble) + float3(0.10, 0.06, 0.18) * mid;
     float alpha = (line * (uniforms.wave.x + bass * 0.32)
-        + secondaryLine * (0.35 + mid * 0.75) + spokes)
+        + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
         * uniforms.stages.y;
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     return float4(mix(base, base + accent, clamp(alpha, 0.0, 1.0)), 1.0);
