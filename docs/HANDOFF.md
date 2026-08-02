@@ -21,8 +21,8 @@
   target has no AppIntents dependency. Neither blocked compilation.
 - Runtime state: the updated Debug build is installed and launched on the
   iPhone 17 Pro simulator (`75BAB492-8B4C-4496-889C-020C7E746243`). Diagnostics
-  logging is enabled. The current launch is recorded; the new proof-of-concept
-  button has not yet been activated after this update.
+  logging is enabled. The current Metal preview launch is recorded; the proof
+  of concept button has not yet been activated after this update.
 - Diagnostics: the app now has opt-in local structured logging at
   `Documents/ProjectMD-Diagnostics.log`, with a 512 KiB bound and a UI preview.
   Events cover launch, playback state, PCM-adapter readiness, renderer state,
@@ -32,6 +32,9 @@
   `vendor/projectm/libprojectM-4.1.7/` with its SHA-256 and LGPL record in
   `vendor/projectm/PROJECTM-4.1.7.md`. Upstream CMake currently rejects iOS
   OpenGL ES builds, so no projectM binary is claimed yet.
+- Renderer: a clear-only MetalKit preview surface now runs at a preferred
+  60 FPS while playback is active. It validates the iOS display surface and
+  cadence only; it is not projectM output and does not yet consume PCM.
 - Canonical engine candidate: projectM, not the original Windows/DirectX
   MilkDrop plugin.
 
@@ -45,9 +48,9 @@
 
 ## Exact next continuation point
 
-1. Rebuild and reinstall the current shell, tap **Start proof of concept**,
-   and inspect diagnostics for the real AVAudioEngine PCM format and the
-   explicit unavailable projectM backend.
+1. In the running Metal preview build, tap **Start proof of concept** and
+   inspect diagnostics for the real AVAudioEngine PCM format, generated-sine
+   source, Metal preview start, and explicit unavailable projectM backend.
 2. Design the iOS renderer adaptation for the pinned projectM source before
    attempting a static-library build.
 3. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and

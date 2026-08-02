@@ -1,6 +1,7 @@
 import SwiftUI
 import Foundation
 import AVFoundation
+import MetalKit
 
 @main
 struct ProjectMDApp: App {
@@ -147,7 +148,8 @@ enum PlaybackState: String {
 
 enum RendererState: String {
     case placeholder
-    case ready
+    case metalPreview
+    case projectMReady
 }
 
 protocol PlaybackController {
@@ -250,11 +252,12 @@ final class ProjectMVisualizerController: VisualizerController {
 
     func start() {
         if bridge.start() {
-            state = .ready
+            state = .projectMReady
             diagnostics.record(event: "renderer.backend.ready", fields: ["backend": "projectm"])
         } else {
-            state = .placeholder
+            state = .metalPreview
             diagnostics.record(event: "renderer.backend.unavailable", fields: ["backend": "projectm"])
+            diagnostics.record(event: "renderer.metal.preview.started", fields: ["fps": "60"])
         }
     }
 }
@@ -273,6 +276,10 @@ struct ContentView: View {
 
             Text("Visualizer shell ready")
                 .foregroundStyle(.secondary)
+
+            MetalVisualizerView(isActive: model.playbackState == .playing)
+                .frame(height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
 
             Text("Playback: \(model.playbackState.rawValue) · Renderer: \(model.rendererState.rawValue)")
                 .font(.footnote.monospaced())
@@ -309,5 +316,67 @@ struct ContentView: View {
             .font(.footnote)
         }
         .padding()
+    }
+}
+
+struct MetalVisualizerView: UIViewRepresentable {
+    let isActive: Bool
+
+    func makeCoordinator() -> MetalPreviewRenderer {
+        MetalPreviewRenderer()
+    }
+
+    func makeUIView(context: Context) -> MTKView {
+        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
+        view.delegate = context.coordinator
+        view.colorPixelFormat = .bgra8Unorm
+        view.preferredFramesPerSecond = 60
+        view.enableSetNeedsDisplay = false
+        view.isPaused = !isActive
+        return view
+    }
+
+    func updateUIView(_ view: MTKView, context: Context) {
+        view.isPaused = !isActive
+    }
+}
+
+final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
+    private var commandQueue: MTLCommandQueue?
+    private var phase = 0.0
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        // The clear-only preview has no size-dependent resources yet.
+    }
+
+    func draw(in view: MTKView) {
+        guard let device = view.device,
+              commandQueue == nil || commandQueue?.device !== device else {
+            drawFrame(in: view)
+            return
+        }
+        commandQueue = device.makeCommandQueue()
+        drawFrame(in: view)
+    }
+
+    private func drawFrame(in view: MTKView) {
+        guard let descriptor = view.currentRenderPassDescriptor,
+              let drawable = view.currentDrawable,
+              let commandBuffer = commandQueue?.makeCommandBuffer(),
+              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else {
+            return
+        }
+
+        phase += 0.035
+        let pulse = (sin(phase) + 1.0) * 0.5
+        descriptor.colorAttachments[0].clearColor = MTLClearColor(
+            red: 0.04 + pulse * 0.12,
+            green: 0.12 + pulse * 0.28,
+            blue: 0.26 + pulse * 0.55,
+            alpha: 1.0
+        )
+        encoder.endEncoding()
+        commandBuffer.present(drawable)
+        commandBuffer.commit()
     }
 }
