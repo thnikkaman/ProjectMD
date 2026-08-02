@@ -1102,6 +1102,34 @@ struct ProjectMDPreset {
         echoZoom: 1.05
     )
 
+    static let equationMotion = ProjectMDPreset(
+        identifier: "projectmd.equation-motion",
+        displayName: "Equation Motion",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.24,
+        decay: 0.968,
+        warp: 0.012,
+        ringFrequency: 20.0,
+        ringSpeed: 1.1,
+        orbitFrequency: 4.0,
+        orbitSpeed: -1.2,
+        tint: SIMD4<Float>(0.06, 0.13, 0.20, 1),
+        waveAlpha: 0.30,
+        waveScale: 1.0,
+        echoAlpha: 0.30,
+        echoZoom: 1.02,
+        frameEquations: [
+            ProjectMDFrameEquation(source: "zoom = 1 + sin(time * 0.7) * 0.05 + bass * 0.08")!,
+            ProjectMDFrameEquation(source: "rotation = 0.24 + sin(time * 0.31 + mid) * 0.38")!,
+            ProjectMDFrameEquation(source: "warp = clamp(0.008 + bass * 0.035 + abs(sin(time)) * 0.01, 0, 0.08)")!,
+            ProjectMDFrameEquation(source: "wave_scale = max(0.2, 0.8 + mid * 1.8 + sin(time * 1.3) * 0.12)")!,
+            ProjectMDFrameEquation(source: "ring_frequency = 15 + floor(treble * 8) + 4 * abs(sin(time * 0.4))")!,
+            ProjectMDFrameEquation(source: "orbit_speed = if(bass > 0.25, -1.8, 0.7)")!,
+            ProjectMDFrameEquation(source: "echo_zoom = clamp(1 + 0.04 * sin(time * 0.9), 0.8, 1.2)")!
+        ]
+    )
+
     static let tunnelGeometry = ProjectMDPreset(
         identifier: "projectmd.tunnel-geometry",
         displayName: "Tunnel Geometry",
@@ -1352,7 +1380,12 @@ struct ProjectMDPreset {
             .zoom: zoom, .rotation: rotation, .warp: warp, .decay: decay,
             .centerX: centerX, .centerY: centerY,
             .translateX: translateX, .translateY: translateY,
-            .waveRed: tint.x, .waveGreen: tint.y, .waveBlue: tint.z
+            .waveRed: tint.x, .waveGreen: tint.y, .waveBlue: tint.z,
+            .waveAlpha: waveAlpha, .waveScale: waveScale,
+            .waveX: waveX, .waveY: waveY,
+            .ringFrequency: ringFrequency, .ringSpeed: ringSpeed,
+            .orbitFrequency: orbitFrequency, .orbitSpeed: orbitSpeed,
+            .echoAlpha: echoAlpha, .echoZoom: echoZoom
         ]
         let variables: [String: Float] = [
             "time": time, "bass": bass, "mid": mid, "treb": treble,
@@ -1366,14 +1399,19 @@ struct ProjectMDPreset {
             identifier: identifier, displayName: displayName, version: version,
             zoom: values[.zoom] ?? zoom, rotation: values[.rotation] ?? rotation,
             decay: values[.decay] ?? decay, warp: values[.warp] ?? warp,
-            ringFrequency: ringFrequency, ringSpeed: ringSpeed,
-            orbitFrequency: orbitFrequency, orbitSpeed: orbitSpeed,
+            ringFrequency: values[.ringFrequency] ?? ringFrequency,
+            ringSpeed: values[.ringSpeed] ?? ringSpeed,
+            orbitFrequency: values[.orbitFrequency] ?? orbitFrequency,
+            orbitSpeed: values[.orbitSpeed] ?? orbitSpeed,
             centerX: values[.centerX] ?? centerX,
             centerY: values[.centerY] ?? centerY,
             translateX: values[.translateX] ?? translateX,
             translateY: values[.translateY] ?? translateY,
             tint: SIMD4<Float>(values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y, values[.waveBlue] ?? tint.z, tint.w),
-            waveAlpha: waveAlpha, waveScale: waveScale, waveX: waveX, waveY: waveY,
+            waveAlpha: values[.waveAlpha] ?? waveAlpha,
+            waveScale: values[.waveScale] ?? waveScale,
+            waveX: values[.waveX] ?? waveX,
+            waveY: values[.waveY] ?? waveY,
             waveAdditive: waveAdditive,
             waveDots: waveDots,
             waveThick: waveThick,
@@ -1428,8 +1466,8 @@ struct ProjectMDPreset {
             perPointWarp: perPointWarp,
             perPixelWarp: perPixelWarp,
             styleMode: styleMode,
-            echoAlpha: echoAlpha,
-            echoZoom: echoZoom, frameEquations: frameEquations
+            echoAlpha: values[.echoAlpha] ?? echoAlpha,
+            echoZoom: values[.echoZoom] ?? echoZoom, frameEquations: frameEquations
         )
     }
 }
@@ -1471,7 +1509,9 @@ struct ProjectMDMilkdropFrameUniforms {
 }
 
 enum ProjectMDFrameTarget: Hashable {
-    case zoom, rotation, warp, decay, centerX, centerY, translateX, translateY, waveRed, waveGreen, waveBlue
+    case zoom, rotation, warp, decay, centerX, centerY, translateX, translateY
+    case waveRed, waveGreen, waveBlue, waveAlpha, waveScale, waveX, waveY
+    case ringFrequency, ringSpeed, orbitFrequency, orbitSpeed, echoAlpha, echoZoom
 
     init?(name: String) {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -1486,6 +1526,16 @@ enum ProjectMDFrameTarget: Hashable {
         case "wave_r": self = .waveRed
         case "wave_g": self = .waveGreen
         case "wave_b": self = .waveBlue
+        case "wave_a", "wave_alpha": self = .waveAlpha
+        case "wave_scale", "fwave_scale": self = .waveScale
+        case "wave_x": self = .waveX
+        case "wave_y": self = .waveY
+        case "ring_frequency": self = .ringFrequency
+        case "ring_speed": self = .ringSpeed
+        case "orbit_frequency": self = .orbitFrequency
+        case "orbit_speed": self = .orbitSpeed
+        case "echo_alpha", "fvideoechoalpha": self = .echoAlpha
+        case "echo_zoom", "fvideoechozoom": self = .echoZoom
         default: return nil
         }
     }
@@ -1523,7 +1573,7 @@ private indirect enum ProjectMDExpressionNode {
     case variable(String)
     case unary(Character, ProjectMDExpressionNode)
     case binary(Character, ProjectMDExpressionNode, ProjectMDExpressionNode)
-    case function(String, ProjectMDExpressionNode)
+    case function(String, [ProjectMDExpressionNode])
 
     func evaluate(variables: [String: Float], fields: [ProjectMDFrameTarget: Float]) -> Float {
         switch self {
@@ -1543,15 +1593,35 @@ private indirect enum ProjectMDExpressionNode {
             case "-": return lhs - rhs
             case "*": return lhs * rhs
             case "/": return abs(rhs) < 0.00001 ? lhs : lhs / rhs
+            case "%": return abs(rhs) < 0.00001 ? 0 : lhs.truncatingRemainder(dividingBy: rhs)
+            case "^": return pow(lhs, rhs)
+            case "<": return lhs < rhs ? 1 : 0
+            case ">": return lhs > rhs ? 1 : 0
+            case "=": return abs(lhs - rhs) < 0.00001 ? 1 : 0
             default: return lhs
             }
-        case .function(let name, let value):
-            let argument = value.evaluate(variables: variables, fields: fields)
+        case .function(let name, let values):
+            let arguments = values.map { $0.evaluate(variables: variables, fields: fields) }
+            let argument = arguments.first ?? 0
             switch name {
             case "sin": return sin(argument)
             case "cos": return cos(argument)
             case "abs": return abs(argument)
             case "tan": return tan(argument)
+            case "asin": return asin(argument)
+            case "acos": return acos(argument)
+            case "atan": return atan(argument)
+            case "sqrt": return sqrt(max(argument, 0))
+            case "floor": return floor(argument)
+            case "ceil": return ceil(argument)
+            case "exp": return exp(argument)
+            case "log": return argument > 0 ? log(argument) : 0
+            case "min": return arguments.min() ?? 0
+            case "max": return arguments.max() ?? 0
+            case "pow": return arguments.count > 1 ? pow(arguments[0], arguments[1]) : argument
+            case "atan2": return arguments.count > 1 ? atan2(arguments[0], arguments[1]) : atan(argument)
+            case "clamp": return arguments.count > 2 ? min(max(arguments[0], arguments[1]), arguments[2]) : argument
+            case "if": return arguments.count > 2 ? (arguments[0] != 0 ? arguments[1] : arguments[2]) : argument
             default: return argument
             }
         }
@@ -1559,7 +1629,7 @@ private indirect enum ProjectMDExpressionNode {
 }
 
 private struct ProjectMDExpressionParser {
-    private enum Token { case number(Float), identifier(String), op(Character), left, right }
+    private enum Token { case number(Float), identifier(String), op(Character), left, right, comma }
     private let tokens: [Token]
     private var index = 0
 
@@ -1586,9 +1656,10 @@ private struct ProjectMDExpressionParser {
                 output.append(.identifier(String(chars[start..<position])))
                 continue
             }
-            if "+-*/".contains(character) { output.append(.op(character)) }
+            if "+-*/%^<>=!".contains(character) { output.append(.op(character)) }
             else if character == "(" { output.append(.left) }
             else if character == ")" { output.append(.right) }
+            else if character == "," { output.append(.comma) }
             position += 1
         }
         tokens = output
@@ -1607,7 +1678,7 @@ private struct ProjectMDExpressionParser {
 
     private mutating func parseMultiplicative() -> ProjectMDExpressionNode? {
         guard var node = parseUnary() else { return nil }
-        while let op = matchOperator(["*", "/"]) {
+        while let op = matchOperator(["*", "/", "%", "^", "<", ">", "="]) {
             guard let rhs = parseUnary() else { return nil }
             node = .binary(op, node, rhs)
         }
@@ -1631,9 +1702,22 @@ private struct ProjectMDExpressionParser {
         case .identifier(let name):
             if index < tokens.count, case .left = tokens[index] {
                 index += 1
-                guard let value = parseAdditive(), index < tokens.count, case .right = tokens[index] else { return nil }
-                index += 1
-                return .function(name, value)
+                var arguments: [ProjectMDExpressionNode] = []
+                if index < tokens.count, case .right = tokens[index] {
+                    index += 1
+                    return .function(name, arguments)
+                }
+                while let value = parseAdditive() {
+                    arguments.append(value)
+                    if index < tokens.count, case .comma = tokens[index] {
+                        index += 1
+                        continue
+                    }
+                    guard index < tokens.count, case .right = tokens[index] else { return nil }
+                    index += 1
+                    return .function(name, arguments)
+                }
+                return nil
             }
             return .variable(name)
         case .left:

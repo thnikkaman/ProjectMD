@@ -590,6 +590,12 @@ actually integrated.
   domain folding, layered field energy, contour bands, and audio-driven color
   energy. Both have separate Metal pipelines and bypass the radial/waveform
   renderer path.
+- Iteration 1 of imported-equation support expands the expression engine with
+  multi-argument functions (`min`, `max`, `clamp`, `if`, `pow`, `atan2`, and
+  common math functions), modulus/power/comparison operators, and animated
+  targets for wave, ring/orbit, and echo controls. The built-in Equation Motion
+  fixture exercises those targets and functions; per-pixel and per-vertex
+  equation execution remain later iterations.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

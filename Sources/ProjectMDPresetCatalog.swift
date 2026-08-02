@@ -63,6 +63,7 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "wavecodeModes", displayName: "Wavecode Modes", fallback: .wavecodeModes),
             ProjectMDPresetChoice(id: "separatedWavecode", displayName: "Separated Wavecode", fallback: .separatedWavecode),
             ProjectMDPresetChoice(id: "advancedEquations", displayName: "Advanced Equations", fallback: .advancedEquations),
+            ProjectMDPresetChoice(id: "equationMotion", displayName: "Equation Motion", fallback: .equationMotion),
             ProjectMDPresetChoice(id: "tunnelGeometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry),
             ProjectMDPresetChoice(id: "vortexGeometry", displayName: "Vortex Geometry", fallback: .vortexGeometry),
             ProjectMDPresetChoice(id: "latticeGeometry", displayName: "Lattice Geometry", fallback: .latticeGeometry),

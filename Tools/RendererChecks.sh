@@ -234,6 +234,10 @@ rg -q 'struct ProjectMDExpressionParser' "$repo_root/Sources/ProjectMDPreset.swi
     echo "per-frame equation evaluation contract is missing" >&2
     exit 1
 }
+rg -q 'case "min"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case "clamp"' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'equationMotion' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+  echo "expanded equation-engine contract is missing" >&2
+  exit 1
+}
 
 rg -q 'showingFileImporter' "$swift_source" && rg -q 'importerRoute' "$swift_source" && rg -q 'ProjectMDPresetCatalog.preset\(url:' "$swift_source" && rg -q 'filenameExtension: "milk"' "$swift_source" || {
     echo "external preset import contract is missing" >&2
