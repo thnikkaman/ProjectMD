@@ -1346,6 +1346,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.compositeMode != preset.compositeMode
                 || self.preset.perPointWarp != preset.perPointWarp
                 || self.preset.perPixelWarp != preset.perPixelWarp
+                || self.preset.styleMode != preset.styleMode
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

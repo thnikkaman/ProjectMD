@@ -564,6 +564,11 @@ actually integrated.
   multiply, or screen compositing plus audio-reactive per-point radius and
   per-pixel sampling warps. The built-in Advanced Equations fixture exercises
   all three paths; arbitrary equation execution remains future work.
+- Geometry style dispatch now provides distinct tunnel, kaleidoscope, vortex,
+  and lattice spatial paths through the shader. The built-in Tunnel Geometry,
+  Vortex Geometry, and Lattice Geometry fixtures exercise structural differences
+  in sampling, radial deformation, and grid/shape generation rather than only
+  palette changes.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

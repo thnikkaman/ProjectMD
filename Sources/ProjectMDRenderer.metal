@@ -39,6 +39,7 @@ struct MilkdropFrameUniforms {
     float4 wavecodePosition;
     float4 wavecodeSeparation;
     float4 advanced;
+    float4 style;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -125,6 +126,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0);
+    int styleMode = int(clamp(floor(uniforms.style.x + 0.5), 0.0, 4.0));
     float ringFrequency = max(uniforms.pattern.x, 1.0);
     float ringSpeed = uniforms.pattern.y;
     float orbitFrequency = max(uniforms.pattern.z, 1.0);
@@ -145,6 +147,25 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float bassKick = bass * bass;
     float midPulse = mid * mid;
     float radialAngle = atan2(rotated.y, rotated.x);
+    if (styleMode == 1) {
+        float tunnel = max(radius, 0.015);
+        rotated *= 0.72 + 0.28 / tunnel;
+        rotated += float2(sin(radialAngle * 3.0 + time), cos(radialAngle * 2.0 - time * 0.7))
+            * (0.018 + bass * 0.045);
+    } else if (styleMode == 2) {
+        float sectors = clamp(orbitFrequency + 3.0, 4.0, 12.0);
+        float sector = 6.2831853 / sectors;
+        float folded = abs(fract(radialAngle / sector + 0.5) - 0.5) * sector;
+        rotated = float2(cos(folded), sin(folded)) * radius;
+    } else if (styleMode == 3) {
+        float swirl = (0.35 + bass * 0.9) * radius * radius;
+        float cs = cos(swirl), sn = sin(swirl);
+        rotated = float2(rotated.x * cs - rotated.y * sn, rotated.x * sn + rotated.y * cs);
+    } else if (styleMode == 4) {
+        float2 lattice = fract(rotated * (8.0 + mid * 5.0) + 0.5) - 0.5;
+        rotated = mix(rotated, lattice * 0.25, 0.72);
+    }
+    radius = length(rotated);
     float sectorCount = clamp(orbitFrequency + mid * 4.0, 3.0, 14.0);
     float sectorAngle = 6.2831853 / sectorCount;
     float foldedAngle = abs(fract(radialAngle / sectorAngle + 0.5) - 0.5) * sectorAngle;
@@ -238,6 +259,14 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float outerShapeEdge = smoothstep(0.018, 0.0,
         abs(outerShapeDistance - uniforms.outerShape.x)) * uniforms.outerShape.y;
     generated += outerShapeEdge * uniforms.outerShapeColor.rgb;
+    if (styleMode == 1) {
+        float tunnelEdge = smoothstep(0.018, 0.0, abs(radius - (0.18 + bass * 0.12)));
+        generated += tunnelEdge * (0.28 + treble * 0.42);
+    } else if (styleMode == 4) {
+        float2 grid = abs(fract(in.uv * 12.0) - 0.5);
+        float gridLine = smoothstep(0.035, 0.0, min(grid.x, grid.y));
+        generated += gridLine * (0.08 + mid * 0.18);
+    }
     float invertAmount = clamp(uniforms.effects.x, 0.0, 1.0);
     generated = mix(generated, 1.0 - generated, invertAmount);
     float solarizeAmount = clamp(uniforms.effects.y, 0.0, 1.0);

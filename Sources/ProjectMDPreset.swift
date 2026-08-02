@@ -79,6 +79,7 @@ struct ProjectMDPreset {
     let compositeMode: Float
     let perPointWarp: Float
     let perPixelWarp: Float
+    let styleMode: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -159,6 +160,7 @@ struct ProjectMDPreset {
         compositeMode: Float = 0,
         perPointWarp: Float = 0,
         perPixelWarp: Float = 0,
+        styleMode: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -238,6 +240,7 @@ struct ProjectMDPreset {
         self.compositeMode = compositeMode
         self.perPointWarp = perPointWarp
         self.perPixelWarp = perPixelWarp
+        self.styleMode = styleMode
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -343,6 +346,7 @@ struct ProjectMDPreset {
             ? 1 : fallback.perPointWarp
         perPixelWarp = values.keys.contains { $0.lowercased().hasPrefix("per_pixel_") }
             ? 1 : fallback.perPixelWarp
+        styleMode = min(max(aliasedNumber(fallback.styleMode, "style_mode", "geometry_style"), 0), 4)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -1093,8 +1097,77 @@ struct ProjectMDPreset {
         compositeMode: 3.0,
         perPointWarp: 1.0,
         perPixelWarp: 1.0,
+        styleMode: 2.0,
         echoAlpha: 0.31,
         echoZoom: 1.05
+    )
+
+    static let tunnelGeometry = ProjectMDPreset(
+        identifier: "projectmd.tunnel-geometry",
+        displayName: "Tunnel Geometry",
+        version: 1,
+        zoom: 0.96,
+        rotation: 0.18,
+        decay: 0.965,
+        warp: 0.028,
+        ringFrequency: 18.0,
+        ringSpeed: 1.1,
+        orbitFrequency: 2.0,
+        orbitSpeed: -0.8,
+        tint: SIMD4<Float>(0.02, 0.12, 0.18, 1),
+        waveAlpha: 0.26,
+        waveScale: 0.82,
+        compositeMode: 1.0,
+        perPixelWarp: 1.0,
+        styleMode: 1.0,
+        echoAlpha: 0.46,
+        echoZoom: 1.12
+    )
+
+    static let vortexGeometry = ProjectMDPreset(
+        identifier: "projectmd.vortex-geometry",
+        displayName: "Vortex Geometry",
+        version: 1,
+        zoom: 1.01,
+        rotation: -0.72,
+        decay: 0.978,
+        warp: 0.022,
+        ringFrequency: 31.0,
+        ringSpeed: -1.6,
+        orbitFrequency: 6.0,
+        orbitSpeed: 1.8,
+        tint: SIMD4<Float>(0.15, 0.04, 0.02, 1),
+        waveAlpha: 0.30,
+        waveScale: 1.4,
+        compositeMode: 2.0,
+        perPointWarp: 1.0,
+        perPixelWarp: 1.0,
+        styleMode: 3.0,
+        echoAlpha: 0.22,
+        echoZoom: 0.92
+    )
+
+    static let latticeGeometry = ProjectMDPreset(
+        identifier: "projectmd.lattice-geometry",
+        displayName: "Lattice Geometry",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.08,
+        decay: 0.972,
+        warp: 0.01,
+        ringFrequency: 12.0,
+        ringSpeed: 0.55,
+        orbitFrequency: 4.0,
+        orbitSpeed: -0.4,
+        tint: SIMD4<Float>(0.10, 0.08, 0.03, 1),
+        waveAlpha: 0.22,
+        waveScale: 1.1,
+        compositeMode: 0.0,
+        perPointWarp: 1.0,
+        perPixelWarp: 1.0,
+        styleMode: 4.0,
+        echoAlpha: 0.38,
+        echoZoom: 1.0
     )
 
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
@@ -1149,6 +1222,7 @@ struct ProjectMDPreset {
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
             , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)
             , advanced: SIMD4<Float>(compositeMode, perPointWarp, perPixelWarp, 0)
+            , style: SIMD4<Float>(styleMode, 0, 0, 0)
         )
     }
 
@@ -1233,6 +1307,7 @@ struct ProjectMDPreset {
             compositeMode: compositeMode,
             perPointWarp: perPointWarp,
             perPixelWarp: perPixelWarp,
+            styleMode: styleMode,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -1272,6 +1347,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var wavecodePosition: SIMD4<Float>
     var wavecodeSeparation: SIMD4<Float>
     var advanced: SIMD4<Float>
+    var style: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {
