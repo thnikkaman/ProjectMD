@@ -622,6 +622,10 @@ actually integrated.
   assignments per line, common `fZoom`/`fRotation`/`fWave*` aliases, and
   `vol`/`volume`/`beat` variables derived from the live analyzer. This allows
   more of the downloaded catalog's original motion logic to reach the renderer.
+- The first imported `shapecode_0_*` layer is now parsed and rendered across
+  the visualizer: bounded polygon sides, position, radius, fill color/alpha,
+  border color/alpha, and additive compositing are supported. Additional
+  shapecode layers and textured shape capture remain future work.
 - The volumetric family ray march is bounded to 16 samples per pixel, down from
   30, preserving its depth structure while keeping imported volumetric presets
   from monopolizing the frame budget.

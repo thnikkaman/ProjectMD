@@ -27,6 +27,9 @@ struct MilkdropFrameUniforms {
     float4 innerShapeColor;
     float4 outerShape;
     float4 outerShapeColor;
+    float4 shapeCode;
+    float4 shapeCodeColor;
+    float4 shapeCodeBorder;
     float4 specials;
     float4 effects;
     float4 effects2;
@@ -840,6 +843,24 @@ fragment float4 projectmd_waveform_fragment(
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);
     float3 additive = base + layeredAccent * amount;
+    float shapeEnabled = clamp(uniforms.shapeCode.x, 0.0, 1.0);
+    float shapeCodeAlpha = clamp(uniforms.shapeCodeColor.a, 0.0, 1.0);
+    float shapeSides = clamp(uniforms.shapeCode.y, 3.0, 32.0);
+    float2 shapeCenter = uniforms.shapeCode.zw;
+    float2 shapePoint = in.uv - shapeCenter;
+    float shapeRadius = length(shapePoint);
+    float shapeAngle = atan2(shapePoint.y, shapePoint.x) + uniforms.timeAudio.x * 0.10;
+    float shapeSector = 6.2831853 / shapeSides;
+    float shapeFolded = abs(fract(shapeAngle / shapeSector + 0.5) - 0.5) * shapeSector;
+    float polygonRadius = 0.18 * cos(3.1415926 / shapeSides) / max(cos(shapeFolded), 0.2);
+    float shapeFill = (1.0 - step(polygonRadius, shapeRadius)) * shapeCodeAlpha;
+    float shapeEdge = smoothstep(0.012, 0.0, abs(shapeRadius - polygonRadius));
+    float shapeAmount = shapeEnabled * clamp(shapeFill + shapeEdge * uniforms.shapeCodeBorder.w, 0.0, 1.0);
+    float3 shapeColor = mix(uniforms.shapeCodeColor.rgb, uniforms.shapeCodeBorder.rgb,
+        clamp(shapeEdge * uniforms.shapeCodeBorder.w, 0.0, 1.0));
+    float3 shapeComposite = composited + shapeColor * shapeAmount;
+    composited = mix(composited, shapeComposite, shapeEnabled);
+    additive += shapeColor * shapeAmount;
     float dotPhase = abs(fract(angle * 28.0 + uniforms.timeAudio.x * 0.45) - 0.5);
     float dotMask = smoothstep(0.20, 0.0, dotPhase);
     float dottedAmount = mix(amount, amount * dotMask, clamp(uniforms.options.y, 0.0, 1.0));

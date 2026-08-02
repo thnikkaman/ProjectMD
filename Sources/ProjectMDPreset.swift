@@ -7,23 +7,23 @@ struct ProjectMDPreset {
     let identifier: String
     let displayName: String
     let version: Int
-    let zoom: Float
-    let rotation: Float
-    let decay: Float
-    let warp: Float
-    let ringFrequency: Float
-    let ringSpeed: Float
-    let orbitFrequency: Float
-    let orbitSpeed: Float
-    let centerX: Float
-    let centerY: Float
-    let translateX: Float
-    let translateY: Float
-    let tint: SIMD4<Float>
-    let waveAlpha: Float
-    let waveScale: Float
-    let waveX: Float
-    let waveY: Float
+    var zoom: Float
+    var rotation: Float
+    var decay: Float
+    var warp: Float
+    var ringFrequency: Float
+    var ringSpeed: Float
+    var orbitFrequency: Float
+    var orbitSpeed: Float
+    var centerX: Float
+    var centerY: Float
+    var translateX: Float
+    var translateY: Float
+    var tint: SIMD4<Float>
+    var waveAlpha: Float
+    var waveScale: Float
+    var waveX: Float
+    var waveY: Float
     let waveAdditive: Float
     let waveDots: Float
     let waveThick: Float
@@ -32,6 +32,9 @@ struct ProjectMDPreset {
     let innerShapeColor: SIMD4<Float>
     let outerShape: SIMD4<Float>
     let outerShapeColor: SIMD4<Float>
+    let shapeCode: SIMD4<Float>
+    let shapeCodeColor: SIMD4<Float>
+    let shapeCodeBorder: SIMD4<Float>
     let darkenCenter: Float
     let motionVectors: Float
     let redBlueStereo: Float
@@ -80,8 +83,8 @@ struct ProjectMDPreset {
     let perPointWarp: Float
     let perPixelWarp: Float
     let styleMode: Float
-    let echoAlpha: Float
-    let echoZoom: Float
+    var echoAlpha: Float
+    var echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
     let pixelEquations: [ProjectMDPixelEquation]
     let vertexEquations: [ProjectMDPixelEquation]
@@ -130,6 +133,9 @@ struct ProjectMDPreset {
         innerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         outerShape: SIMD4<Float> = SIMD4<Float>(0, 0, 0, 0),
         outerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        shapeCode: SIMD4<Float> = SIMD4<Float>(0, 3, 0.5, 0.5),
+        shapeCodeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        shapeCodeBorder: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         darkenCenter: Float = 0,
         motionVectors: Float = 0,
         redBlueStereo: Float = 0,
@@ -212,6 +218,9 @@ struct ProjectMDPreset {
         self.innerShapeColor = innerShapeColor
         self.outerShape = outerShape
         self.outerShapeColor = outerShapeColor
+        self.shapeCode = shapeCode
+        self.shapeCodeColor = shapeCodeColor
+        self.shapeCodeBorder = shapeCodeBorder
         self.darkenCenter = darkenCenter
         self.motionVectors = motionVectors
         self.redBlueStereo = redBlueStereo
@@ -317,6 +326,24 @@ struct ProjectMDPreset {
             aliasedNumber(fallback.outerShapeColor.y, "ob_g", "outer_shape_g"),
             aliasedNumber(fallback.outerShapeColor.z, "ob_b", "outer_shape_b"),
             0
+        )
+        shapeCode = SIMD4<Float>(
+            flag(fallback.shapeCode.x, "shapecode_0_enabled"),
+            min(max(aliasedNumber(fallback.shapeCode.y, "shapecode_0_sides"), 3), 32),
+            min(max(aliasedNumber(fallback.shapeCode.z, "shapecode_0_x"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode.w, "shapecode_0_y"), 0), 1)
+        )
+        shapeCodeColor = SIMD4<Float>(
+            min(max(aliasedNumber(fallback.shapeCodeColor.x, "shapecode_0_r"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCodeColor.y, "shapecode_0_g"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCodeColor.z, "shapecode_0_b"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCodeColor.w, "shapecode_0_a"), 0), 1)
+        )
+        shapeCodeBorder = SIMD4<Float>(
+            min(max(aliasedNumber(fallback.shapeCodeBorder.x, "shapecode_0_border_r"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCodeBorder.y, "shapecode_0_border_g"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCodeBorder.z, "shapecode_0_border_b"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCodeBorder.w, "shapecode_0_border_a"), 0), 1)
         )
         darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
         let importedMotionVectorStrength = values["nMotionVectorsX"].flatMap(Float.init)
@@ -1448,6 +1475,8 @@ struct ProjectMDPreset {
             options: SIMD4<Float>(waveAdditive, waveDots, waveThick, waveSpectrum)
             , innerShape: innerShape, innerShapeColor: innerShapeColor
             , outerShape: outerShape, outerShapeColor: outerShapeColor
+            , shapeCode: shapeCode, shapeCodeColor: shapeCodeColor
+            , shapeCodeBorder: shapeCodeBorder
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
             , effects: SIMD4<Float>(invertColors, solarizeColors, blurFeedback, brightenColors)
             , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, waveMode)
@@ -1495,81 +1524,30 @@ struct ProjectMDPreset {
             let result = equation.expression.evaluate(variables: variables, fields: values)
             values[equation.target] = min(max(result, -8), 8)
         }
-        return ProjectMDPreset(
-            identifier: identifier, displayName: displayName, version: version,
-            zoom: values[.zoom] ?? zoom, rotation: values[.rotation] ?? rotation,
-            decay: values[.decay] ?? decay, warp: values[.warp] ?? warp,
-            ringFrequency: values[.ringFrequency] ?? ringFrequency,
-            ringSpeed: values[.ringSpeed] ?? ringSpeed,
-            orbitFrequency: values[.orbitFrequency] ?? orbitFrequency,
-            orbitSpeed: values[.orbitSpeed] ?? orbitSpeed,
-            centerX: values[.centerX] ?? centerX,
-            centerY: values[.centerY] ?? centerY,
-            translateX: values[.translateX] ?? translateX,
-            translateY: values[.translateY] ?? translateY,
-            tint: SIMD4<Float>(values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y, values[.waveBlue] ?? tint.z, tint.w),
-            waveAlpha: values[.waveAlpha] ?? waveAlpha,
-            waveScale: values[.waveScale] ?? waveScale,
-            waveX: values[.waveX] ?? waveX,
-            waveY: values[.waveY] ?? waveY,
-            waveAdditive: waveAdditive,
-            waveDots: waveDots,
-            waveThick: waveThick,
-            waveSpectrum: waveSpectrum,
-            innerShape: innerShape, innerShapeColor: innerShapeColor,
-            outerShape: outerShape, outerShapeColor: outerShapeColor,
-            darkenCenter: darkenCenter,
-            motionVectors: motionVectors,
-            redBlueStereo: redBlueStereo,
-            textureWrap: textureWrap,
-            invertColors: invertColors,
-            solarizeColors: solarizeColors,
-            blurFeedback: blurFeedback,
-            brightenColors: brightenColors,
-            darkenColors: darkenColors,
-            mirrorFeedback: mirrorFeedback,
-            echoOrientation: echoOrientation,
-            waveMode: waveMode,
-            modWaveAlphaByVolume: modWaveAlphaByVolume,
-            modWaveScaleByVolume: modWaveScaleByVolume,
-            modWaveAlphaStart: modWaveAlphaStart,
-            modWaveAlphaEnd: modWaveAlphaEnd,
-            modWaveScaleStart: modWaveScaleStart,
-            modWaveScaleEnd: modWaveScaleEnd,
-            zoomExponent: zoomExponent,
-            waveSmoothing: waveSmoothing,
-            scaleX: scaleX,
-            scaleY: scaleY,
-            warpScale: warpScale,
-            waveCodeEnabled: waveCodeEnabled,
-            waveCodeScaling: waveCodeScaling,
-            waveCodeSmoothing: waveCodeSmoothing,
-            waveCode1Enabled: waveCode1Enabled,
-            waveCode1Scaling: waveCode1Scaling,
-            waveCode1Smoothing: waveCode1Smoothing,
-            waveCode2Enabled: waveCode2Enabled,
-            waveCode2Scaling: waveCode2Scaling,
-            waveCode2Smoothing: waveCode2Smoothing,
-            waveCodeRed: waveCodeRed,
-            waveCodeGreen: waveCodeGreen,
-            waveCodeBlue: waveCodeBlue,
-            waveCodeAlpha: waveCodeAlpha,
-            waveCodeX: waveCodeX,
-            waveCodeY: waveCodeY,
-            maximizeWaveColor: maximizeWaveColor,
-            waveCodeMode: waveCodeMode,
-            waveCodeSamples: waveCodeSamples,
-            waveCode0Separation: waveCode0Separation,
-            waveCode1Separation: waveCode1Separation,
-            waveCode2Separation: waveCode2Separation,
-            compositeMode: compositeMode,
-            perPointWarp: perPointWarp,
-            perPixelWarp: perPixelWarp,
-            styleMode: styleMode,
-            echoAlpha: values[.echoAlpha] ?? echoAlpha,
-            echoZoom: values[.echoZoom] ?? echoZoom, frameEquations: frameEquations,
-            pixelEquations: pixelEquations, vertexEquations: vertexEquations
+        var animatedPreset = self
+        animatedPreset.zoom = values[.zoom] ?? zoom
+        animatedPreset.rotation = values[.rotation] ?? rotation
+        animatedPreset.decay = values[.decay] ?? decay
+        animatedPreset.warp = values[.warp] ?? warp
+        animatedPreset.ringFrequency = values[.ringFrequency] ?? ringFrequency
+        animatedPreset.ringSpeed = values[.ringSpeed] ?? ringSpeed
+        animatedPreset.orbitFrequency = values[.orbitFrequency] ?? orbitFrequency
+        animatedPreset.orbitSpeed = values[.orbitSpeed] ?? orbitSpeed
+        animatedPreset.centerX = values[.centerX] ?? centerX
+        animatedPreset.centerY = values[.centerY] ?? centerY
+        animatedPreset.translateX = values[.translateX] ?? translateX
+        animatedPreset.translateY = values[.translateY] ?? translateY
+        animatedPreset.tint = SIMD4<Float>(
+            values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y,
+            values[.waveBlue] ?? tint.z, tint.w
         )
+        animatedPreset.waveAlpha = values[.waveAlpha] ?? waveAlpha
+        animatedPreset.waveScale = values[.waveScale] ?? waveScale
+        animatedPreset.waveX = values[.waveX] ?? waveX
+        animatedPreset.waveY = values[.waveY] ?? waveY
+        animatedPreset.echoAlpha = values[.echoAlpha] ?? echoAlpha
+        animatedPreset.echoZoom = values[.echoZoom] ?? echoZoom
+        return animatedPreset
     }
 }
 
@@ -1594,6 +1572,9 @@ struct ProjectMDMilkdropFrameUniforms {
     var innerShapeColor: SIMD4<Float>
     var outerShape: SIMD4<Float>
     var outerShapeColor: SIMD4<Float>
+    var shapeCode: SIMD4<Float>
+    var shapeCodeColor: SIMD4<Float>
+    var shapeCodeBorder: SIMD4<Float>
     var specials: SIMD4<Float>
     var effects: SIMD4<Float>
     var effects2: SIMD4<Float>
