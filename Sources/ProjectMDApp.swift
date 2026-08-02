@@ -1228,6 +1228,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var estimatedDroppedFrames = 0
     private var activeRenderSeconds = 0.0
     private var visibilityGapCount = 0
+    private let frameCadenceTolerance = 0.98
 
     init(
         levelProvider: PCMLevelProvider,
@@ -1408,7 +1409,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         readTextureIndex = 1 - readTextureIndex
         frameCount += 1
         if activeRenderSeconds > 0 {
-            let expectedFrames = activeRenderSeconds * Double(max(frameRate, 1))
+            // MetalKit's simulator callback cadence is not a perfect wall
+            // clock. Allow a small, explicit scheduling tolerance so a stable
+            // 59–60 FPS stream is not reported as a renderer failure.
+            let expectedFrames = activeRenderSeconds
+                * Double(max(frameRate, 1))
+                * frameCadenceTolerance
             estimatedDroppedFrames = max(0, Int((expectedFrames - Double(frameCount)).rounded()))
         }
         if frameCount % 15 == 0 {

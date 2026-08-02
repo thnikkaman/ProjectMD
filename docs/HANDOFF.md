@@ -421,6 +421,11 @@ actually integrated.
   drops after approximately five seconds. This is a substantial measurement
   correction, not physical-device GPU acceptance; a sustained 30/60 FPS
   comparison remains the next runtime check.
+- Warm simulator evidence then showed 59.4 FPS, 0.42 ms CPU encode, and only
+  24 additional estimated misses over eight seconds. The estimator therefore
+  applies a documented 2% callback-cadence tolerance to avoid treating stable
+  59–60 FPS simulator scheduling as a renderer failure; substantially lower
+  sustained cadence remains visible.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
