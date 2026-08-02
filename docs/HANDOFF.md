@@ -475,10 +475,11 @@ actually integrated.
 - The subset also uses parsed wave alpha/scale and echo alpha values for
   ribbon detail, feedback echo weighting, and generated-frame blend strength,
   making those imported preset controls visible in the animation.
-- ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
-  three authored fallback presets. The active preset is selected with
-  previous/next controls, wraps at both ends, and uses stable catalog
-  identities so duplicate filenames do not corrupt selection state.
+- ProjectMD bundles 9,795 Cream of the Crop `.milk` presets alongside the three
+  authored fallback presets, but the built-in rotation is intentionally curated
+  to one representative major style each: Concentric Feedback, Aurora Pulse,
+  and Ember Spiral. Previous/next wraps across those three; any individual
+  `.milk` file remains importable for focused testing.
 - Standard MilkDrop wave/echo scalar values now influence the translated
   renderer. A bounded parser evaluates a useful per-frame subset (`zoom`,
   `rot`, `warp`, `decay`, and wave color targets) with `time`, `bass`, `mid`,

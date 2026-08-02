@@ -851,7 +851,7 @@ struct ContentView: View {
                     .accessibilityLabel("PCM link: \(pcmStatus.label)")
             }
 
-            Text("Preset: \(activePreset.displayName) · MilkDrop scalar subset v1")
+            Text("Preset: \(activePreset.displayName) · Curated major style · MilkDrop scalar subset v1")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 

@@ -20,33 +20,15 @@ enum ProjectMDPresetCatalog {
     private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
 
     static func choices() -> [ProjectMDPresetChoice] {
-        var choices = [
+        // Keep the built-in experience curated: one representative style per
+        // major procedural family. The full Cream of the Crop catalog remains
+        // bundled for direct .milk importing without making Previous/Next
+        // cycle through thousands of near-duplicate entries.
+        return [
             ProjectMDPresetChoice(id: "concentricFeedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
             ProjectMDPresetChoice(id: "auroraPulse", displayName: "Aurora Pulse", fallback: .auroraPulse),
             ProjectMDPresetChoice(id: "emberSpiral", displayName: "Ember Spiral", fallback: .emberSpiral)
         ]
-        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil),
-              let enumerator = FileManager.default.enumerator(
-                at: root,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles]
-              ) else {
-            return choices
-        }
-        let urls = enumerator.compactMap { $0 as? URL }
-            .filter { $0.pathExtension.lowercased() == "milk" }
-            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-        choices.append(contentsOf: urls.map { url in
-            let relative = url.path.replacingOccurrences(of: root.path + "/", with: "")
-            let name = url.deletingPathExtension().lastPathComponent
-            return ProjectMDPresetChoice(
-                id: "cream-of-the-crop/\(relative)",
-                displayName: name,
-                url: url,
-                fallback: .concentricFeedback
-            )
-        })
-        return choices
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {

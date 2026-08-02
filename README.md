@@ -53,9 +53,10 @@ the PCM levels clear, and the completion is recorded diagnostically.
 Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
-The renderer now includes a bundled projectM preset catalog. The UI shows one
-active preset with Previous and Next controls; the selected preset is persisted
-through relaunch.
+The renderer bundles the projectM preset catalog but presents three curated
+built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—so
+Previous and Next stay useful instead of cycling through thousands of similar
+entries. Any individual `.milk` file can still be imported for testing.
 The shell also shows whether active playback is delivering PCM to the analyzer,
 including a paused/held state.
 Preset favorites persist locally, and Shuffle chooses from favorites when any
