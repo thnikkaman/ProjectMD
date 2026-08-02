@@ -39,6 +39,10 @@
 - PCM transport: `ProjectMDPCMLevel.c` uses a C11 atomic float so the audio
   tap can publish RMS level without Swift locks, queues, file I/O, or UI work.
   The Metal renderer reads that level on its display callback.
+- Simulator evidence: the PCM-reactive build was installed and visually
+  confirmed working. The latest log recorded stereo 44.1 kHz, 512-frame audio,
+  `transport=lock-free-atomic-level`, `audio.engine.started`, a 60 FPS Metal
+  preview, and the expected unavailable projectM backend.
 - Runtime observation: the first Metal preview build showed a black framed
   surface in the simulator. The render-pass clear color was moved before
   encoder creation. The corrected build is installed and the simulator
@@ -56,17 +60,13 @@
 
 ## Exact next continuation point
 
-1. In the installed PCM-reactive Metal preview, tap **Start proof of
-   concept**, confirm the preview remains visible and reacts to the generated
-   tone, and inspect diagnostics for `transport=lock-free-atomic-level` and
-   the unavailable projectM backend.
-2. Design the iOS renderer adaptation for the pinned projectM source before
+1. Design the iOS renderer adaptation for the pinned projectM source before
    attempting a static-library build.
-3. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and
+2. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and
    add a legally cleared bundled preset.
-4. Feed the generated/app-owned PCM through that bridge and verify one preset
+3. Feed the generated/app-owned PCM through that bridge and verify one preset
    renders.
-5. Run on a physical iPhone and record measured frame rate and latency.
+4. Run on a physical iPhone and record measured frame rate and latency.
 
 ## Not yet verified
 
