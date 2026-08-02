@@ -101,6 +101,10 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float rotation = uniforms.motion.y;
     float decay = clamp(uniforms.motion.z, 0.0, 1.0);
     float warp = uniforms.motion.w;
+    float waveAlpha = clamp(uniforms.wave.x, 0.0, 1.0);
+    float waveScale = clamp(uniforms.wave.y, 0.1, 4.0);
+    float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
+    float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float ringFrequency = max(uniforms.pattern.x, 1.0);
     float ringSpeed = uniforms.pattern.y;
     float orbitFrequency = max(uniforms.pattern.z, 1.0);
@@ -122,7 +126,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float sectorCount = clamp(orbitFrequency + mid * 4.0, 3.0, 14.0);
     float sectorAngle = 6.2831853 / sectorCount;
     float foldedAngle = abs(fract(radialAngle / sectorAngle + 0.5) - 0.5) * sectorAngle;
-    float kaleidoRibbon = 0.5 + 0.5 * sin(foldedAngle * 34.0
+    float kaleidoRibbon = 0.5 + 0.5 * sin(foldedAngle * (20.0 + waveScale * 9.0)
         + radius * 42.0 - time * (1.5 + treble * 4.0));
     float2 warped = rotated + float2(
         sin(rotated.y * 18.0 + time * 1.4),
@@ -131,14 +135,15 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float petals = 0.5 + 0.5 * sin(petalAngle * (6.0 + mid * 8.0) + time * (1.0 + treble * 3.0));
     warped += float2(cos(petalAngle), sin(petalAngle))
         * petals * bassKick * (0.018 + warp * 1.5);
-    float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
     float2 echoVector = float2(cos(time * 0.7), sin(time * 0.9))
         * (0.006 + mid * 0.018 + abs(rotation) * 0.002);
     float3 feedbackCenter = previousFrame.sample(frameSampler, sampleUV).rgb;
     float3 feedbackA = previousFrame.sample(frameSampler, sampleUV + echoVector).rgb;
     float3 feedbackB = previousFrame.sample(frameSampler, sampleUV - echoVector * 1.35).rgb;
-    float3 feedback = (feedbackCenter * 0.58 + feedbackA * 0.24 + feedbackB * 0.18) * decay;
+    float echoWeight = mix(0.10, 0.34, echoAlpha);
+    float3 feedback = (feedbackCenter * (1.0 - echoWeight * 2.0)
+        + feedbackA * echoWeight + feedbackB * echoWeight) * decay;
 
     float ring = 0.5 + 0.5 * sin(radius * (ringFrequency + bass * 18.0)
         - time * (abs(ringSpeed) + mid * 3.0));
@@ -161,7 +166,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         + petals * bassKick * float3(0.10, 0.16, 0.22)
         + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24)
         + orbitPattern * (0.04 + treble * 0.12) * float3(0.12, 0.20, 0.16);
-    float blend = clamp((uniforms.color.a + bass * 0.20 + midPulse * 0.08
+    float blend = clamp((waveAlpha + bass * 0.20 + midPulse * 0.08
         + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);
 }
