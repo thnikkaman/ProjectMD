@@ -350,20 +350,16 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     }
 
     func draw(in view: MTKView) {
-        guard let device = view.device,
-              commandQueue == nil || commandQueue?.device !== device else {
-            drawFrame(in: view)
-            return
+        if commandQueue == nil, let device = view.device {
+            commandQueue = device.makeCommandQueue()
         }
-        commandQueue = device.makeCommandQueue()
         drawFrame(in: view)
     }
 
     private func drawFrame(in view: MTKView) {
         guard let descriptor = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,
-              let commandBuffer = commandQueue?.makeCommandBuffer(),
-              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else {
+              let commandBuffer = commandQueue?.makeCommandBuffer() else {
             return
         }
 
@@ -375,6 +371,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             blue: 0.26 + pulse * 0.55,
             alpha: 1.0
         )
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else {
+            return
+        }
         encoder.endEncoding()
         commandBuffer.present(drawable)
         commandBuffer.commit()

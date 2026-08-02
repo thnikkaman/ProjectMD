@@ -35,6 +35,10 @@
 - Renderer: a clear-only MetalKit preview surface now runs at a preferred
   60 FPS while playback is active. It validates the iOS display surface and
   cadence only; it is not projectM output and does not yet consume PCM.
+- Runtime observation: the first Metal preview build showed a black framed
+  surface in the simulator. The render-pass clear color was moved before
+  encoder creation, and the corrected build is installed; visual confirmation
+  of the corrected color remains pending.
 - Canonical engine candidate: projectM, not the original Windows/DirectX
   MilkDrop plugin.
 
@@ -48,9 +52,10 @@
 
 ## Exact next continuation point
 
-1. In the running Metal preview build, tap **Start proof of concept** and
-   inspect diagnostics for the real AVAudioEngine PCM format, generated-sine
-   source, Metal preview start, and explicit unavailable projectM backend.
+1. In the running corrected Metal preview build, confirm the framed preview
+   is visibly blue/pulsing rather than black, tap **Start proof of concept**,
+   and inspect diagnostics for the real AVAudioEngine PCM format, generated-
+   sine source, Metal preview start, and explicit unavailable projectM backend.
 2. Design the iOS renderer adaptation for the pinned projectM source before
    attempting a static-library build.
 3. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and
