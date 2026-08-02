@@ -289,9 +289,9 @@ struct ProjectMDPreset {
         waveScale = aliasedNumber(fallback.waveScale, "wave_scale", "fWaveScale")
         waveX = aliasedNumber(fallback.waveX, "wave_x", "fWaveX")
         waveY = aliasedNumber(fallback.waveY, "wave_y", "fWaveY")
-        waveAdditive = flag(fallback.waveAdditive, "bAdditive", "wave_additive")
-        waveDots = flag(fallback.waveDots, "bUseDots", "wave_dots")
-        waveThick = flag(fallback.waveThick, "bDrawThick", "wave_thick")
+        waveAdditive = flag(fallback.waveAdditive, "bAdditive", "bAdditiveWaves", "wave_additive")
+        waveDots = flag(fallback.waveDots, "bUseDots", "bWaveDots", "wave_dots")
+        waveThick = flag(fallback.waveThick, "bDrawThick", "bWaveThick", "wave_thick")
         waveSpectrum = flag(fallback.waveSpectrum, "bSpectrum", "wave_spectrum")
         innerShape = SIMD4<Float>(
             aliasedNumber(fallback.innerShape.x, "ib_size", "inner_shape_size"),

@@ -131,6 +131,10 @@ rg -q 'pixelEquationCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q '
     echo "downloaded-preset render-family classification contract is missing" >&2
     exit 1
 }
+rg -q 'bAdditiveWaves' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'bWaveDots' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'bWaveThick' "$repo_root/Sources/ProjectMDPreset.swift" || {
+    echo "standard MilkDrop wave-flag alias contract is missing" >&2
+    exit 1
+}
 rg -q 'renderFamilyName' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'render_family' "$swift_source" || {
     echo "render-family diagnostics contract is missing" >&2
     exit 1

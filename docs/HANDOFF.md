@@ -599,6 +599,9 @@ actually integrated.
   `style_mode`/`geometry_style`/`render_family` metadata remains authoritative.
   This is dispatch only; unsupported MilkDrop equations and true imported 3D
   scene geometry remain future parser/renderer work.
+- Standard downloaded wave aliases `bAdditiveWaves`, `bWaveDots`, and
+  `bWaveThick` are accepted alongside the ProjectMD fixture names, so common
+  catalog wave styling now reaches the waveform renderer.
 - Iteration 1 of imported-equation support expands the expression engine with
   multi-argument functions (`min`, `max`, `clamp`, `if`, `pow`, `atan2`, and
   common math functions), modulus/power/comparison operators, and animated
