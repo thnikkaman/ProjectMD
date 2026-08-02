@@ -210,5 +210,10 @@ fragment float4 projectmd_waveform_fragment(
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, accent, amount);
     float3 additive = base + accent * amount;
+    float dotPhase = abs(fract(angle * 28.0 + uniforms.timeAudio.x * 0.45) - 0.5);
+    float dotMask = smoothstep(0.20, 0.0, dotPhase);
+    float dottedAmount = mix(amount, amount * dotMask, clamp(uniforms.options.y, 0.0, 1.0));
+    composited = mix(base, accent, dottedAmount);
+    additive = base + accent * dottedAmount;
     return float4(mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0)), 1.0);
 }

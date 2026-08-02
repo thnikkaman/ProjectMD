@@ -482,6 +482,8 @@ actually integrated.
   shift the translated waveform geometry away from its default center.
 - MilkDrop `bAdditive`/`wave_additive` is now parsed and controls waveform
   compositing. The built-in Additive Wave fixture exercises that mode.
+- MilkDrop `bUseDots`/`wave_dots` is now parsed and applies a moving dotted
+  waveform mask. The built-in Dotted Wave fixture exercises that mode.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.
