@@ -6,7 +6,20 @@
 - Purpose: iPhone MilkDrop/projectM visualizer that can later live inside a
   music player.
 - Host used for scaffold: SaiyanServer, Windows.
-- Repository state: initial scaffold; Xcode/device build not yet performed.
+- Mac checkout: `/Users/brian/ProjectMD` on `main`, cloned from
+  `https://github.com/thnikkaman/ProjectMD.git`.
+- Repository state: first local iOS app target added in local commit
+  `7798e63` (`Create buildable iOS visualizer shell`); the commit is not yet
+  pushed.
+- Toolchain evidence: Xcode 26.6 (17F113), Swift 6.3.3, deployment target
+  iOS 17.0, Swift language mode 5.0.
+- Validation evidence: `xcodebuild -list` succeeded; unsigned Debug builds
+  succeeded for both `iphonesimulator` and `iphoneos` arm64 targets.
+- Build warnings: Xcode reports the existing empty supported-platforms
+  destination warning; AppIntents metadata extraction is skipped because the
+  target has no AppIntents dependency. Neither blocked compilation.
+- Runtime state: no simulator launch, physical-device install, or visual/audio
+  acceptance has been performed.
 - Canonical engine candidate: projectM, not the original Windows/DirectX
   MilkDrop plugin.
 
@@ -20,11 +33,14 @@
 
 ## Exact next continuation point
 
-1. On the Mac, clone this repository and create the iOS Xcode target.
-2. Select and record a specific projectM release/commit.
-3. Build the smallest projectM bridge and verify one bundled preset renders.
-4. Add an app-owned audio file and feed its PCM into projectM.
-5. Run on a physical iPhone and record measured frame rate and latency.
+1. Commit the verified iOS shell, then push it only when explicitly requested.
+2. Select and record a specific projectM release/commit, including its
+   iOS-compatible build and licensing constraints.
+3. Add the narrow C-compatible `ProjectMBridge` target and build projectM
+   without its desktop SDL frontend.
+4. Add a legally cleared bundled preset and verify one preset renders.
+5. Add an app-owned audio file and feed its PCM into projectM.
+6. Run on a physical iPhone and record measured frame rate and latency.
 
 ## Not yet verified
 

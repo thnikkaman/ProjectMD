@@ -10,9 +10,9 @@ visualizer can later be embedded in a full music-player experience.
 
 ## Current status
 
-This repository is the initial planning and integration scaffold. No iOS build
-has been claimed yet because Xcode and an iPhone build environment are required.
-See [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
+The repository now contains the first buildable SwiftUI iOS shell. It does not
+yet include projectM, real audio playback, or physical-device acceptance. See
+[docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
 [docs/HANDOFF.md](docs/HANDOFF.md) for the authoritative continuation point.
 
 ## First technical target
