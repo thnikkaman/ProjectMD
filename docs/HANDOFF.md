@@ -774,6 +774,16 @@ actually integrated.
   The simulator retained the prior catalog selection during automated launch,
   so direct visual acceptance of the new Depth Mesh entry remains the next
   manual test. The physical device was not launched or updated.
+- Multi-shapecode iteration: the parser and Metal waveform stage now support a
+  second standard `shapecode_1_*` layer with independent sides, position, fill,
+  border, color, and alpha controls. It is composited alongside the existing
+  `shapecode_0_*` polygon, so presets with layered shape declarations no longer
+  lose every layer after the first.
+- Multi-shapecode validation passed renderer checks, diff validation, and the
+  unsigned Debug simulator build. The simulator installed and launched on a
+  catalog preset at approximately 60 FPS with 6.4–7.0 ms frame times and no
+  failure/error/pipeline events. The physical device was not launched or
+  updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

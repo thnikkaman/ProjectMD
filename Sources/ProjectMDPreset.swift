@@ -35,6 +35,9 @@ struct ProjectMDPreset {
     let shapeCode: SIMD4<Float>
     let shapeCodeColor: SIMD4<Float>
     let shapeCodeBorder: SIMD4<Float>
+    let shapeCode1: SIMD4<Float>
+    let shapeCode1Color: SIMD4<Float>
+    let shapeCode1Border: SIMD4<Float>
     let darkenCenter: Float
     let motionVectors: Float
     let redBlueStereo: Float
@@ -138,6 +141,9 @@ struct ProjectMDPreset {
         shapeCode: SIMD4<Float> = SIMD4<Float>(0, 3, 0.5, 0.5),
         shapeCodeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         shapeCodeBorder: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        shapeCode1: SIMD4<Float> = SIMD4<Float>(0, 3, 0.5, 0.5),
+        shapeCode1Color: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        shapeCode1Border: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         darkenCenter: Float = 0,
         motionVectors: Float = 0,
         redBlueStereo: Float = 0,
@@ -224,6 +230,9 @@ struct ProjectMDPreset {
         self.shapeCode = shapeCode
         self.shapeCodeColor = shapeCodeColor
         self.shapeCodeBorder = shapeCodeBorder
+        self.shapeCode1 = shapeCode1
+        self.shapeCode1Color = shapeCode1Color
+        self.shapeCode1Border = shapeCode1Border
         self.darkenCenter = darkenCenter
         self.motionVectors = motionVectors
         self.redBlueStereo = redBlueStereo
@@ -348,6 +357,24 @@ struct ProjectMDPreset {
             min(max(aliasedNumber(fallback.shapeCodeBorder.y, "shapecode_0_border_g"), 0), 1),
             min(max(aliasedNumber(fallback.shapeCodeBorder.z, "shapecode_0_border_b"), 0), 1),
             min(max(aliasedNumber(fallback.shapeCodeBorder.w, "shapecode_0_border_a"), 0), 1)
+        )
+        shapeCode1 = SIMD4<Float>(
+            flag(fallback.shapeCode1.x, "shapecode_1_enabled"),
+            min(max(aliasedNumber(fallback.shapeCode1.y, "shapecode_1_sides"), 3), 32),
+            min(max(aliasedNumber(fallback.shapeCode1.z, "shapecode_1_x"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1.w, "shapecode_1_y"), 0), 1)
+        )
+        shapeCode1Color = SIMD4<Float>(
+            min(max(aliasedNumber(fallback.shapeCode1Color.x, "shapecode_1_r"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1Color.y, "shapecode_1_g"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1Color.z, "shapecode_1_b"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1Color.w, "shapecode_1_a"), 0), 1)
+        )
+        shapeCode1Border = SIMD4<Float>(
+            min(max(aliasedNumber(fallback.shapeCode1Border.x, "shapecode_1_border_r"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1Border.y, "shapecode_1_border_g"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1Border.z, "shapecode_1_border_b"), 0), 1),
+            min(max(aliasedNumber(fallback.shapeCode1Border.w, "shapecode_1_border_a"), 0), 1)
         )
         darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
         let importedMotionVectorStrength = values["nMotionVectorsX"].flatMap(Float.init)
@@ -1520,6 +1547,8 @@ struct ProjectMDPreset {
             , outerShape: outerShape, outerShapeColor: outerShapeColor
             , shapeCode: shapeCode, shapeCodeColor: shapeCodeColor
             , shapeCodeBorder: shapeCodeBorder
+            , shapeCode1: shapeCode1, shapeCode1Color: shapeCode1Color
+            , shapeCode1Border: shapeCode1Border
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
             , effects: SIMD4<Float>(invertColors, solarizeColors, blurFeedback, brightenColors)
             , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, waveMode)
@@ -1645,6 +1674,9 @@ struct ProjectMDMilkdropFrameUniforms {
     var shapeCode: SIMD4<Float>
     var shapeCodeColor: SIMD4<Float>
     var shapeCodeBorder: SIMD4<Float>
+    var shapeCode1: SIMD4<Float>
+    var shapeCode1Color: SIMD4<Float>
+    var shapeCode1Border: SIMD4<Float>
     var specials: SIMD4<Float>
     var effects: SIMD4<Float>
     var effects2: SIMD4<Float>

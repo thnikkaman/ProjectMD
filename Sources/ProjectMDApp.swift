@@ -1377,6 +1377,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.waveDots != preset.waveDots
                 || self.preset.waveThick != preset.waveThick
                 || self.preset.waveSpectrum != preset.waveSpectrum
+                || self.preset.shapeCode != preset.shapeCode
+                || self.preset.shapeCodeColor != preset.shapeCodeColor
+                || self.preset.shapeCodeBorder != preset.shapeCodeBorder
+                || self.preset.shapeCode1 != preset.shapeCode1
+                || self.preset.shapeCode1Color != preset.shapeCode1Color
+                || self.preset.shapeCode1Border != preset.shapeCode1Border
                 || self.preset.innerShape != preset.innerShape
                 || self.preset.innerShapeColor != preset.innerShapeColor
                 || self.preset.outerShape != preset.outerShape
