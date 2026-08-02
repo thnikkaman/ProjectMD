@@ -534,6 +534,11 @@ actually integrated.
   `sy` apply independent horizontal/vertical coordinate scaling, while
   `fWarpScale` controls warp amplitude. The built-in Wave Geometry fixture
   exercises the combined geometry path.
+- The first bounded wavecode layer now parses and applies
+  `wavecode_0_enabled`, `wavecode_0_scaling`, and `wavecode_0_smoothing` to
+  an audio-reactive secondary waveform. The built-in Wavecode Layer fixture
+  exercises those controls; arbitrary MilkDrop wavecode expressions remain
+  future work.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
