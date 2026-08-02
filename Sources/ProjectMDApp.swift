@@ -1649,7 +1649,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         } else if frameCount % 60 == 0 {
             diagnostics.record(event: "renderer.metal.frame", fields: [
                 "count": String(frameCount),
-                "fps_target": String(frameRate)
+                "fps_target": String(frameRate),
+                "fps_measured": String(format: "%.1f", frameInterval > 0 ? 1.0 / frameInterval : 0),
+                "frame_ms": String(format: "%.1f", (CACurrentMediaTime() - frameStart) * 1000.0)
             ])
         }
     }
@@ -1662,8 +1664,18 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         mid: Float,
         treble: Float
     ) -> MTLTexture {
-        let gridSize = 32
-        if pixelEquationTexture == nil {
+        // Dense imported per-pixel programs are evaluated on the CPU before
+        // upload. Keep the normal 32x32 field, but reduce only the pathological
+        // equation-heavy presets so they cannot monopolize the render thread.
+        let gridSize: Int
+        if preset.pixelEquations.count >= 48 {
+            gridSize = 12
+        } else if preset.pixelEquations.count >= 24 {
+            gridSize = 16
+        } else {
+            gridSize = 32
+        }
+        if pixelEquationTexture == nil || pixelEquationTexture?.width != gridSize {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: .r32Float, width: gridSize, height: gridSize, mipmapped: false
             )

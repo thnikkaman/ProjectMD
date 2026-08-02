@@ -603,6 +603,13 @@ actually integrated.
   density, wave scale, video-echo alpha, and wave-mode intensity. Those values
   affect particle speed/size, tunnel depth, primitive radius, and vector-wave
   frequency, making family dispatch change structure as well as pipeline type.
+- Dense imported per-pixel programs use adaptive CPU equation grids: 32×32 for
+  ordinary presets, 16×16 above 24 equations, and 12×12 above 48 equations.
+  The reduced resolution applies only to the expensive compatibility path and
+  prevents equation-heavy catalog entries from collapsing the render cadence.
+- Renderer frame diagnostics now include measured FPS and frame encode time at
+  the existing 60-frame cadence, allowing expensive catalog positions to be
+  compared quantitatively.
 - Standard downloaded wave aliases `bAdditiveWaves`, `bWaveDots`, and
   `bWaveThick` are accepted alongside the ProjectMD fixture names, so common
   catalog wave styling now reaches the waveform renderer.
