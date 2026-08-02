@@ -576,6 +576,10 @@ actually integrated.
 - The second independent render family is `Depth Tunnel`. It uses its own
   Metal pipeline and fragment entry point for perspective rings, receding depth
   layers, spokes, camera drift, a vanishing point, and audio-driven depth speed.
+- The third independent render family is `Primitive Mesh`. It uses its own
+  Metal pipeline and fragment entry point for rotating triangle-through-hexagon
+  objects, orbiting centers, filled and outlined layers, audio-driven radial
+  deformation, and a supporting perspective grid.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

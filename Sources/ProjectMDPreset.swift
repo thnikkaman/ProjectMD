@@ -346,7 +346,7 @@ struct ProjectMDPreset {
             ? 1 : fallback.perPointWarp
         perPixelWarp = values.keys.contains { $0.lowercased().hasPrefix("per_pixel_") }
             ? 1 : fallback.perPixelWarp
-        styleMode = min(max(aliasedNumber(fallback.styleMode, "style_mode", "geometry_style"), 0), 6)
+        styleMode = min(max(aliasedNumber(fallback.styleMode, "style_mode", "geometry_style"), 0), 7)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -1206,6 +1206,26 @@ struct ProjectMDPreset {
         waveAlpha: 0.0,
         waveScale: 1.0,
         styleMode: 6.0,
+        echoAlpha: 0.0,
+        echoZoom: 1.0
+    )
+
+    static let primitiveMesh = ProjectMDPreset(
+        identifier: "projectmd.primitive-mesh",
+        displayName: "Primitive Mesh",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.32,
+        decay: 0.90,
+        warp: 0.0,
+        ringFrequency: 1.0,
+        ringSpeed: 0.0,
+        orbitFrequency: 1.0,
+        orbitSpeed: 0.0,
+        tint: SIMD4<Float>(0.12, 0.10, 0.16, 1),
+        waveAlpha: 0.0,
+        waveScale: 1.0,
+        styleMode: 7.0,
         echoAlpha: 0.0,
         echoZoom: 1.0
     )

@@ -292,6 +292,55 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     return float4(composite, 1.0);
 }
 
+fragment float4 projectmd_primitives_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float3 base = previousFrame.sample(frameSampler, in.uv).rgb * (0.76 + bass * 0.08);
+    float3 shapes = float3(0.0);
+    for (int objectIndex = 0; objectIndex < 6; objectIndex++) {
+        float object = float(objectIndex);
+        float seed = object * 1.731;
+        float orbit = time * (0.18 + object * 0.035) + seed;
+        float2 center = float2(cos(orbit * 1.13), sin(orbit * 0.87))
+            * (0.10 + object * 0.045 + bass * 0.035);
+        float rotation = time * (0.32 + object * 0.10) * (objectIndex % 2 == 0 ? 1.0 : -1.0);
+        float cs = cos(rotation), sn = sin(rotation);
+        float2 local = centered - center;
+        local = float2(local.x * cs + local.y * sn, -local.x * sn + local.y * cs);
+        float localRadius = length(local);
+        float localAngle = atan2(local.y, local.x);
+        int sides = 3 + (objectIndex % 4);
+        float sector = 6.2831853 / float(sides);
+        float folded = abs(fract(localAngle / sector + 0.5) - 0.5) * sector;
+        float polygonRadius = (0.085 + object * 0.012 + bass * 0.055)
+            * cos(3.1415926 / float(sides)) / max(cos(folded), 0.2);
+        float vertexPulse = sin(localAngle * float(sides) + time * 1.8 + object)
+            * (0.008 + mid * 0.025 + treble * 0.012);
+        polygonRadius += vertexPulse;
+        float edge = smoothstep(0.012 + treble * 0.008, 0.0,
+            abs(localRadius - polygonRadius));
+        float inside = 1.0 - step(polygonRadius, localRadius);
+        float fill = inside * (0.07 + bass * 0.11);
+        float outline = edge * (0.45 + treble * 0.65);
+        float3 objectColor = float3(
+            0.12 + treble * 0.32 + object * 0.012,
+            0.18 + mid * 0.30,
+            0.28 + bass * 0.45);
+        shapes += objectColor * (fill + outline);
+    }
+    float2 grid = abs(fract(centered * (8.0 + treble * 5.0)) - 0.5);
+    float gridLines = smoothstep(0.035, 0.0, min(grid.x, grid.y)) * (0.06 + mid * 0.14);
+    shapes += gridLines * float3(0.16, 0.20, 0.28);
+    return float4(min(base + shapes, 1.0), 1.0);
+}
+
 fragment float4 projectmd_tunnel_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
