@@ -28,6 +28,7 @@ struct MilkdropFrameUniforms {
     float4 outerShapeColor;
     float4 specials;
     float4 effects;
+    float4 effects2;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -215,6 +216,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float brightenAmount = clamp(uniforms.effects.w, 0.0, 1.0);
     float3 brightened = min(generated * 1.38 + 0.04, 1.0);
     generated = mix(generated, brightened, brightenAmount);
+    float darkenAmount = clamp(uniforms.effects2.x, 0.0, 1.0);
+    generated = mix(generated, generated * 0.42, darkenAmount);
     float blend = clamp((waveAlpha + bass * 0.20 + midPulse * 0.08
         + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);
