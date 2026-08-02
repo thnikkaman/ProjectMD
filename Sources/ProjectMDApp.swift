@@ -729,6 +729,7 @@ struct ContentView: View {
     private enum ImporterRoute {
         case audio
         case preset
+        case texture
     }
 
     @ObservedObject var model: ProjectMDAppModel
@@ -736,6 +737,7 @@ struct ContentView: View {
     @State private var audioDiagnosticMode = false
     @State private var selectedTestTone = ProjectMDTestTone.low
     @State private var selectedAudioURL: URL?
+    @State private var selectedTextureURL: URL?
     @State private var showingFileImporter = false
     @State private var importerRoute: ImporterRoute = .audio
     @State private var importedPreset: ProjectMDPreset?
@@ -744,6 +746,7 @@ struct ContentView: View {
     @State private var loopSelectedFile = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.id
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
+    @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
     @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
     @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
@@ -879,6 +882,7 @@ struct ContentView: View {
                     preset: activePreset,
                     frameRate: frameRate,
                     renderQuality: renderQuality,
+                    textureURL: selectedTextureURL,
                     renderStats: renderStats
                 )
                     .frame(height: 220)
@@ -957,6 +961,22 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Imported preset: \(importedPresetName)")
             }
+
+            HStack(spacing: 6) {
+                Button {
+                    importerRoute = .texture
+                    showingFileImporter = true
+                } label: {
+                    Label("Choose texture", systemImage: "photo.badge.plus")
+                }
+                .buttonStyle(.bordered)
+
+                Text(selectedTextureURL?.lastPathComponent ?? "Procedural fallback")
+                    .font(.caption)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+            }
+            .controlSize(.small)
 
             HStack(spacing: 6) {
                 Button {
@@ -1138,6 +1158,14 @@ struct ContentView: View {
                     selectedPresetRawValue = choices.first?.id ?? selectedPresetRawValue
                 }
             }
+            if !importedTextureStoredPath.isEmpty {
+                let textureURL = URL(fileURLWithPath: importedTextureStoredPath)
+                if FileManager.default.fileExists(atPath: textureURL.path) {
+                    selectedTextureURL = textureURL
+                } else {
+                    importedTextureStoredPath = ""
+                }
+            }
             restoreImportedPreset()
         }
         .onReceive(presetCycleTimer) { _ in
@@ -1150,7 +1178,7 @@ struct ContentView: View {
         }
         .fileImporter(
             isPresented: $showingFileImporter,
-            allowedContentTypes: [.audio, UTType(filenameExtension: "milk") ?? .data],
+            allowedContentTypes: [.audio, .image, UTType(filenameExtension: "milk") ?? .data],
             allowsMultipleSelection: false
         ) { result in
             let route = importerRoute
@@ -1161,9 +1189,32 @@ struct ContentView: View {
                     saveImportedPreset(from: url, parsed: parsed)
                     autoCyclePresets = false
                 }
+            } else if route == .texture {
+                saveImportedTexture(from: url)
             } else {
                 selectedAudioURL = url
             }
+        }
+    }
+
+    private func saveImportedTexture(from sourceURL: URL) {
+        guard let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            selectedTextureURL = sourceURL
+            return
+        }
+        let directory = applicationSupport.appendingPathComponent("ImportedTextures", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let destination = directory.appendingPathComponent(sourceURL.lastPathComponent)
+            if destination.standardizedFileURL != sourceURL.standardizedFileURL {
+                try? FileManager.default.removeItem(at: destination)
+                try FileManager.default.copyItem(at: sourceURL, to: destination)
+            }
+            importedTextureStoredPath = destination.path
+            selectedTextureURL = destination
+        } catch {
+            selectedTextureURL = nil
+            importedTextureStoredPath = ""
         }
     }
 }
@@ -1247,6 +1298,7 @@ struct MetalVisualizerView: UIViewRepresentable {
     let preset: ProjectMDPreset
     let frameRate: ProjectMDFrameRate
     let renderQuality: ProjectMDRenderQuality
+    let textureURL: URL?
     let renderStats: ProjectMDRenderStats
 
     func makeCoordinator() -> MetalPreviewRenderer {
@@ -1258,6 +1310,7 @@ struct MetalVisualizerView: UIViewRepresentable {
         )
         renderer.audioOnly = audioOnly
         renderer.frameRate = frameRate.rawValue
+        renderer.updateTextureURL(textureURL)
         return renderer
     }
 
@@ -1275,6 +1328,7 @@ struct MetalVisualizerView: UIViewRepresentable {
     func updateUIView(_ view: MTKView, context: Context) {
         view.isPaused = !isActive
         context.coordinator.updatePreset(preset)
+        context.coordinator.updateTextureURL(textureURL)
         context.coordinator.useMilkdropSubset = useMilkdropSubset
         context.coordinator.audioOnly = audioOnly
         context.coordinator.frameRate = frameRate.rawValue
@@ -1326,6 +1380,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var waveformHistoryTexture: MTLTexture?
     private var stereoWaveformTexture: MTLTexture?
     private var waveformHistory = [Float](repeating: 0, count: 128 * 12)
+    private var textureURL: URL?
+    private var userTexture: MTLTexture?
+    private var attemptedTexturePath: String?
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
@@ -1351,6 +1408,15 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         self.diagnostics = diagnostics
         self.preset = preset
         self.renderStats = renderStats
+    }
+
+    func updateTextureURL(_ url: URL?) {
+        let oldPath = textureURL?.standardizedFileURL.path
+        let newPath = url?.standardizedFileURL.path
+        guard oldPath != newPath else { return }
+        textureURL = url
+        userTexture = nil
+        attemptedTexturePath = nil
     }
 
     func updatePreset(_ preset: ProjectMDPreset) {
@@ -1462,6 +1528,19 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
 
     func draw(in view: MTKView) {
         guard let device = view.device else { return }
+        if let textureURL, attemptedTexturePath != textureURL.standardizedFileURL.path {
+            attemptedTexturePath = textureURL.standardizedFileURL.path
+            do {
+                let loader = MTKTextureLoader(device: device)
+                userTexture = try loader.newTexture(URL: textureURL, options: [
+                    MTKTextureLoader.Option.SRGB: false,
+                    MTKTextureLoader.Option.textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue)
+                ])
+                diagnostics.record(event: "renderer.texture.ready")
+            } catch {
+                diagnostics.record(event: "renderer.texture.failed")
+            }
+        }
         if commandQueue == nil {
             commandQueue = device.makeCommandQueue()
         }
@@ -1595,6 +1674,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.setFragmentTexture(spectrumTexture, index: 2)
         feedbackEncoder.setFragmentTexture(spectrumHistoryTexture, index: 3)
         feedbackEncoder.setFragmentTexture(stereoWaveformTexture, index: 5)
+        if useMilkdropSubset {
+            feedbackEncoder.setFragmentTexture(userTexture ?? pixelTexture, index: 6)
+        }
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
         if useMilkdropSubset {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,

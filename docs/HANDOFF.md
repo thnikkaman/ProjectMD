@@ -807,6 +807,18 @@ actually integrated.
   focused Depth Mesh entry at approximately 60 FPS with 1.5–2.7 ms frame
   times and no failure/error/pipeline events. The physical device was not
   launched or updated.
+- User-texture iteration: the control surface now offers **Choose texture**
+  through the shared document importer. Selected images are copied into
+  Application Support/ImportedTextures, restored through AppStorage, decoded
+  once with `MTKTextureLoader`, and bound to the translated MilkDrop subset at
+  Metal texture slot 6. Shader-mode presets sample the imported image; missing
+  assets continue using the deterministic procedural fallback. Texture paths
+  and image contents are not written to diagnostics.
+- User-texture validation passed renderer checks, diff validation, and the
+  unsigned Debug simulator build. A disposable local PNG fixture loaded with a
+  `renderer.texture.ready` event; the simulator remained near 60 FPS at
+  1.9–3.6 ms frame times with no failure/error/pipeline events. The physical
+  device was not launched or updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

@@ -154,6 +154,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> pixelEquation [[texture(1)]],
+    texture2d<float> userTexture [[texture(6)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -251,6 +252,11 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float echoWeight = mix(0.10, 0.34, echoAlpha);
     float3 feedback = (feedbackCenter * (1.0 - echoWeight * 2.0)
         + feedbackA * echoWeight + feedbackB * echoWeight) * decay;
+    if (uniforms.advanced.w > 0.0) {
+        float3 importedTexture = userTexture.sample(frameSampler, fract(sampleUV)).rgb;
+        feedback = mix(feedback, feedback * (0.62 + importedTexture * 0.58),
+            clamp(uniforms.advanced.w * 0.22, 0.0, 0.32));
+    }
     float stereoAmount = clamp(uniforms.specials.z, 0.0, 1.0);
     float2 stereoOffset = float2(0.006 + treble * 0.004, 0.0);
     float3 stereoRed = previousFrame.sample(frameSampler, sampleUV + stereoOffset).rgb;

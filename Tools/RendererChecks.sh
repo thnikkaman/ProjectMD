@@ -326,6 +326,10 @@ rg -q 'shaderMode' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'comp_1' 
   echo "imported compositing shader-mode contract is missing" >&2
   exit 1
 }
+rg -q 'updateTextureURL' "$swift_source" && rg -q 'MTKTextureLoader' "$swift_source" && rg -q 'texture2d<float> userTexture' "$metal_source" || {
+  echo "user texture binding contract is missing" >&2
+  exit 1
+}
 rg -q '"sample"' "$repo_root/Sources/ProjectMDApp.swift" && rg -q '"phase"' "$repo_root/Sources/ProjectMDApp.swift" && rg -q '"n"' "$repo_root/Sources/ProjectMDApp.swift" || {
   echo "expanded per-vertex equation environment contract is missing" >&2
   exit 1
