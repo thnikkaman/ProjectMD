@@ -1328,6 +1328,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.waveCode1Enabled != preset.waveCode1Enabled
                 || self.preset.waveCode1Scaling != preset.waveCode1Scaling
                 || self.preset.waveCode1Smoothing != preset.waveCode1Smoothing
+                || self.preset.waveCode2Enabled != preset.waveCode2Enabled
+                || self.preset.waveCode2Scaling != preset.waveCode2Scaling
+                || self.preset.waveCode2Smoothing != preset.waveCode2Smoothing
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

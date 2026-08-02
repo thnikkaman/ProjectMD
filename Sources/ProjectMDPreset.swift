@@ -61,6 +61,9 @@ struct ProjectMDPreset {
     let waveCode1Enabled: Float
     let waveCode1Scaling: Float
     let waveCode1Smoothing: Float
+    let waveCode2Enabled: Float
+    let waveCode2Scaling: Float
+    let waveCode2Smoothing: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -123,6 +126,9 @@ struct ProjectMDPreset {
         waveCode1Enabled: Float = 0,
         waveCode1Scaling: Float = 1,
         waveCode1Smoothing: Float = 0,
+        waveCode2Enabled: Float = 0,
+        waveCode2Scaling: Float = 1,
+        waveCode2Smoothing: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -184,6 +190,9 @@ struct ProjectMDPreset {
         self.waveCode1Enabled = waveCode1Enabled
         self.waveCode1Scaling = waveCode1Scaling
         self.waveCode1Smoothing = waveCode1Smoothing
+        self.waveCode2Enabled = waveCode2Enabled
+        self.waveCode2Scaling = waveCode2Scaling
+        self.waveCode2Smoothing = waveCode2Smoothing
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -269,6 +278,9 @@ struct ProjectMDPreset {
         waveCode1Enabled = flag(fallback.waveCode1Enabled, "wavecode_1_enabled")
         waveCode1Scaling = min(max(aliasedNumber(fallback.waveCode1Scaling, "wavecode_1_scaling"), 0), 4)
         waveCode1Smoothing = min(max(aliasedNumber(fallback.waveCode1Smoothing, "wavecode_1_smoothing"), 0), 1)
+        waveCode2Enabled = flag(fallback.waveCode2Enabled, "wavecode_2_enabled")
+        waveCode2Scaling = min(max(aliasedNumber(fallback.waveCode2Scaling, "wavecode_2_scaling"), 0), 4)
+        waveCode2Smoothing = min(max(aliasedNumber(fallback.waveCode2Smoothing, "wavecode_2_smoothing"), 0), 1)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -823,6 +835,35 @@ struct ProjectMDPreset {
         echoZoom: 1.04
     )
 
+    static let tripleWavecode = ProjectMDPreset(
+        identifier: "projectmd.triple-wavecode",
+        displayName: "Triple Wavecode",
+        version: 1,
+        zoom: 1.015,
+        rotation: 0.36,
+        decay: 0.973,
+        warp: 0.011,
+        ringFrequency: 22.0,
+        ringSpeed: -1.4,
+        orbitFrequency: 3.0,
+        orbitSpeed: 1.9,
+        tint: SIMD4<Float>(0.10, 0.025, 0.13, 1.0),
+        waveAlpha: 0.33,
+        waveScale: 1.12,
+        waveMode: 3.0,
+        waveCodeEnabled: 1.0,
+        waveCodeScaling: 1.05,
+        waveCodeSmoothing: 0.24,
+        waveCode1Enabled: 1.0,
+        waveCode1Scaling: 0.82,
+        waveCode1Smoothing: 0.54,
+        waveCode2Enabled: 1.0,
+        waveCode2Scaling: 0.68,
+        waveCode2Smoothing: 0.76,
+        echoAlpha: 0.30,
+        echoZoom: 1.05
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -870,6 +911,7 @@ struct ProjectMDPreset {
             , geometry: SIMD4<Float>(scaleX, scaleY, warpScale, 0)
             , wavecode: SIMD4<Float>(waveCodeEnabled, waveCodeScaling, waveCodeSmoothing, 0)
             , wavecode1: SIMD4<Float>(waveCode1Enabled, waveCode1Scaling, waveCode1Smoothing, 0)
+            , wavecode2: SIMD4<Float>(waveCode2Enabled, waveCode2Scaling, waveCode2Smoothing, 0)
         )
     }
 
@@ -936,6 +978,9 @@ struct ProjectMDPreset {
             waveCode1Enabled: waveCode1Enabled,
             waveCode1Scaling: waveCode1Scaling,
             waveCode1Smoothing: waveCode1Smoothing,
+            waveCode2Enabled: waveCode2Enabled,
+            waveCode2Scaling: waveCode2Scaling,
+            waveCode2Smoothing: waveCode2Smoothing,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -970,6 +1015,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var geometry: SIMD4<Float>
     var wavecode: SIMD4<Float>
     var wavecode1: SIMD4<Float>
+    var wavecode2: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

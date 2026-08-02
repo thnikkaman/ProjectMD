@@ -34,6 +34,7 @@ struct MilkdropFrameUniforms {
     float4 geometry;
     float4 wavecode;
     float4 wavecode1;
+    float4 wavecode2;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -294,6 +295,15 @@ fragment float4 projectmd_waveform_fragment(
         - uniforms.timeAudio.x * 2.6 + sin(angle * 8.0) * (bass * 3.0 + treble * 5.0));
     waveCode1Layer = mix(waveCode1Layer, smoothWaveCode1 * waveCode1Scaling, waveCode1Smoothing);
     waveform += waveCode1Layer * waveCode1Enabled * 0.28;
+    float waveCode2Enabled = clamp(uniforms.wavecode2.x, 0.0, 1.0);
+    float waveCode2Scaling = clamp(uniforms.wavecode2.y, 0.0, 4.0);
+    float waveCode2Smoothing = clamp(uniforms.wavecode2.z, 0.0, 1.0);
+    float waveCode2Layer = abs(sin(angle * 31.0 + uniforms.timeAudio.x * 4.1
+        + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0))) * waveCode2Scaling;
+    float smoothWaveCode2 = 0.5 + 0.5 * sin(angle * 31.0
+        + uniforms.timeAudio.x * 4.1 + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0));
+    waveCode2Layer = mix(waveCode2Layer, smoothWaveCode2 * waveCode2Scaling, waveCode2Smoothing);
+    waveform += waveCode2Layer * waveCode2Enabled * 0.22;
     if (waveMode == 1) {
         waveform = abs(sin(angle * 36.0 + uniforms.timeAudio.x * 3.0
             + length(centered) * 18.0 * mid)) * modulatedScale * spectrumGain;
