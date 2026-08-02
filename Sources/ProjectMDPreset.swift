@@ -346,7 +346,7 @@ struct ProjectMDPreset {
             ? 1 : fallback.perPointWarp
         perPixelWarp = values.keys.contains { $0.lowercased().hasPrefix("per_pixel_") }
             ? 1 : fallback.perPixelWarp
-        styleMode = min(max(aliasedNumber(fallback.styleMode, "style_mode", "geometry_style"), 0), 5)
+        styleMode = min(max(aliasedNumber(fallback.styleMode, "style_mode", "geometry_style"), 0), 6)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -1186,6 +1186,26 @@ struct ProjectMDPreset {
         waveAlpha: 0.0,
         waveScale: 1.0,
         styleMode: 5.0,
+        echoAlpha: 0.0,
+        echoZoom: 1.0
+    )
+
+    static let depthTunnel = ProjectMDPreset(
+        identifier: "projectmd.depth-tunnel",
+        displayName: "Depth Tunnel",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.0,
+        decay: 0.94,
+        warp: 0.0,
+        ringFrequency: 8.0,
+        ringSpeed: 0.8,
+        orbitFrequency: 5.0,
+        orbitSpeed: -0.7,
+        tint: SIMD4<Float>(0.08, 0.12, 0.18, 1),
+        waveAlpha: 0.0,
+        waveScale: 1.0,
+        styleMode: 6.0,
         echoAlpha: 0.0,
         echoZoom: 1.0
     )

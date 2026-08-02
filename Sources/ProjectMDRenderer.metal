@@ -292,6 +292,53 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     return float4(composite, 1.0);
 }
 
+fragment float4 projectmd_tunnel_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float radius = length(centered);
+    float angle = atan2(centered.y, centered.x);
+    float2 cameraDrift = float2(sin(time * 0.42), cos(time * 0.31)) * (0.025 + bass * 0.04);
+    float2 feedbackUV = centered - cameraDrift;
+    float feedbackRadius = length(feedbackUV);
+    float feedbackAngle = atan2(feedbackUV.y, feedbackUV.x);
+    feedbackUV = float2(cos(feedbackAngle + 0.012 * sin(time)), sin(feedbackAngle + 0.012 * sin(time)))
+        * pow(max(feedbackRadius, 0.001), 1.0 + bass * 0.05) + 0.5;
+    float3 trails = previousFrame.sample(frameSampler, feedbackUV).rgb * (0.76 + bass * 0.12);
+    float3 tunnel = float3(0.0);
+    float depthSpeed = 0.07 + bass * 0.11 + mid * 0.05;
+    for (int layer = 0; layer < 14; layer++) {
+        float layerSeed = float(layer) * 0.071;
+        float depth = fract(float(layer) / 14.0 + time * depthSpeed + layerSeed);
+        float perspective = 0.035 + depth * 0.92;
+        float twist = time * (0.12 + mid * 0.24) + depth * (1.6 + treble * 1.8);
+        float ringRadius = perspective * (0.84 + bass * 0.16);
+        float ringDistance = abs(radius - ringRadius);
+        float ringWidth = 0.004 + (1.0 - depth) * 0.012 + bass * 0.006;
+        float ringGlow = smoothstep(ringWidth, 0.0, ringDistance) * (1.0 - depth * 0.58);
+        float spokePhase = angle + twist;
+        float spokes = pow(max(0.0, 0.5 + 0.5 * cos(spokePhase * (6.0 + float(layer % 4)) )), 18.0);
+        float3 layerColor = float3(
+            0.11 + treble * 0.28,
+            0.16 + mid * 0.35,
+            0.24 + bass * 0.48);
+        tunnel += layerColor * (ringGlow * (0.28 + treble * 0.48) + spokes * ringGlow * 0.55);
+    }
+    float corridor = smoothstep(0.022, 0.0, abs(fract(angle * 6.0 / 6.2831853 + time * 0.08) - 0.5) - 0.44);
+    corridor *= smoothstep(0.95, 0.05, radius) * (0.12 + treble * 0.38);
+    tunnel += corridor * float3(0.16, 0.22, 0.35);
+    float vanishingPoint = exp(-dot(centered - cameraDrift, centered - cameraDrift)
+        / (0.004 + bass * 0.018));
+    tunnel += vanishingPoint * float3(0.24 + treble * 0.22, 0.18 + mid * 0.20, 0.26 + bass * 0.32);
+    return float4(min(trails + tunnel, 1.0), 1.0);
+}
+
 fragment float4 projectmd_particle_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],

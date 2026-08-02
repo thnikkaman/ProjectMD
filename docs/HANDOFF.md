@@ -573,6 +573,9 @@ actually integrated.
   Metal pipeline and fragment entry point for audio-reactive orbiting particles,
   depth-scaled point size, trails, core glow, and bass/mid/treble-driven motion.
   It does not use the radial MilkDrop subset or waveform overlay path.
+- The second independent render family is `Depth Tunnel`. It uses its own
+  Metal pipeline and fragment entry point for perspective rings, receding depth
+  layers, spokes, camera drift, a vanishing point, and audio-driven depth speed.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

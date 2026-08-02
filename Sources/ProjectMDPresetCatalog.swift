@@ -66,7 +66,8 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "tunnelGeometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry),
             ProjectMDPresetChoice(id: "vortexGeometry", displayName: "Vortex Geometry", fallback: .vortexGeometry),
             ProjectMDPresetChoice(id: "latticeGeometry", displayName: "Lattice Geometry", fallback: .latticeGeometry),
-            ProjectMDPresetChoice(id: "particleField", displayName: "Particle Field", fallback: .particleField)
+            ProjectMDPresetChoice(id: "particleField", displayName: "Particle Field", fallback: .particleField),
+            ProjectMDPresetChoice(id: "depthTunnel", displayName: "Depth Tunnel", fallback: .depthTunnel)
         ]
     }
 
