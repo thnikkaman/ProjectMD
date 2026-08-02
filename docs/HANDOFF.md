@@ -464,6 +464,10 @@ actually integrated.
 - The following visual iteration adds three-sample rotating feedback echoes.
   The center, forward, and reverse samples create layered motion trails, with
   echo spread responding to mid-band energy and preset rotation.
+- The next visual iteration adds slow palette evolution anchored to each
+  preset's tint. Time and treble gently rotate secondary RGB components while
+  mid energy shifts the palette phase, adding color development without
+  changing the preset's base identity.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog

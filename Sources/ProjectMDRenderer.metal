@@ -140,11 +140,16 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float glow = smoothstep(0.72, 0.0, radius) * (0.35 + treble * 0.65);
     float trebleContour = pow(max(0.0, 0.5 + 0.5 * sin(radius * 96.0
         - time * 7.0)), 5.0) * treble;
+    float palettePhase = time * (0.10 + treble * 0.22) + mid * 1.8;
+    float3 paletteDrift = float3(
+        sin(palettePhase) * 0.08,
+        sin(palettePhase + 2.094) * 0.08,
+        sin(palettePhase + 4.188) * 0.08);
     float3 audioColor = float3(
         bass * 0.24 + treble * 0.08,
         mid * 0.26 + bass * 0.06,
         treble * 0.34 + mid * 0.10);
-    float3 generated = uniforms.color.rgb * (0.60 + ring * 0.48)
+    float3 generated = (uniforms.color.rgb + paletteDrift) * (0.60 + ring * 0.48)
         + audioColor + glow + trebleContour * float3(0.22, 0.32, 0.55)
         + petals * bassKick * float3(0.10, 0.16, 0.22)
         + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24);
