@@ -828,7 +828,10 @@ struct ContentView: View {
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
-                ProjectMDLiveRendererOverlay(renderStats: renderStats)
+                ProjectMDLiveRendererOverlay(
+                    renderStats: renderStats,
+                    levelProvider: model.pcmAdapter
+                )
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
 
@@ -1099,11 +1102,20 @@ struct ContentView: View {
 
 private struct ProjectMDLiveRendererOverlay: View {
     @ObservedObject var renderStats: ProjectMDRenderStats
+    let levelProvider: PCMLevelProvider
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(String(format: "%.1f FPS · %.2f ms", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
             Text("Estimated misses: \(renderStats.droppedFrames)")
+            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                Text(String(
+                    format: "Bass %.3f · Mid %.3f · Treble %.3f",
+                    levelProvider.bassLevel,
+                    levelProvider.midLevel,
+                    levelProvider.trebleLevel
+                ))
+            }
         }
         .font(.caption2.monospaced())
         .foregroundStyle(.white)

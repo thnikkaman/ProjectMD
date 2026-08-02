@@ -448,6 +448,11 @@ actually integrated.
 - Band ownership is now intentionally explicit in the Metal stage: bass drives
   scale and petal expansion, mid drives field rotation and secondary-ring
   displacement, and treble drives a high-frequency contour and color lift.
+- The visualizer overlay now shows the live analyzer values delivered to the
+  renderer (`Bass`, `Mid`, and `Treble`) at 5 Hz. This is the next diagnostic
+  checkpoint before adding more geometry rules: if these values differ across
+  tones while the image does not, the remaining defect is in the Metal input
+  application; if they do not differ, the defect remains in audio analysis.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
