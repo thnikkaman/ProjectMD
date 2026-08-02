@@ -499,6 +499,8 @@ actually integrated.
   both layers.
 - MilkDrop `bDarkenCenter` is now parsed and applied as a bounded radial center
   attenuation. The built-in Darkened Core fixture exercises the behavior.
+- MilkDrop `bMotionVectors` is now parsed and rendered as audio-reactive radial
+  streaks. The built-in Motion Vectors fixture exercises this geometry layer.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

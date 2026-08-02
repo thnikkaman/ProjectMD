@@ -172,6 +172,11 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         + petals * bassKick * float3(0.10, 0.16, 0.22)
         + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24)
         + orbitPattern * (0.04 + treble * 0.12) * float3(0.12, 0.20, 0.16);
+    float vectorPhase = radialAngle * 18.0 + radius * 24.0
+        - time * (2.0 + mid * 3.0);
+    float vectorStreaks = pow(max(0.0, 0.5 + 0.5 * sin(vectorPhase)), 14.0)
+        * clamp(uniforms.specials.y, 0.0, 1.0) * (0.25 + treble * 0.75);
+    generated += vectorStreaks * float3(0.16, 0.28, 0.48);
     float centerDarken = clamp(uniforms.specials.x, 0.0, 1.0)
         * smoothstep(0.34, 0.0, radius);
     generated *= 1.0 - centerDarken * 0.72;
