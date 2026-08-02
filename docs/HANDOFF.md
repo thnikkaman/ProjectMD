@@ -601,6 +601,15 @@ actually integrated.
   CPU grid with `x`, `y`, `u`, `v`, `r`, `d`, `ang`, time, and analyzer-band
   variables, uploaded as an `r32Float` Metal texture, and sampled by the
   MilkDrop subset warp path.
+- Iteration 3 adds a thread-safe 128-sample PCM waveform snapshot and parses
+  `per_vertex_*` equations. Samples plus vertex-equation deformation are
+  uploaded as a one-dimensional `r32Float` texture and consumed by the
+  waveform fragment, so waveform rendering now responds to actual audio shape
+  rather than only three analyzer bands.
+- Iteration 4 adds a thread-safe 64-bin log-spaced PCM spectrum snapshot,
+  uploads it as a one-dimensional `r32Float` Metal texture, and samples it in
+  the waveform fragment so different frequencies can produce different radial
+  geometry rather than only changing shared band amplitude.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
@@ -630,6 +639,13 @@ actually integrated.
 - Validation passed: `Tools/RendererChecks.sh`, source whitespace/diff review,
   unsigned Debug simulator build, and simulator installation. The physical
   device was not launched or updated.
+- Signed-device validation also passed on SaiyanDenwa on 2026-08-02. Because
+  `com.thnikkaman.ProjectMD` is unavailable to the configured development team,
+  the build used the non-source override
+  `PRODUCT_BUNDLE_IDENTIFIER=com.briangarcia.ProjectMD.saiyandenwa`.
+  `devicectl` verified ProjectMD version `0.2.0`, build `2`; it was installed
+  in place and not launched. The signed build retained only the known
+  empty-destination warning and harmless AppIntents metadata-skip warning.
 - Exact continuation point: commit and push this checkpoint, then manually
   test catalog wraparound, scalar/per-frame motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior

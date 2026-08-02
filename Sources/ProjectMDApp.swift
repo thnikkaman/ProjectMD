@@ -499,11 +499,17 @@ protocol PCMLevelProvider: AnyObject {
     var bassLevel: Float { get }
     var midLevel: Float { get }
     var trebleLevel: Float { get }
+    var waveformSamples: [Float] { get }
+    var spectrumSamples: [Float] { get }
     func reset()
 }
 
 final class PCMAdapter: PCMLevelProvider {
     private let levelStore: OpaquePointer
+    private let waveformLock = NSLock()
+    private let spectrumLock = NSLock()
+    private var waveform: [Float] = Array(repeating: 0, count: 128)
+    private var spectrum: [Float] = Array(repeating: 0, count: 64)
 
     init() {
         levelStore = projectmd_pcm_level_create()
@@ -520,6 +526,16 @@ final class PCMAdapter: PCMLevelProvider {
     var bassLevel: Float { projectmd_pcm_level_read_bass(levelStore) }
     var midLevel: Float { projectmd_pcm_level_read_mid(levelStore) }
     var trebleLevel: Float { projectmd_pcm_level_read_treble(levelStore) }
+    var waveformSamples: [Float] {
+        waveformLock.lock()
+        defer { waveformLock.unlock() }
+        return waveform
+    }
+    var spectrumSamples: [Float] {
+        spectrumLock.lock()
+        defer { spectrumLock.unlock() }
+        return spectrum
+    }
 
     func reset() {
         projectmd_pcm_level_reset(levelStore)
@@ -548,6 +564,7 @@ final class PCMAdapter: PCMLevelProvider {
         var treblePrevious: Float = 0
         var treblePreviousPrevious: Float = 0
         var sumOfSquares: Float = 0
+        var monoSamples = [Float](repeating: 0, count: frameCount)
         for frame in 0..<frameCount {
             var monoSample: Float = 0
             for channel in 0..<bufferCount {
@@ -560,6 +577,7 @@ final class PCMAdapter: PCMLevelProvider {
                 monoSample += sample
             }
             monoSample /= Float(channelCount)
+            monoSamples[frame] = monoSample
 
             // Window the analysis block to reduce spectral leakage between
             // the three diagnostic bands. Keep the unwindowed sample for RMS
@@ -581,6 +599,47 @@ final class PCMAdapter: PCMLevelProvider {
         }
         let divisor = Float(max(1, samplesPerBuffer * bufferCount))
         let rms = sqrt(sumOfSquares / divisor)
+        var waveformSnapshot = [Float](repeating: 0, count: 128)
+        for index in 0..<waveformSnapshot.count {
+            let sourceFrame = min(frameCount - 1, index * frameCount / waveformSnapshot.count)
+            var sample: Float = 0
+            for channel in 0..<bufferCount {
+                let samples = channelData[channel]
+                let sampleIndex = buffer.format.isInterleaved
+                    ? sourceFrame * channelCount + channel
+                    : sourceFrame
+                sample += samples[sampleIndex]
+            }
+            waveformSnapshot[index] = sample / Float(channelCount)
+        }
+        waveformLock.lock()
+        waveform = waveformSnapshot
+        waveformLock.unlock()
+        var spectrumSnapshot = [Float](repeating: 0, count: 64)
+        let nyquist = max(sampleRate * 0.5, 20)
+        let maximumFrequency = min(nyquist, 16_000)
+        for bin in 0..<spectrumSnapshot.count {
+            let position = Float(bin) / Float(spectrumSnapshot.count - 1)
+            let frequency = 20 * pow(maximumFrequency / 20, position)
+            let omega = 2 * Float.pi * frequency / sampleRate
+            var real: Float = 0
+            var imaginary: Float = 0
+            for frame in 0..<frameCount {
+                let window = frameCount > 1
+                    ? 0.5 - 0.5 * cos(2 * Float.pi * Float(frame) / Float(frameCount - 1))
+                    : 1
+                let angle = omega * Float(frame)
+                let sample = monoSamples[frame] * window
+                real += sample * cos(angle)
+                imaginary -= sample * sin(angle)
+            }
+            let magnitude = sqrt(real * real + imaginary * imaginary)
+                / Float(max(1, frameCount))
+            spectrumSnapshot[bin] = min(max(magnitude * 8, 0), 1)
+        }
+        spectrumLock.lock()
+        spectrum = spectrumSnapshot
+        spectrumLock.unlock()
         func normalizedPower(_ previous: Float, _ previousPrevious: Float, coefficient: Float) -> Float {
             let power = max(previous * previous + previousPrevious * previousPrevious
                 - coefficient * previous * previousPrevious, 0)
@@ -1252,6 +1311,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var feedbackTextures: [MTLTexture] = []
     private var waveformTexture: MTLTexture?
     private var pixelEquationTexture: MTLTexture?
+    private var waveformSamplesTexture: MTLTexture?
+    private var spectrumTexture: MTLTexture?
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
@@ -1464,6 +1525,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             device: view.device!, preset: animatedPreset, time: Float(phase),
             bass: bassLevel, mid: midLevel, treble: trebleLevel
         )
+        let waveformSamplesTexture = updateWaveformSamplesTexture(
+            device: view.device!, preset: animatedPreset, time: Float(phase),
+            bass: bassLevel, mid: midLevel, treble: trebleLevel
+        )
+        let spectrumTexture = updateSpectrumTexture(device: view.device!)
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5
             && animatedPreset.styleMode < 6.5
@@ -1508,6 +1574,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             }
             waveformEncoder.setRenderPipelineState(waveformPipeline)
             waveformEncoder.setFragmentTexture(writeTexture, index: 0)
+            waveformEncoder.setFragmentTexture(waveformSamplesTexture, index: 1)
+            waveformEncoder.setFragmentTexture(spectrumTexture, index: 2)
             waveformEncoder.setFragmentSamplerState(samplerState, index: 0)
             waveformEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
@@ -1611,6 +1679,60 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             withBytes: samples, bytesPerRow: gridSize * MemoryLayout<Float>.stride
         )
         return pixelEquationTexture!
+    }
+
+    private func updateWaveformSamplesTexture(
+        device: MTLDevice,
+        preset: ProjectMDPreset,
+        time: Float,
+        bass: Float,
+        mid: Float,
+        treble: Float
+    ) -> MTLTexture {
+        let sampleCount = 128
+        if waveformSamplesTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .r32Float, width: sampleCount, height: 1, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            waveformSamplesTexture = device.makeTexture(descriptor: descriptor)
+        }
+        let samples = levelProvider.waveformSamples
+        var values = [Float](repeating: 0, count: sampleCount)
+        for index in 0..<sampleCount {
+            let x = Float(index) / Float(sampleCount - 1) * 2 - 1
+            let variables: [String: Float] = [
+                "x": x, "u": x * 0.5 + 0.5,
+                "time": time, "bass": bass, "mid": mid,
+                "treb": treble, "treble": treble
+            ]
+            let equationValue = preset.vertexEquations.reduce(Float(0)) {
+                $0 + $1.expression.evaluate(variables: variables, fields: [:])
+            }
+            values[index] = min(max(samples[index] * 3.0 + equationValue, -1), 1)
+        }
+        waveformSamplesTexture?.replace(
+            region: MTLRegionMake2D(0, 0, sampleCount, 1), mipmapLevel: 0,
+            withBytes: values, bytesPerRow: sampleCount * MemoryLayout<Float>.stride
+        )
+        return waveformSamplesTexture!
+    }
+
+    private func updateSpectrumTexture(device: MTLDevice) -> MTLTexture {
+        let sampleCount = 64
+        if spectrumTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .r32Float, width: sampleCount, height: 1, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            spectrumTexture = device.makeTexture(descriptor: descriptor)
+        }
+        let samples = levelProvider.spectrumSamples
+        spectrumTexture?.replace(
+            region: MTLRegionMake2D(0, 0, sampleCount, 1), mipmapLevel: 0,
+            withBytes: samples, bytesPerRow: sampleCount * MemoryLayout<Float>.stride
+        )
+        return spectrumTexture!
     }
 
     private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {

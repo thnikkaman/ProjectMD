@@ -552,6 +552,8 @@ fragment float4 projectmd_particle_fragment(
 fragment float4 projectmd_waveform_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> renderedFrame [[texture(0)]],
+    texture2d<float> waveformSamples [[texture(1)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
@@ -578,6 +580,10 @@ fragment float4 projectmd_waveform_fragment(
     int waveCodeMode = int(clamp(floor(uniforms.wavecode.w + 0.5), 0.0, 3.0));
     float waveCodeSamples = clamp(uniforms.wavecode1.w, 8.0, 96.0);
     float samplePhase = floor(angle * waveCodeSamples) / waveCodeSamples;
+    float waveformSampleX = fract(angle / 6.2831853 + 0.5);
+    float realWaveform = waveformSamples.sample(frameSampler, float2(waveformSampleX, 0.5)).r;
+    float spectrumSampleX = fract(abs(angle) / 6.2831853 * 2.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, float2(spectrumSampleX, 0.5)).r;
     float modeFrequency = 26.0 + float(waveCodeMode) * 11.0;
     float alphaVolume = (uniforms.waveRanges.y > uniforms.waveRanges.x)
         ? smoothstep(uniforms.waveRanges.x, uniforms.waveRanges.y, bandEnergy)
@@ -592,6 +598,7 @@ fragment float4 projectmd_waveform_fragment(
             * (bass * 0.95 + mid * 0.35));
     float waveform = abs(sin(angle * 72.0 + uniforms.timeAudio.x * 4.0
         + sin(angle * 9.0) * bass * 3.0)) * uniforms.wave.y * spectrumGain;
+    waveform += abs(realWaveform) * (0.28 + bass * 0.65);
     float smoothWaveform = 0.5 + 0.5 * sin(angle * 72.0
         + uniforms.timeAudio.x * 4.0 + sin(angle * 9.0) * bass * 3.0);
     waveform = mix(waveform, smoothWaveform, waveSmoothing);
@@ -630,6 +637,7 @@ fragment float4 projectmd_waveform_fragment(
         waveform = pow(abs(sin(angle * 54.0 + uniforms.timeAudio.x * 5.0)), 0.45)
             * modulatedScale * spectrumGain;
     }
+    waveform += spectrumBand * (0.12 + bass * 0.28 + treble * 0.22);
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
         + cos(angle * 7.0) * mid * 4.0))
         * (0.55 + uniforms.wave.y * 0.35) * spectrumGain;

@@ -242,6 +242,10 @@ rg -q 'pixelEquationTexture' "$swift_source" && rg -q 'updatePixelEquationTextur
   echo "sampled per-pixel equation contract is missing" >&2
   exit 1
 }
+rg -q 'waveformSamplesTexture' "$swift_source" && rg -q 'waveformSamples' "$swift_source" && rg -q 'spectrumTexture' "$swift_source" && rg -q 'spectrumSamples' "$swift_source" && rg -q 'texture2d<float> waveformSamples' "$metal_source" && rg -q 'texture2d<float> spectrumSamples' "$metal_source" || {
+  echo "real waveform sample contract is missing" >&2
+  exit 1
+}
 
 rg -q 'showingFileImporter' "$swift_source" && rg -q 'importerRoute' "$swift_source" && rg -q 'ProjectMDPresetCatalog.preset\(url:' "$swift_source" && rg -q 'filenameExtension: "milk"' "$swift_source" || {
     echo "external preset import contract is missing" >&2
