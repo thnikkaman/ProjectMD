@@ -445,6 +445,9 @@ actually integrated.
 - Generated test tones now use a controlled 1.25 Hz amplitude pulse from
   0.12 to 0.48 peak while retaining their selected frequency. This makes
   reactivity visible without changing the low/mid/high band-selection test.
+- Band ownership is now intentionally explicit in the Metal stage: bass drives
+  scale and petal expansion, mid drives field rotation and secondary-ring
+  displacement, and treble drives a high-frequency contour and color lift.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
