@@ -9,9 +9,8 @@
 - Mac checkout: `/Users/brian/ProjectMD` on `main`, cloned from
   `https://github.com/thnikkaman/ProjectMD.git`.
 - Repository state: first local iOS app target, diagnostics logger, pinned
-  projectM source, AVAudioEngine PCM source, adapter, and explicit projectM
-  bridge boundary are implemented in the current local commit after this
-  update; the commit is not yet pushed.
+  projectM source, AVAudioEngine PCM source, adapter, and C-compatible
+  projectM bridge seam are implemented locally; the commit is not yet pushed.
 - Toolchain evidence: Xcode 26.6 (17F113), Swift 6.3.3, deployment target
   iOS 17.0, Swift language mode 5.0.
 - Validation evidence: `xcodebuild -list` succeeded; unsigned Debug builds
@@ -32,6 +31,10 @@
   `vendor/projectm/libprojectM-4.1.7/` with its SHA-256 and LGPL record in
   `vendor/projectm/PROJECTM-4.1.7.md`. Upstream CMake currently rejects iOS
   OpenGL ES builds, so no projectM binary is claimed yet.
+- Bridge status: `CProjectMBridge` is wired through the bridging header and
+  reports `metal-adaptation-not-linked`. It intentionally remains unavailable
+  until the renderer adaptation is implemented; no projectM symbols are linked
+  and no audio work was changed in this step.
 - Renderer: a clear-only MetalKit preview surface now runs at a preferred
   60 FPS while playback is active. It validates the iOS display surface and
   cadence and now reacts to the PCM adapter's lock-free RMS level; it is not
@@ -60,12 +63,13 @@
 
 ## Exact next continuation point
 
-1. Design the iOS renderer adaptation for the pinned projectM source before
-   attempting a static-library build.
-2. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and
-   add a legally cleared bundled preset.
-3. Feed the generated/app-owned PCM through that bridge and verify one preset
-   renders.
+1. Inventory the upstream renderer's OpenGL calls, shader assumptions,
+   feedback textures, and framebuffer lifecycle, then map each to a Metal
+   implementation boundary.
+2. Implement the first Metal-backed renderer slice behind `ProjectMBridge`,
+   keeping the current preview as the fallback.
+3. Add a legally cleared bundled preset and connect it only after the Metal
+   resource lifecycle is proven with deterministic visual fixtures.
 4. Run on a physical iPhone and record measured frame rate and latency.
 
 ## Not yet verified

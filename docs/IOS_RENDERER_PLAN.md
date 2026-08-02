@@ -5,6 +5,8 @@ rejects OpenGL ES when the platform is iOS. The app therefore keeps two
 separate boundaries:
 
 1. `ProjectMBridge` owns the future C-compatible projectM calls and PCM feed.
+   The current `CProjectMBridge` now crosses the Swift/C boundary and reports
+   `metal-adaptation-not-linked` without pretending that projectM is ready.
 2. `MetalPreviewRenderer` currently validates the iOS display surface and
    reacts to the PCM adapter's lock-free level signal.
 

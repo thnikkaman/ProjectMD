@@ -275,11 +275,36 @@ protocol VisualizerController {
 }
 
 protocol ProjectMBridge {
+    var failureReason: String { get }
     func start() -> Bool
 }
 
 final class UnavailableProjectMBridge: ProjectMBridge {
+    let failureReason = "metal-adaptation-not-linked"
     func start() -> Bool { false }
+}
+
+final class CProjectMBridge: ProjectMBridge {
+    private let handle: OpaquePointer
+
+    init?() {
+        guard let handle = projectmd_projectm_bridge_create() else {
+            return nil
+        }
+        self.handle = handle
+    }
+
+    deinit {
+        projectmd_projectm_bridge_destroy(handle)
+    }
+
+    var failureReason: String {
+        String(cString: projectmd_projectm_bridge_status_message(handle))
+    }
+
+    func start() -> Bool {
+        projectmd_projectm_bridge_start(handle) != 0
+    }
 }
 
 final class ProjectMVisualizerController: VisualizerController {
@@ -291,11 +316,11 @@ final class ProjectMVisualizerController: VisualizerController {
     init(
         diagnostics: ProjectMDDiagnostics,
         pcmLevelProvider: PCMLevelProvider,
-        bridge: ProjectMBridge = UnavailableProjectMBridge()
+        bridge: ProjectMBridge? = nil
     ) {
         self.diagnostics = diagnostics
         self.pcmLevelProvider = pcmLevelProvider
-        self.bridge = bridge
+        self.bridge = bridge ?? CProjectMBridge() ?? UnavailableProjectMBridge()
     }
 
     func start() {
@@ -304,7 +329,10 @@ final class ProjectMVisualizerController: VisualizerController {
             diagnostics.record(event: "renderer.backend.ready", fields: ["backend": "projectm"])
         } else {
             state = .metalPreview
-            diagnostics.record(event: "renderer.backend.unavailable", fields: ["backend": "projectm"])
+            diagnostics.record(
+                event: "renderer.backend.unavailable",
+                fields: ["backend": "projectm", "reason": bridge.failureReason]
+            )
             diagnostics.record(event: "renderer.metal.preview.started", fields: ["fps": "60"])
         }
     }
