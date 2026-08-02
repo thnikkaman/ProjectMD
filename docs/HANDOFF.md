@@ -596,6 +596,11 @@ actually integrated.
   targets for wave, ring/orbit, and echo controls. The built-in Equation Motion
   fixture exercises those targets and functions; per-pixel and per-vertex
   equation execution remain later iterations.
+- Iteration 2 adds sampled per-pixel equation fields. Imported `per_pixel_*`
+  expressions and the Equation Motion fixture are evaluated on a bounded 32×32
+  CPU grid with `x`, `y`, `u`, `v`, `r`, `d`, `ang`, time, and analyzer-band
+  variables, uploaded as an `r32Float` Metal texture, and sampled by the
+  MilkDrop subset warp path.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

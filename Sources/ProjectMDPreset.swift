@@ -83,6 +83,7 @@ struct ProjectMDPreset {
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
+    let pixelEquations: [ProjectMDPixelEquation]
 
     init(
         identifier: String,
@@ -163,7 +164,8 @@ struct ProjectMDPreset {
         styleMode: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
-        frameEquations: [ProjectMDFrameEquation] = []
+        frameEquations: [ProjectMDFrameEquation] = [],
+        pixelEquations: [ProjectMDPixelEquation] = []
     ) {
         self.identifier = identifier
         self.displayName = displayName
@@ -244,6 +246,7 @@ struct ProjectMDPreset {
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
+        self.pixelEquations = pixelEquations
     }
 
     init(values: [String: String], fallback: ProjectMDPreset) {
@@ -374,6 +377,10 @@ struct ProjectMDPreset {
             .filter { $0.key.lowercased().hasPrefix("per_frame_") }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .compactMap { ProjectMDFrameEquation(source: $0.value) }
+        pixelEquations = values
+            .filter { $0.key.lowercased().hasPrefix("per_pixel_") }
+            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+            .compactMap { ProjectMDPixelEquation(key: $0.key, source: $0.value) }
     }
 
     static let concentricFeedback = ProjectMDPreset(
@@ -1127,6 +1134,10 @@ struct ProjectMDPreset {
             ProjectMDFrameEquation(source: "ring_frequency = 15 + floor(treble * 8) + 4 * abs(sin(time * 0.4))")!,
             ProjectMDFrameEquation(source: "orbit_speed = if(bass > 0.25, -1.8, 0.7)")!,
             ProjectMDFrameEquation(source: "echo_zoom = clamp(1 + 0.04 * sin(time * 0.9), 0.8, 1.2)")!
+        ],
+        pixelEquations: [
+            ProjectMDPixelEquation(key: "per_pixel_1", source: "sin(x * 8 + time) * (0.03 + bass * 0.08)" )!,
+            ProjectMDPixelEquation(key: "per_pixel_2", source: "cos(y * 7 - time * 0.7) * (0.02 + mid * 0.05)" )!
         ]
     )
 
@@ -1467,7 +1478,8 @@ struct ProjectMDPreset {
             perPixelWarp: perPixelWarp,
             styleMode: styleMode,
             echoAlpha: values[.echoAlpha] ?? echoAlpha,
-            echoZoom: values[.echoZoom] ?? echoZoom, frameEquations: frameEquations
+            echoZoom: values[.echoZoom] ?? echoZoom, frameEquations: frameEquations,
+            pixelEquations: pixelEquations
         )
     }
 }
@@ -1550,6 +1562,19 @@ struct ProjectMDFrameEquation {
         guard parts.count == 2, let target = ProjectMDFrameTarget(name: parts[0]),
               let expression = ProjectMDExpression(source: parts[1]) else { return nil }
         self.target = target
+        self.expression = expression
+    }
+}
+
+struct ProjectMDPixelEquation {
+    let key: String
+    let source: String
+    let expression: ProjectMDExpression
+
+    init?(key: String, source: String) {
+        guard let expression = ProjectMDExpression(source: source) else { return nil }
+        self.key = key
+        self.source = source
         self.expression = expression
     }
 }

@@ -110,6 +110,7 @@ fragment float4 projectmd_present_fragment(
 fragment float4 projectmd_milkdrop_subset_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> pixelEquation [[texture(1)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -126,6 +127,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0);
+    float pixelEquationValue = pixelEquation.sample(frameSampler, in.uv).r;
     int styleMode = int(clamp(floor(uniforms.style.x + 0.5), 0.0, 4.0));
     float ringFrequency = max(uniforms.pattern.x, 1.0);
     float ringSpeed = uniforms.pattern.y;
@@ -184,6 +186,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
     sampleUV += float2(sin(sampleUV.y * 18.0 + time * 1.7),
         cos(sampleUV.x * 16.0 - time * 1.2)) * perPixelWarp * (0.006 + bass * 0.012);
+    sampleUV += float2(pixelEquationValue, -pixelEquationValue)
+        * (0.012 + perPixelWarp * 0.026);
     sampleUV = mix(sampleUV, fract(sampleUV), clamp(uniforms.specials.w, 0.0, 1.0));
     float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0);
     float2 mirroredSampleUV = float2(abs(sampleUV.x * 2.0 - 1.0), sampleUV.y);

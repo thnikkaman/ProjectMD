@@ -1251,6 +1251,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var samplerState: MTLSamplerState?
     private var feedbackTextures: [MTLTexture] = []
     private var waveformTexture: MTLTexture?
+    private var pixelEquationTexture: MTLTexture?
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
@@ -1354,7 +1355,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.perPixelWarp != preset.perPixelWarp
                 || self.preset.styleMode != preset.styleMode
                 || self.preset.echoAlpha != preset.echoAlpha
-                || self.preset.echoZoom != preset.echoZoom else {
+                || self.preset.echoZoom != preset.echoZoom
+                || self.preset.pixelEquations.map({ $0.source }) != preset.pixelEquations.map({ $0.source }) else {
             return
         }
         self.preset = preset
@@ -1458,6 +1460,10 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             time: Float(phase), bass: bassLevel, mid: midLevel,
             treble: trebleLevel, transition: subsetTransition
         )
+        let pixelTexture = updatePixelEquationTexture(
+            device: view.device!, preset: animatedPreset, time: Float(phase),
+            bass: bassLevel, mid: midLevel, treble: trebleLevel
+        )
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5
             && animatedPreset.styleMode < 6.5
@@ -1479,6 +1485,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         }
         feedbackEncoder.setRenderPipelineState(usesPlasmaFamily ? plasmaPipeline : (usesVolumetricFamily ? volumetricPipeline : (usesVectorFamily ? vectorPipeline : (usesPrimitiveFamily ? primitivePipeline : (usesTunnelFamily ? tunnelPipeline : (usesParticleFamily ? particlePipeline : (useMilkdropSubset ? milkdropPipeline : feedbackPipeline)))))))
         feedbackEncoder.setFragmentTexture(readTexture, index: 0)
+        feedbackEncoder.setFragmentTexture(pixelTexture, index: 1)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
         if useMilkdropSubset && !usesParticleFamily && !usesTunnelFamily && !usesPrimitiveFamily && !usesVectorFamily && !usesVolumetricFamily && !usesPlasmaFamily {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,
@@ -1559,6 +1566,51 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 "fps_target": String(frameRate)
             ])
         }
+    }
+
+    private func updatePixelEquationTexture(
+        device: MTLDevice,
+        preset: ProjectMDPreset,
+        time: Float,
+        bass: Float,
+        mid: Float,
+        treble: Float
+    ) -> MTLTexture {
+        let gridSize = 32
+        if pixelEquationTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .r32Float, width: gridSize, height: gridSize, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            pixelEquationTexture = device.makeTexture(descriptor: descriptor)
+        }
+        var samples = [Float](repeating: 0, count: gridSize * gridSize)
+        if !preset.pixelEquations.isEmpty {
+            for y in 0..<gridSize {
+                for x in 0..<gridSize {
+                    let normalizedX = Float(x) / Float(gridSize - 1) * 2 - 1
+                    let normalizedY = Float(y) / Float(gridSize - 1) * 2 - 1
+                    let variables: [String: Float] = [
+                        "x": normalizedX, "y": normalizedY,
+                        "u": normalizedX * 0.5 + 0.5, "v": normalizedY * 0.5 + 0.5,
+                        "r": hypot(normalizedX, normalizedY),
+                        "d": hypot(normalizedX, normalizedY),
+                        "ang": atan2(normalizedY, normalizedX),
+                        "time": time, "bass": bass, "mid": mid,
+                        "treb": treble, "treble": treble
+                    ]
+                    let value = preset.pixelEquations.reduce(Float(0)) {
+                        $0 + $1.expression.evaluate(variables: variables, fields: [:])
+                    }
+                    samples[y * gridSize + x] = min(max(value, -1), 1)
+                }
+            }
+        }
+        pixelEquationTexture?.replace(
+            region: MTLRegionMake2D(0, 0, gridSize, gridSize), mipmapLevel: 0,
+            withBytes: samples, bytesPerRow: gridSize * MemoryLayout<Float>.stride
+        )
+        return pixelEquationTexture!
     }
 
     private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {
