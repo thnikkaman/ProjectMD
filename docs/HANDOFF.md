@@ -410,6 +410,12 @@ actually integrated.
   in-place `updatePreset` path instead of changing the SwiftUI identity of the
   `MTKView`. This avoids tearing down and rebuilding Metal pipelines and
   textures at each automatic transition.
+- Follow-up measurement fix: the cumulative drop counter now reports the
+  accumulated frame-cadence deficit rather than rounding each late simulator
+  callback into a whole dropped frame. The previous estimator reported 830
+  drops alongside approximately 58 FPS and 0.30 ms CPU encode time while
+  playback was stopped, so it was measuring callback jitter rather than a
+  credible rendering failure.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog

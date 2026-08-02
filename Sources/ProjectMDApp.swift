@@ -1226,6 +1226,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var subsetTransition: Float = 0
     private var lastFrameTime = CACurrentMediaTime()
     private var estimatedDroppedFrames = 0
+    private var activeRenderSeconds = 0.0
     private var visibilityGapCount = 0
 
     init(
@@ -1310,8 +1311,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         // off-screen. Treat that as a visibility gap, not as dropped frames.
         if frameInterval >= 0.5 {
             visibilityGapCount += 1
-        } else if frameInterval > (1.5 / Double(max(frameRate, 1))) {
-            estimatedDroppedFrames += max(1, Int((frameInterval * Double(frameRate)).rounded()) - 1)
+        } else {
+            // Accumulate fractional cadence deficit instead of rounding every
+            // late callback up to a whole dropped frame. Simulator callback
+            // jitter commonly produces 25–35 ms intervals while the measured
+            // renderer remains near its requested frame rate.
+            activeRenderSeconds += frameInterval
         }
         guard let descriptor = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,
@@ -1402,6 +1407,10 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
         readTextureIndex = 1 - readTextureIndex
         frameCount += 1
+        if activeRenderSeconds > 0 {
+            let expectedFrames = activeRenderSeconds * Double(max(frameRate, 1))
+            estimatedDroppedFrames = max(0, Int((expectedFrames - Double(frameCount)).rounded()))
+        }
         if frameCount % 15 == 0 {
             let measuredFPS = frameInterval > 0 ? 1.0 / frameInterval : 0
             let encodeMilliseconds = (CACurrentMediaTime() - frameStart) * 1000.0
