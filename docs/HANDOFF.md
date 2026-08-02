@@ -426,6 +426,11 @@ actually integrated.
   applies a documented 2% callback-cadence tolerance to avoid treating stable
   59–60 FPS simulator scheduling as a renderer failure; substantially lower
   sustained cadence remains visible.
+- Cadence-tolerance build smoke evidence: after clean terminate/relaunch, the
+  simulator showed 60.0 FPS, 0.16 ms CPU encode, and 25 cumulative estimated
+  misses after approximately eight seconds. The remaining count is startup or
+  intermittent callback debt, not a sustained CPU-rendering stall; physical
+  device profiling remains required for display-GPU conclusions.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
