@@ -15,6 +15,10 @@ struct ProjectMDPreset {
     let ringSpeed: Float
     let orbitFrequency: Float
     let orbitSpeed: Float
+    let centerX: Float
+    let centerY: Float
+    let translateX: Float
+    let translateY: Float
     let tint: SIMD4<Float>
     let waveAlpha: Float
     let waveScale: Float
@@ -34,6 +38,10 @@ struct ProjectMDPreset {
         ringSpeed: Float,
         orbitFrequency: Float,
         orbitSpeed: Float,
+        centerX: Float = 0.5,
+        centerY: Float = 0.5,
+        translateX: Float = 0,
+        translateY: Float = 0,
         tint: SIMD4<Float>,
         waveAlpha: Float = 0.24,
         waveScale: Float = 1.0,
@@ -52,6 +60,10 @@ struct ProjectMDPreset {
         self.ringSpeed = ringSpeed
         self.orbitFrequency = orbitFrequency
         self.orbitSpeed = orbitSpeed
+        self.centerX = centerX
+        self.centerY = centerY
+        self.translateX = translateX
+        self.translateY = translateY
         self.tint = tint
         self.waveAlpha = waveAlpha
         self.waveScale = waveScale
@@ -92,6 +104,10 @@ struct ProjectMDPreset {
         ringSpeed = number("ring_speed", derivedRingSpeed)
         orbitFrequency = number("orbit_frequency", derivedOrbitFrequency)
         orbitSpeed = number("orbit_speed", derivedOrbitSpeed)
+        centerX = aliasedNumber(fallback.centerX, "cx", "center_x", "fCenterX")
+        centerY = aliasedNumber(fallback.centerY, "cy", "center_y", "fCenterY")
+        translateX = aliasedNumber(fallback.translateX, "dx", "translate_x", "fVideoEchoX")
+        translateY = aliasedNumber(fallback.translateY, "dy", "translate_y", "fVideoEchoY")
         tint = SIMD4<Float>(
             aliasedNumber(fallback.tint.x, "tint_r", "wave_r"),
             aliasedNumber(fallback.tint.y, "tint_g", "wave_g"),
@@ -171,7 +187,7 @@ struct ProjectMDPreset {
         return ProjectMDMilkdropFrameUniforms(
             timeAudio: SIMD4<Float>(time, min(max(bass, 0), 1), min(max(mid, 0), 1), min(max(treble, 0), 1)),
             motion: SIMD4<Float>(zoom, rotation, decay, warp),
-            center: SIMD4<Float>(0.5, 0.5, 0, 0),
+            center: SIMD4<Float>(centerX, centerY, translateX, translateY),
             color: SIMD4<Float>(tint.x, tint.y, tint.z, 0.24),
             wave: SIMD4<Float>(
                 min(max(waveAlpha, 0), 1),
@@ -191,6 +207,8 @@ struct ProjectMDPreset {
         guard !frameEquations.isEmpty else { return self }
         var values: [ProjectMDFrameTarget: Float] = [
             .zoom: zoom, .rotation: rotation, .warp: warp, .decay: decay,
+            .centerX: centerX, .centerY: centerY,
+            .translateX: translateX, .translateY: translateY,
             .waveRed: tint.x, .waveGreen: tint.y, .waveBlue: tint.z
         ]
         let variables: [String: Float] = [
@@ -207,6 +225,10 @@ struct ProjectMDPreset {
             decay: values[.decay] ?? decay, warp: values[.warp] ?? warp,
             ringFrequency: ringFrequency, ringSpeed: ringSpeed,
             orbitFrequency: orbitFrequency, orbitSpeed: orbitSpeed,
+            centerX: values[.centerX] ?? centerX,
+            centerY: values[.centerY] ?? centerY,
+            translateX: values[.translateX] ?? translateX,
+            translateY: values[.translateY] ?? translateY,
             tint: SIMD4<Float>(values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y, values[.waveBlue] ?? tint.z, tint.w),
             waveAlpha: waveAlpha, waveScale: waveScale, echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
@@ -232,7 +254,7 @@ struct ProjectMDMilkdropFrameUniforms {
 }
 
 enum ProjectMDFrameTarget: Hashable {
-    case zoom, rotation, warp, decay, waveRed, waveGreen, waveBlue
+    case zoom, rotation, warp, decay, centerX, centerY, translateX, translateY, waveRed, waveGreen, waveBlue
 
     init?(name: String) {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -240,6 +262,10 @@ enum ProjectMDFrameTarget: Hashable {
         case "rot", "rotation": self = .rotation
         case "warp": self = .warp
         case "fdecay", "decay": self = .decay
+        case "cx", "center_x", "fcenterx": self = .centerX
+        case "cy", "center_y", "fcentery": self = .centerY
+        case "dx", "translate_x", "fvideoechox": self = .translateX
+        case "dy", "translate_y", "fvideoechoy": self = .translateY
         case "wave_r": self = .waveRed
         case "wave_g": self = .waveGreen
         case "wave_b": self = .waveBlue

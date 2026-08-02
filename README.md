@@ -77,7 +77,8 @@ MilkDrop equations and shader programs are not yet interpreted. Standard wave
 and echo values also derive ring/orbit motion in the translated subset so the
 catalog remains visually varied during this incremental implementation. A
 bounded expression subset now evaluates common `per_frame_*` assignments for
-time/audio-driven zoom, rotation, warp, decay, and wave color.
+time/audio-driven zoom, rotation, warp, decay, center/translation, and wave
+color.
 An external `.milk` file can also be imported; supported scalar fields apply
 immediately, while unsupported equations and shaders safely fall back to the
 translated subset.

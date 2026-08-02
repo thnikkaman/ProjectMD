@@ -1287,6 +1287,10 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.ringSpeed != preset.ringSpeed
                 || self.preset.orbitFrequency != preset.orbitFrequency
                 || self.preset.orbitSpeed != preset.orbitSpeed
+                || self.preset.centerX != preset.centerX
+                || self.preset.centerY != preset.centerY
+                || self.preset.translateX != preset.translateX
+                || self.preset.translateY != preset.translateY
                 || self.preset.tint != preset.tint
                 || self.preset.waveAlpha != preset.waveAlpha
                 || self.preset.waveScale != preset.waveScale

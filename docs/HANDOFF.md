@@ -475,6 +475,9 @@ actually integrated.
 - The subset also uses parsed wave alpha/scale and echo alpha values for
   ribbon detail, feedback echo weighting, and generated-frame blend strength,
   making those imported preset controls visible in the animation.
+- The expression subset now supports per-frame center and translation targets
+  (`cx`, `cy`, `dx`, and `dy`, including common aliases). These values feed the
+  Metal coordinate origin and echo offset and can animate with audio/time.
 - ProjectMD bundles 9,795 Cream of the Crop `.milk` presets alongside the three
   authored fallback presets, but the built-in rotation is intentionally curated
   to one representative major style each: Concentric Feedback, Aurora Pulse,
