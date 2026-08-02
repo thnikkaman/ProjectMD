@@ -148,6 +148,14 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0);
     float2 mirroredSampleUV = float2(abs(sampleUV.x * 2.0 - 1.0), sampleUV.y);
     sampleUV = mix(sampleUV, mirroredSampleUV, mirrorAmount);
+    int echoOrientation = int(clamp(floor(uniforms.effects2.z + 0.5), 0.0, 3.0));
+    if (echoOrientation == 1) {
+        sampleUV = float2(1.0 - sampleUV.y, sampleUV.x);
+    } else if (echoOrientation == 2) {
+        sampleUV = float2(1.0 - sampleUV.x, 1.0 - sampleUV.y);
+    } else if (echoOrientation == 3) {
+        sampleUV = float2(sampleUV.y, 1.0 - sampleUV.x);
+    }
     float2 echoVector = float2(cos(time * 0.7), sin(time * 0.9))
         * (0.006 + mid * 0.018 + abs(rotation) * 0.002);
     float3 feedbackCenter = previousFrame.sample(frameSampler, sampleUV).rgb;

@@ -517,6 +517,9 @@ actually integrated.
   built-in Darkened Feedback fixture exercises the effect.
 - MilkDrop `bMirror` is now parsed and applies bounded horizontal feedback
   mirroring. The built-in Mirrored Feedback fixture exercises the effect.
+- MilkDrop `nVideoEchoOrientation` is now parsed and applies bounded 90-degree
+  feedback rotation/flip modes. The built-in Echo Orientation fixture
+  exercises the effect.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

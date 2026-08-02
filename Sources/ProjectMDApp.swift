@@ -1309,6 +1309,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.brightenColors != preset.brightenColors
                 || self.preset.darkenColors != preset.darkenColors
                 || self.preset.mirrorFeedback != preset.mirrorFeedback
+                || self.preset.echoOrientation != preset.echoOrientation
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

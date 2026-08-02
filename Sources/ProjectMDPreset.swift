@@ -42,6 +42,7 @@ struct ProjectMDPreset {
     let brightenColors: Float
     let darkenColors: Float
     let mirrorFeedback: Float
+    let echoOrientation: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -85,6 +86,7 @@ struct ProjectMDPreset {
         brightenColors: Float = 0,
         darkenColors: Float = 0,
         mirrorFeedback: Float = 0,
+        echoOrientation: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -127,6 +129,7 @@ struct ProjectMDPreset {
         self.brightenColors = brightenColors
         self.darkenColors = darkenColors
         self.mirrorFeedback = mirrorFeedback
+        self.echoOrientation = echoOrientation
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -193,6 +196,7 @@ struct ProjectMDPreset {
         brightenColors = flag(fallback.brightenColors, "bBrighten", "brighten_colors")
         darkenColors = flag(fallback.darkenColors, "bDarken", "darken_colors")
         mirrorFeedback = flag(fallback.mirrorFeedback, "bMirror", "mirror_feedback")
+        echoOrientation = min(max(aliasedNumber(fallback.echoOrientation, "nVideoEchoOrientation", "echo_orientation"), 0), 3)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -585,6 +589,26 @@ struct ProjectMDPreset {
         echoAlpha: 0.22
     )
 
+    static let echoOrientation = ProjectMDPreset(
+        identifier: "projectmd.echo-orientation",
+        displayName: "Echo Orientation",
+        version: 1,
+        zoom: 1.02,
+        rotation: -0.52,
+        decay: 0.974,
+        warp: 0.009,
+        ringFrequency: 21.0,
+        ringSpeed: -1.3,
+        orbitFrequency: 4.0,
+        orbitSpeed: 1.6,
+        tint: SIMD4<Float>(0.12, 0.035, 0.08, 1.0),
+        waveAlpha: 0.36,
+        waveScale: 1.22,
+        echoOrientation: 1.0,
+        echoAlpha: 0.28,
+        echoZoom: 1.04
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -626,7 +650,7 @@ struct ProjectMDPreset {
             , outerShape: outerShape, outerShapeColor: outerShapeColor
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
             , effects: SIMD4<Float>(invertColors, solarizeColors, blurFeedback, brightenColors)
-            , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, 0, 0)
+            , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, 0)
         )
     }
 
@@ -674,6 +698,7 @@ struct ProjectMDPreset {
             brightenColors: brightenColors,
             darkenColors: darkenColors,
             mirrorFeedback: mirrorFeedback,
+            echoOrientation: echoOrientation,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
