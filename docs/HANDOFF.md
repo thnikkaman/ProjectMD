@@ -569,6 +569,10 @@ actually integrated.
   Vortex Geometry, and Lattice Geometry fixtures exercise structural differences
   in sampling, radial deformation, and grid/shape generation rather than only
   palette changes.
+- The first independent render family is `Particle Field`. It uses its own
+  Metal pipeline and fragment entry point for audio-reactive orbiting particles,
+  depth-scaled point size, trails, core glow, and bass/mid/treble-driven motion.
+  It does not use the radial MilkDrop subset or waveform overlay path.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

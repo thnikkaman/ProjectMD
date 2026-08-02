@@ -292,6 +292,48 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     return float4(composite, 1.0);
 }
 
+fragment float4 projectmd_particle_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float2 trailUV = in.uv + float2(sin(time * 0.31), cos(time * 0.23))
+        * (0.003 + mid * 0.01);
+    float3 trails = previousFrame.sample(frameSampler, trailUV).rgb * (0.72 + bass * 0.12);
+    float3 particles = float3(0.0);
+    for (int index = 0; index < 28; index++) {
+        float seed = float(index) * 12.9898;
+        float randomA = fract(sin(seed) * 43758.5453);
+        float randomB = fract(sin(seed + 4.17) * 19231.113);
+        float speed = 0.12 + randomA * 0.34 + bass * 0.28;
+        float age = fract(time * speed * 0.18 + randomB);
+        float angle = randomA * 6.2831853 + time * (0.18 + randomB * 0.42);
+        float radius = 0.04 + age * (0.64 + bass * 0.22);
+        radius += sin(time * (1.4 + randomA * 2.0) + float(index))
+            * (0.012 + mid * 0.028);
+        float2 point = float2(cos(angle), sin(angle)) * radius;
+        point.x *= 1.0 + sin(time * 0.6 + randomB * 5.0) * 0.24;
+        point.y *= 0.72 + treble * 0.22;
+        float size = (0.003 + (1.0 - age) * 0.018) * (1.0 + bass * 1.8);
+        float distanceSquared = dot(centered - point, centered - point);
+        float glow = exp(-distanceSquared / max(size * size, 0.00001));
+        float3 particleColor = float3(
+            0.22 + treble * 0.48,
+            0.18 + mid * 0.46,
+            0.30 + bass * 0.55);
+        particles += glow * particleColor * (0.35 + (1.0 - age) * 0.95);
+    }
+    float core = exp(-dot(centered, centered) / (0.018 + bass * 0.025));
+    particles += core * float3(0.22 + treble * 0.3,
+        0.15 + mid * 0.25, 0.28 + bass * 0.35);
+    return float4(min(trails + particles, 1.0), 1.0);
+}
+
 fragment float4 projectmd_waveform_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> renderedFrame [[texture(0)]],

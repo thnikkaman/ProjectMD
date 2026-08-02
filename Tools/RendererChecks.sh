@@ -17,6 +17,7 @@ for entry_point in \
     projectmd_fullscreen_vertex \
     projectmd_feedback_fragment \
     projectmd_milkdrop_subset_fragment \
+    projectmd_particle_fragment \
     projectmd_waveform_fragment \
     projectmd_present_fragment; do
     rg -q "(vertex|fragment)[[:space:]]+.*${entry_point}" "$metal_source" || {
@@ -56,6 +57,10 @@ rg -q 'float4 timeAudio;' "$metal_source" && rg -q 'float4 wave;' "$metal_source
 rg -q 'waveformTexture = device.makeTexture' "$swift_source" && rg -q 'setRenderPipelineState\(waveformPipeline\)' "$swift_source" || {
     echo "waveform texture lifecycle contract is missing" >&2
     exit 1
+}
+rg -q 'particlePipeline' "$swift_source" && rg -q 'usesParticleFamily' "$swift_source" || {
+  echo "particle render-family pipeline contract is missing" >&2
+  exit 1
 }
 rg -q 'normalizedPower' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {
     echo "three-band PCM analysis contract is missing" >&2
