@@ -552,6 +552,10 @@ actually integrated.
 - Wavecode alpha and placement now parse `wavecode_0_a`, `wavecode_0_x`, and
   `wavecode_0_y`, applying bounded opacity and phase placement to the layered
   waveform. The built-in Placed Wavecode fixture exercises those controls.
+- Wavecode color/mode controls now parse `bMaximizeWaveColor`,
+  `wavecode_0_mode`, and `wavecode_0_samples`, applying bounded color
+  normalization, harmonic selection, and angular sampling. The built-in
+  Wavecode Modes fixture exercises the behavior.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

@@ -70,6 +70,9 @@ struct ProjectMDPreset {
     let waveCodeAlpha: Float
     let waveCodeX: Float
     let waveCodeY: Float
+    let maximizeWaveColor: Float
+    let waveCodeMode: Float
+    let waveCodeSamples: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -141,6 +144,9 @@ struct ProjectMDPreset {
         waveCodeAlpha: Float = 1,
         waveCodeX: Float = 0.5,
         waveCodeY: Float = 0.5,
+        maximizeWaveColor: Float = 0,
+        waveCodeMode: Float = 0,
+        waveCodeSamples: Float = 32,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -211,6 +217,9 @@ struct ProjectMDPreset {
         self.waveCodeAlpha = waveCodeAlpha
         self.waveCodeX = waveCodeX
         self.waveCodeY = waveCodeY
+        self.maximizeWaveColor = maximizeWaveColor
+        self.waveCodeMode = waveCodeMode
+        self.waveCodeSamples = waveCodeSamples
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -305,6 +314,9 @@ struct ProjectMDPreset {
         waveCodeAlpha = min(max(aliasedNumber(fallback.waveCodeAlpha, "wavecode_0_a", "wavecode_a"), 0), 1)
         waveCodeX = min(max(aliasedNumber(fallback.waveCodeX, "wavecode_0_x", "wavecode_x"), 0), 1)
         waveCodeY = min(max(aliasedNumber(fallback.waveCodeY, "wavecode_0_y", "wavecode_y"), 0), 1)
+        maximizeWaveColor = flag(fallback.maximizeWaveColor, "bMaximizeWaveColor", "maximize_wave_color")
+        waveCodeMode = min(max(aliasedNumber(fallback.waveCodeMode, "wavecode_0_mode", "wavecode_mode"), 0), 3)
+        waveCodeSamples = min(max(aliasedNumber(fallback.waveCodeSamples, "wavecode_0_samples", "wavecode_samples"), 8), 96)
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -949,6 +961,41 @@ struct ProjectMDPreset {
         echoZoom: 1.03
     )
 
+    static let wavecodeModes = ProjectMDPreset(
+        identifier: "projectmd.wavecode-modes",
+        displayName: "Wavecode Modes",
+        version: 1,
+        zoom: 1.02,
+        rotation: -0.24,
+        decay: 0.974,
+        warp: 0.010,
+        ringFrequency: 21.0,
+        ringSpeed: 1.1,
+        orbitFrequency: 5.0,
+        orbitSpeed: -1.8,
+        tint: SIMD4<Float>(0.13, 0.08, 0.02, 1.0),
+        waveAlpha: 0.34,
+        waveScale: 1.18,
+        waveMode: 2.0,
+        waveCodeEnabled: 1.0,
+        waveCodeScaling: 1.22,
+        waveCodeSmoothing: 0.32,
+        waveCode1Enabled: 1.0,
+        waveCode1Scaling: 0.86,
+        waveCode1Smoothing: 0.60,
+        waveCodeRed: 0.95,
+        waveCodeGreen: 0.42,
+        waveCodeBlue: 0.08,
+        waveCodeAlpha: 0.80,
+        waveCodeX: 0.42,
+        waveCodeY: 0.62,
+        maximizeWaveColor: 1.0,
+        waveCodeMode: 2.0,
+        waveCodeSamples: 18.0,
+        echoAlpha: 0.29,
+        echoZoom: 1.04
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -994,11 +1041,11 @@ struct ProjectMDPreset {
             , modulation: SIMD4<Float>(modWaveAlphaByVolume, modWaveScaleByVolume, zoomExponent, waveSmoothing)
             , waveRanges: SIMD4<Float>(modWaveAlphaStart, modWaveAlphaEnd, modWaveScaleStart, modWaveScaleEnd)
             , geometry: SIMD4<Float>(scaleX, scaleY, warpScale, 0)
-            , wavecode: SIMD4<Float>(waveCodeEnabled, waveCodeScaling, waveCodeSmoothing, 0)
-            , wavecode1: SIMD4<Float>(waveCode1Enabled, waveCode1Scaling, waveCode1Smoothing, 0)
+            , wavecode: SIMD4<Float>(waveCodeEnabled, waveCodeScaling, waveCodeSmoothing, waveCodeMode)
+            , wavecode1: SIMD4<Float>(waveCode1Enabled, waveCode1Scaling, waveCode1Smoothing, waveCodeSamples)
             , wavecode2: SIMD4<Float>(waveCode2Enabled, waveCode2Scaling, waveCode2Smoothing, 0)
             , wavecodeColor: SIMD4<Float>(waveCodeRed, waveCodeGreen, waveCodeBlue, 1)
-            , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, 0)
+            , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
         )
     }
 
@@ -1074,6 +1121,9 @@ struct ProjectMDPreset {
             waveCodeAlpha: waveCodeAlpha,
             waveCodeX: waveCodeX,
             waveCodeY: waveCodeY,
+            maximizeWaveColor: maximizeWaveColor,
+            waveCodeMode: waveCodeMode,
+            waveCodeSamples: waveCodeSamples,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )

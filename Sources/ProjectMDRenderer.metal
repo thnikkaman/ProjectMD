@@ -271,6 +271,10 @@ fragment float4 projectmd_waveform_fragment(
     float waveCodeY = clamp(uniforms.wavecodePosition.z, 0.0, 1.0);
     float waveCodePhase = (waveCodeX - 0.5) * 6.2831853
         + (waveCodeY - 0.5) * 3.1415926;
+    int waveCodeMode = int(clamp(floor(uniforms.wavecode.w + 0.5), 0.0, 3.0));
+    float waveCodeSamples = clamp(uniforms.wavecode1.w, 8.0, 96.0);
+    float samplePhase = floor(angle * waveCodeSamples) / waveCodeSamples;
+    float modeFrequency = 26.0 + float(waveCodeMode) * 11.0;
     float alphaVolume = (uniforms.waveRanges.y > uniforms.waveRanges.x)
         ? smoothstep(uniforms.waveRanges.x, uniforms.waveRanges.y, bandEnergy)
         : step(uniforms.waveRanges.x, bandEnergy);
@@ -287,9 +291,9 @@ fragment float4 projectmd_waveform_fragment(
     float smoothWaveform = 0.5 + 0.5 * sin(angle * 72.0
         + uniforms.timeAudio.x * 4.0 + sin(angle * 9.0) * bass * 3.0);
     waveform = mix(waveform, smoothWaveform, waveSmoothing);
-    float waveCodeLayer = abs(sin(angle * 26.0 + waveCodePhase + uniforms.timeAudio.x * 3.4
+    float waveCodeLayer = abs(sin(samplePhase * modeFrequency + waveCodePhase + uniforms.timeAudio.x * 3.4
         + cos(angle * 5.0) * (mid * 5.0 + treble * 2.0))) * waveCodeScaling;
-    float smoothWaveCode = 0.5 + 0.5 * sin(angle * 26.0 + waveCodePhase
+    float smoothWaveCode = 0.5 + 0.5 * sin(samplePhase * modeFrequency + waveCodePhase
         + uniforms.timeAudio.x * 3.4 + cos(angle * 5.0) * (mid * 5.0 + treble * 2.0));
     waveCodeLayer = mix(waveCodeLayer, smoothWaveCode * waveCodeScaling, waveCodeSmoothing);
     waveform += waveCodeLayer * waveCodeEnabled * 0.35;
@@ -348,6 +352,10 @@ fragment float4 projectmd_waveform_fragment(
         + waveCode2Enabled) / 3.0, 0.0, 1.0);
     float3 wavecodeAccent = clamp(uniforms.wavecodeColor.rgb, 0.0, 1.0)
         * (0.65 + treble * 0.45);
+    float colorPeak = max(max(wavecodeAccent.r, wavecodeAccent.g), wavecodeAccent.b);
+    float3 maximizedWavecodeAccent = wavecodeAccent / max(colorPeak, 0.001);
+    wavecodeAccent = mix(wavecodeAccent, maximizedWavecodeAccent,
+        clamp(uniforms.wavecodePosition.w, 0.0, 1.0));
     float3 layeredAccent = mix(accent, wavecodeAccent, wavecodePresence);
     float alpha = (line * (modulatedAlpha + bass * 0.32)
         + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
