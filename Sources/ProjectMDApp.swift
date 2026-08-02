@@ -1304,6 +1304,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.innerShapeColor != preset.innerShapeColor
                 || self.preset.outerShape != preset.outerShape
                 || self.preset.outerShapeColor != preset.outerShapeColor
+                || self.preset.darkenCenter != preset.darkenCenter
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

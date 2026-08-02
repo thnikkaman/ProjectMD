@@ -26,6 +26,7 @@ struct MilkdropFrameUniforms {
     float4 innerShapeColor;
     float4 outerShape;
     float4 outerShapeColor;
+    float4 specials;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -171,6 +172,9 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         + petals * bassKick * float3(0.10, 0.16, 0.22)
         + kaleidoRibbon * (0.06 + midPulse * 0.16) * float3(0.18, 0.10, 0.24)
         + orbitPattern * (0.04 + treble * 0.12) * float3(0.12, 0.20, 0.16);
+    float centerDarken = clamp(uniforms.specials.x, 0.0, 1.0)
+        * smoothstep(0.34, 0.0, radius);
+    generated *= 1.0 - centerDarken * 0.72;
     float shapeDistance = max(abs(in.uv.x - uniforms.center.x),
         abs(in.uv.y - uniforms.center.y));
     float shapeEdge = smoothstep(0.018, 0.0,

@@ -32,6 +32,7 @@ struct ProjectMDPreset {
     let innerShapeColor: SIMD4<Float>
     let outerShape: SIMD4<Float>
     let outerShapeColor: SIMD4<Float>
+    let darkenCenter: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -65,6 +66,7 @@ struct ProjectMDPreset {
         innerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         outerShape: SIMD4<Float> = SIMD4<Float>(0, 0, 0, 0),
         outerShapeColor: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        darkenCenter: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -97,6 +99,7 @@ struct ProjectMDPreset {
         self.innerShapeColor = innerShapeColor
         self.outerShape = outerShape
         self.outerShapeColor = outerShapeColor
+        self.darkenCenter = darkenCenter
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -153,6 +156,7 @@ struct ProjectMDPreset {
             aliasedNumber(fallback.outerShapeColor.z, "ob_b", "outer_shape_b"),
             0
         )
+        darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -350,7 +354,27 @@ struct ProjectMDPreset {
         innerShapeColor: SIMD4<Float>(1.0, 0.10, 0.02, 0),
         outerShape: SIMD4<Float>(0.22, 0.78, 0, 0),
         outerShapeColor: SIMD4<Float>(0.02, 0.75, 1.0, 0),
+        darkenCenter: 0,
         echoAlpha: 0.16
+    )
+
+    static let darkenedCore = ProjectMDPreset(
+        identifier: "projectmd.darkened-core",
+        displayName: "Darkened Core",
+        version: 1,
+        zoom: 1.02,
+        rotation: -0.42,
+        decay: 0.978,
+        warp: 0.007,
+        ringFrequency: 22.0,
+        ringSpeed: -1.0,
+        orbitFrequency: 5.0,
+        orbitSpeed: 1.7,
+        tint: SIMD4<Float>(0.10, 0.025, 0.14, 1.0),
+        waveAlpha: 0.40,
+        waveScale: 1.35,
+        darkenCenter: 1.0,
+        echoAlpha: 0.22
     )
 
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
@@ -392,6 +416,7 @@ struct ProjectMDPreset {
             options: SIMD4<Float>(waveAdditive, waveDots, waveThick, waveSpectrum)
             , innerShape: innerShape, innerShapeColor: innerShapeColor
             , outerShape: outerShape, outerShapeColor: outerShapeColor
+            , specials: SIMD4<Float>(darkenCenter, 0, 0, 0)
         )
     }
 
@@ -429,6 +454,7 @@ struct ProjectMDPreset {
             waveSpectrum: waveSpectrum,
             innerShape: innerShape, innerShapeColor: innerShapeColor,
             outerShape: outerShape, outerShapeColor: outerShapeColor,
+            darkenCenter: darkenCenter,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -455,6 +481,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var innerShapeColor: SIMD4<Float>
     var outerShape: SIMD4<Float>
     var outerShapeColor: SIMD4<Float>
+    var specials: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

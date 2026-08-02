@@ -497,6 +497,8 @@ actually integrated.
 - Outer-box shape scalars (`ob_size`, `ob_a`, and `ob_r/g/b`) are now parsed
   and rendered alongside inner shapes. The built-in Box Shape fixture exercises
   both layers.
+- MilkDrop `bDarkenCenter` is now parsed and applied as a bounded radial center
+  attenuation. The built-in Darkened Core fixture exercises the behavior.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.
