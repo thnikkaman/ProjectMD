@@ -36,6 +36,7 @@ struct ProjectMDPreset {
     let motionVectors: Float
     let redBlueStereo: Float
     let textureWrap: Float
+    let invertColors: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -73,6 +74,7 @@ struct ProjectMDPreset {
         motionVectors: Float = 0,
         redBlueStereo: Float = 0,
         textureWrap: Float = 0,
+        invertColors: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -109,6 +111,7 @@ struct ProjectMDPreset {
         self.motionVectors = motionVectors
         self.redBlueStereo = redBlueStereo
         self.textureWrap = textureWrap
+        self.invertColors = invertColors
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -169,6 +172,7 @@ struct ProjectMDPreset {
         motionVectors = flag(fallback.motionVectors, "bMotionVectors", "motion_vectors")
         redBlueStereo = flag(fallback.redBlueStereo, "bRedBlueStereo", "red_blue_stereo")
         textureWrap = flag(fallback.textureWrap, "bTexWrap", "texture_wrap")
+        invertColors = flag(fallback.invertColors, "bInvert", "invert_colors")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -447,6 +451,25 @@ struct ProjectMDPreset {
         echoZoom: 1.08
     )
 
+    static let invertedFeedback = ProjectMDPreset(
+        identifier: "projectmd.inverted-feedback",
+        displayName: "Inverted Feedback",
+        version: 1,
+        zoom: 0.99,
+        rotation: -0.58,
+        decay: 0.973,
+        warp: 0.009,
+        ringFrequency: 21.0,
+        ringSpeed: -1.6,
+        orbitFrequency: 5.0,
+        orbitSpeed: 1.2,
+        tint: SIMD4<Float>(0.18, 0.08, 0.025, 1.0),
+        waveAlpha: 0.35,
+        waveScale: 1.20,
+        invertColors: 1.0,
+        echoAlpha: 0.26
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -487,6 +510,7 @@ struct ProjectMDPreset {
             , innerShape: innerShape, innerShapeColor: innerShapeColor
             , outerShape: outerShape, outerShapeColor: outerShapeColor
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
+            , effects: SIMD4<Float>(invertColors, 0, 0, 0)
         )
     }
 
@@ -528,6 +552,7 @@ struct ProjectMDPreset {
             motionVectors: motionVectors,
             redBlueStereo: redBlueStereo,
             textureWrap: textureWrap,
+            invertColors: invertColors,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -555,6 +580,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var outerShape: SIMD4<Float>
     var outerShapeColor: SIMD4<Float>
     var specials: SIMD4<Float>
+    var effects: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

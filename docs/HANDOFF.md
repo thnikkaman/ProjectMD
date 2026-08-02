@@ -505,6 +505,8 @@ actually integrated.
   feedback-channel separation. The built-in Stereo Split fixture exercises it.
 - MilkDrop `bTexWrap` is now parsed and applies wrapped feedback sampling at
   texture edges. The built-in Texture Wrap fixture exercises the behavior.
+- MilkDrop `bInvert` is now parsed and applies bounded feedback-color
+  inversion. The built-in Inverted Feedback fixture exercises the effect.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.
