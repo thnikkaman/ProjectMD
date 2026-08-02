@@ -300,6 +300,7 @@ fragment float4 projectmd_volumetric_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> spectrumHistory [[texture(3)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -307,6 +308,8 @@ fragment float4 projectmd_volumetric_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float spectralTrail = spectrumHistory.sample(frameSampler,
+        float2(clamp(in.uv.x, 0.0, 1.0), clamp(0.34 + in.uv.y * 0.5, 0.0, 1.0))).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 rayOrigin = float3(centered * 1.25, -1.1);
     float3 rayDirection = normalize(float3(centered * 0.52, 1.0));
@@ -324,7 +327,7 @@ fragment float4 projectmd_volumetric_fragment(
         float wisps = 0.5 + 0.5 * sin(twisted.x * 18.0 + time * 1.3)
             * cos(twisted.y * 16.0 - time * 0.9);
         float density = shell * (0.10 + bands * 0.14 + wisps * treble * 0.15
-            + spectrumBand * 0.10);
+            + spectrumBand * 0.10 + spectralTrail * 0.08);
         float3 sampleColor = float3(
             0.14 + treble * 0.34,
             0.16 + mid * 0.36,
@@ -341,6 +344,7 @@ fragment float4 projectmd_plasma_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> spectrumHistory [[texture(3)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
@@ -348,6 +352,8 @@ fragment float4 projectmd_plasma_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
+    float spectralTrail = spectrumHistory.sample(frameSampler,
+        float2(clamp(in.uv.x, 0.0, 1.0), clamp(0.25 + in.uv.y * 0.55, 0.0, 1.0))).r;
     float2 point = (in.uv - 0.5) * float2(1.0, 0.62);
     float field = 0.0;
     float energy = 1.0;
@@ -359,7 +365,8 @@ fragment float4 projectmd_plasma_fragment(
         field += abs(waves) * energy / (1.0 + radius * 1.7);
         energy *= 0.58;
     }
-    float contour = 0.5 + 0.5 * sin(field * (4.0 + treble * 5.0 + spectrumBand * 4.0)
+    float contour = 0.5 + 0.5 * sin(field * (4.0 + treble * 5.0 + spectrumBand * 4.0
+        + spectralTrail * 3.0)
         - time * 1.2);
     float3 plasmaColor = float3(
         0.10 + contour * 0.34 + treble * 0.18,

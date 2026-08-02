@@ -1313,6 +1313,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var pixelEquationTexture: MTLTexture?
     private var waveformSamplesTexture: MTLTexture?
     private var spectrumTexture: MTLTexture?
+    private var spectrumHistoryTexture: MTLTexture?
+    private var spectrumHistory = [Float](repeating: 0, count: 64 * 24)
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
@@ -1530,6 +1532,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             bass: bassLevel, mid: midLevel, treble: trebleLevel
         )
         let spectrumTexture = updateSpectrumTexture(device: view.device!)
+        let spectrumHistoryTexture = updateSpectrumHistoryTexture(device: view.device!)
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5
             && animatedPreset.styleMode < 6.5
@@ -1553,6 +1556,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.setFragmentTexture(readTexture, index: 0)
         feedbackEncoder.setFragmentTexture(pixelTexture, index: 1)
         feedbackEncoder.setFragmentTexture(spectrumTexture, index: 2)
+        feedbackEncoder.setFragmentTexture(spectrumHistoryTexture, index: 3)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
         if useMilkdropSubset && !usesParticleFamily && !usesTunnelFamily && !usesPrimitiveFamily && !usesVectorFamily && !usesVolumetricFamily && !usesPlasmaFamily {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,
@@ -1734,6 +1738,33 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             withBytes: samples, bytesPerRow: sampleCount * MemoryLayout<Float>.stride
         )
         return spectrumTexture!
+    }
+
+    private func updateSpectrumHistoryTexture(device: MTLDevice) -> MTLTexture {
+        let binCount = 64
+        let historyHeight = 24
+        if spectrumHistoryTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .r32Float, width: binCount, height: historyHeight, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            spectrumHistoryTexture = device.makeTexture(descriptor: descriptor)
+        }
+        for row in stride(from: historyHeight - 1, through: 1, by: -1) {
+            for bin in 0..<binCount {
+                spectrumHistory[row * binCount + bin] = spectrumHistory[(row - 1) * binCount + bin]
+            }
+        }
+        let current = levelProvider.spectrumSamples
+        for bin in 0..<binCount {
+            spectrumHistory[bin] = current[bin]
+        }
+        spectrumHistoryTexture?.replace(
+            region: MTLRegionMake2D(0, 0, binCount, historyHeight), mipmapLevel: 0,
+            withBytes: spectrumHistory,
+            bytesPerRow: binCount * MemoryLayout<Float>.stride
+        )
+        return spectrumHistoryTexture!
     }
 
     private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {

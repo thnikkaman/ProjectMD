@@ -614,6 +614,9 @@ actually integrated.
   Particle size, tunnel depth, primitive vertex pulse, vector frequency,
   volumetric density, and plasma contour now respond to the detailed spectrum
   instead of only the three analyzer-band values.
+- Iteration 6 keeps a 24-frame spectrum history texture. Volumetric and plasma
+  families sample recent frequency energy to create temporal spectral trails,
+  extending reactivity beyond the current PCM analysis block.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
