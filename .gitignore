@@ -8,6 +8,7 @@ xcuserdata/
 .swiftpm/
 Pods/
 vendor/projectm/build/
+vendor/projectm/*.tar.gz
 *.xcarchive
 *.ipa
 *.dSYM/

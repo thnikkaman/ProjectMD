@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import AVFoundation
 
 @main
 struct ProjectMDApp: App {
@@ -24,29 +25,23 @@ final class ProjectMDAppModel: ObservableObject {
     private let diagnostics: ProjectMDDiagnostics
 
     init(
-        playbackController: PlaybackController = AppOwnedPlaybackController(),
-        visualizerController: VisualizerController = ProjectMVisualizerController(),
+        playbackController: PlaybackController? = nil,
+        visualizerController: VisualizerController? = nil,
         diagnostics: ProjectMDDiagnostics = ProjectMDDiagnostics()
     ) {
-        self.playbackController = playbackController
-        self.visualizerController = visualizerController
         self.diagnostics = diagnostics
+        self.playbackController = playbackController ?? AppOwnedPlaybackController(diagnostics: diagnostics)
+        self.visualizerController = visualizerController ?? ProjectMVisualizerController(diagnostics: diagnostics)
         self.diagnosticsEnabled = diagnostics.isEnabled
         diagnostics.record(event: "app.launch", fields: ["renderer": "placeholder"])
         refreshDiagnosticsPreview()
     }
 
     func startProofOfConcept() {
-        diagnostics.record(event: "playback.start", fields: ["source": "app-owned-placeholder"])
+        diagnostics.record(event: "playback.start", fields: ["source": "generated-sine"])
         playbackController.start()
         diagnostics.record(event: "playback.state", fields: ["state": playbackController.state.rawValue])
-
-        diagnostics.record(
-            event: "pcm.adapter.ready",
-            fields: ["sample_rate": "not-configured", "channels": "not-configured"]
-        )
-
-        diagnostics.record(event: "renderer.start", fields: ["backend": "placeholder"])
+        diagnostics.record(event: "renderer.start", fields: ["backend": "projectm"])
         visualizerController.start()
         diagnostics.record(event: "renderer.state", fields: ["state": visualizerController.state.rawValue])
 
@@ -147,6 +142,7 @@ final class ProjectMDDiagnostics {
 enum PlaybackState: String {
     case stopped
     case playing
+    case failed
 }
 
 enum RendererState: String {
@@ -160,11 +156,72 @@ protocol PlaybackController {
 }
 
 final class AppOwnedPlaybackController: PlaybackController {
+    private let engine = AVAudioEngine()
+    private let audioFormat: AVAudioFormat
+    private let pcmAdapter = PCMAdapter()
+    private let diagnostics: ProjectMDDiagnostics
     private(set) var state = PlaybackState.stopped
+    private var sourceNode: AVAudioSourceNode?
+
+    init(diagnostics: ProjectMDDiagnostics) {
+        self.diagnostics = diagnostics
+        self.audioFormat = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
+    }
 
     func start() {
-        // The first implementation will schedule an app-owned audio file here.
-        state = .playing
+        guard state != .playing else {
+            diagnostics.record(event: "playback.start.ignored", fields: ["reason": "already-playing"])
+            return
+        }
+
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+
+            var phase = 0.0
+            let phaseIncrement = 2.0 * Double.pi * 220.0 / audioFormat.sampleRate
+            let node = AVAudioSourceNode(format: audioFormat) { _, _, frameCount, audioBufferList in
+                let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
+                for buffer in buffers {
+                    guard let data = buffer.mData else { continue }
+                    let sampleCount = Int(frameCount) * max(Int(buffer.mNumberChannels), 1)
+                    let samples = data.assumingMemoryBound(to: Float.self)
+                    for index in 0..<sampleCount {
+                        samples[index] = Float(sin(phase) * 0.1)
+                        phase += phaseIncrement
+                        if phase >= 2.0 * Double.pi { phase -= 2.0 * Double.pi }
+                    }
+                }
+                return noErr
+            }
+
+            engine.attach(node)
+            engine.connect(node, to: engine.mainMixerNode, format: audioFormat)
+            engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: audioFormat) { [pcmAdapter] buffer, _ in
+                pcmAdapter.receive(buffer)
+            }
+            engine.prepare()
+            try engine.start()
+
+            sourceNode = node
+            state = .playing
+            diagnostics.record(
+                event: "pcm.adapter.ready",
+                fields: ["sample_rate": "44100", "channels": "2", "buffer_frames": "512"]
+            )
+            diagnostics.record(event: "audio.engine.started", fields: ["source": "generated-sine"])
+        } catch {
+            state = .failed
+            diagnostics.record(event: "playback.failure", fields: ["reason": String(describing: error)])
+        }
+    }
+}
+
+final class PCMAdapter {
+    func receive(_ buffer: AVAudioPCMBuffer) {
+        // The projectM bridge will consume these frames in the next phase.
+        _ = buffer.frameLength
     }
 }
 
@@ -173,12 +230,32 @@ protocol VisualizerController {
     func start()
 }
 
+protocol ProjectMBridge {
+    func start() -> Bool
+}
+
+final class UnavailableProjectMBridge: ProjectMBridge {
+    func start() -> Bool { false }
+}
+
 final class ProjectMVisualizerController: VisualizerController {
+    private let bridge: ProjectMBridge
+    private let diagnostics: ProjectMDDiagnostics
     private(set) var state = RendererState.placeholder
 
+    init(diagnostics: ProjectMDDiagnostics, bridge: ProjectMBridge = UnavailableProjectMBridge()) {
+        self.diagnostics = diagnostics
+        self.bridge = bridge
+    }
+
     func start() {
-        // projectM and its renderer bridge are added after the shell builds.
-        state = .ready
+        if bridge.start() {
+            state = .ready
+            diagnostics.record(event: "renderer.backend.ready", fields: ["backend": "projectm"])
+        } else {
+            state = .placeholder
+            diagnostics.record(event: "renderer.backend.unavailable", fields: ["backend": "projectm"])
+        }
     }
 }
 

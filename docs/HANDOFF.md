@@ -8,8 +8,10 @@
 - Host used for scaffold: SaiyanServer, Windows.
 - Mac checkout: `/Users/brian/ProjectMD` on `main`, cloned from
   `https://github.com/thnikkaman/ProjectMD.git`.
-- Repository state: first local iOS app target and diagnostics logger added in
-  the current local commit after this update; the commit is not yet pushed.
+- Repository state: first local iOS app target, diagnostics logger, pinned
+  projectM source, AVAudioEngine PCM source, adapter, and explicit projectM
+  bridge boundary are implemented in the current local commit after this
+  update; the commit is not yet pushed.
 - Toolchain evidence: Xcode 26.6 (17F113), Swift 6.3.3, deployment target
   iOS 17.0, Swift language mode 5.0.
 - Validation evidence: `xcodebuild -list` succeeded; unsigned Debug builds
@@ -17,19 +19,19 @@
 - Build warnings: Xcode reports the existing empty supported-platforms
   destination warning; AppIntents metadata extraction is skipped because the
   target has no AppIntents dependency. Neither blocked compilation.
-- Runtime state: the Debug build is installed and launched on the iPhone 17 Pro
-  simulator (`75BAB492-8B4C-4496-889C-020C7E746243`). Diagnostics logging is
-  enabled for this test run. The app recorded `app.launch` followed by three
-  proof-of-concept activations. Each reached `playback.state=playing`,
-  `pcm.adapter.ready` with `sample_rate=not-configured` and
-  `channels=not-configured`, and `renderer.state=ready`. No diagnostic errors
-  were recorded. This is shell control-flow evidence only; no real audio or
-  projectM rendering occurred.
+- Runtime state: the updated Debug build is installed and launched on the
+  iPhone 17 Pro simulator (`75BAB492-8B4C-4496-889C-020C7E746243`). Diagnostics
+  logging is enabled. The current launch is recorded; the new proof-of-concept
+  button has not yet been activated after this update.
 - Diagnostics: the app now has opt-in local structured logging at
   `Documents/ProjectMD-Diagnostics.log`, with a 512 KiB bound and a UI preview.
   Events cover launch, playback state, PCM-adapter readiness, renderer state,
   and diagnostic-toggle changes. Logging is disabled by default and no audio,
   credentials, or authenticated URLs are recorded.
+- Dependency: official projectM `v4.1.7` is vendored under
+  `vendor/projectm/libprojectM-4.1.7/` with its SHA-256 and LGPL record in
+  `vendor/projectm/PROJECTM-4.1.7.md`. Upstream CMake currently rejects iOS
+  OpenGL ES builds, so no projectM binary is claimed yet.
 - Canonical engine candidate: projectM, not the original Windows/DirectX
   MilkDrop plugin.
 
@@ -43,17 +45,16 @@
 
 ## Exact next continuation point
 
-1. In the running simulator, tap **Start proof of concept**, then inspect
-   `Documents/ProjectMD-Diagnostics.log` for playback, PCM-adapter, and
-   renderer events. This validates the shell's state flow, not real audio or
-   projectM rendering.
-2. Select and record a specific projectM release/commit, including its
-   iOS-compatible build and licensing constraints.
-3. Add the narrow C-compatible `ProjectMBridge` target and build projectM
-   without its desktop SDL frontend.
-4. Add a legally cleared bundled preset and verify one preset renders.
-5. Add an app-owned audio file and feed its PCM into projectM.
-6. Run on a physical iPhone and record measured frame rate and latency.
+1. Rebuild and reinstall the current shell, tap **Start proof of concept**,
+   and inspect diagnostics for the real AVAudioEngine PCM format and the
+   explicit unavailable projectM backend.
+2. Design the iOS renderer adaptation for the pinned projectM source before
+   attempting a static-library build.
+3. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and
+   add a legally cleared bundled preset.
+4. Feed the generated/app-owned PCM through that bridge and verify one preset
+   renders.
+5. Run on a physical iPhone and record measured frame rate and latency.
 
 ## Not yet verified
 
