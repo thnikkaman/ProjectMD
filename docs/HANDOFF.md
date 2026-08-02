@@ -19,8 +19,12 @@
   target has no AppIntents dependency. Neither blocked compilation.
 - Runtime state: the Debug build is installed and launched on the iPhone 17 Pro
   simulator (`75BAB492-8B4C-4496-889C-020C7E746243`). Diagnostics logging is
-  enabled for this test run. The app has recorded `app.launch`; the proof of
-  concept button has not yet been activated.
+  enabled for this test run. The app recorded `app.launch` followed by three
+  proof-of-concept activations. Each reached `playback.state=playing`,
+  `pcm.adapter.ready` with `sample_rate=not-configured` and
+  `channels=not-configured`, and `renderer.state=ready`. No diagnostic errors
+  were recorded. This is shell control-flow evidence only; no real audio or
+  projectM rendering occurred.
 - Diagnostics: the app now has opt-in local structured logging at
   `Documents/ProjectMD-Diagnostics.log`, with a 512 KiB bound and a UI preview.
   Events cover launch, playback state, PCM-adapter readiness, renderer state,
