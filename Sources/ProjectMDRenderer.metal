@@ -145,6 +145,9 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         * petals * bassKick * (0.018 + warp * 1.5);
     float2 sampleUV = (warped * echoZoom) + 0.5 + uniforms.center.zw;
     sampleUV = mix(sampleUV, fract(sampleUV), clamp(uniforms.specials.w, 0.0, 1.0));
+    float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0);
+    float2 mirroredSampleUV = float2(abs(sampleUV.x * 2.0 - 1.0), sampleUV.y);
+    sampleUV = mix(sampleUV, mirroredSampleUV, mirrorAmount);
     float2 echoVector = float2(cos(time * 0.7), sin(time * 0.9))
         * (0.006 + mid * 0.018 + abs(rotation) * 0.002);
     float3 feedbackCenter = previousFrame.sample(frameSampler, sampleUV).rgb;
