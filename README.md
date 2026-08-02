@@ -1,5 +1,7 @@
 # ProjectMD
 
+Current release: `0.2.0` (build `2`).
+
 ProjectMD is an iPhone music visualizer based on the MilkDrop-compatible
 [projectM](https://github.com/projectM-visualizer/projectm) rendering engine.
 

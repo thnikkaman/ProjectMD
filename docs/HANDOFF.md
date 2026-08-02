@@ -5,6 +5,7 @@ Last updated: 2026-08-02
 ## Current state
 
 - Project: ProjectMD
+- Current release: `0.2.0` (build `2`), release tag `v0.2.0`.
 - Purpose: iPhone MilkDrop/projectM visualizer that can later live inside a
   music player.
 - Host used for scaffold: SaiyanServer, Windows.
