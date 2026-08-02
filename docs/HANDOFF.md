@@ -509,6 +509,9 @@ actually integrated.
   inversion. The built-in Inverted Feedback fixture exercises the effect.
 - MilkDrop `bSolarize` is now parsed and applies bounded color solarization.
   The built-in Solarized Feedback fixture exercises the effect.
+- The main control surface now starts directly with the visualizer: the former
+  icon/title/subtitle block above it was removed, the root vertical spacing was
+  tightened, and button rows use smaller controls with six-point spacing.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

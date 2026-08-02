@@ -808,17 +808,7 @@ struct ContentView: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(spacing: 20) {
-            Image(systemName: "waveform")
-                .font(.system(size: 56))
-                .foregroundStyle(.tint)
-
-            Text("ProjectMD")
-                .font(.largeTitle.bold())
-
-            Text("Visualizer shell ready")
-                .foregroundStyle(.secondary)
-
+            VStack(spacing: 12) {
             ZStack(alignment: .topLeading) {
                 MetalVisualizerView(
                     isActive: true,
@@ -855,7 +845,7 @@ struct ContentView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            HStack {
+            HStack(spacing: 6) {
                 Button {
                     movePreset(by: -1)
                 } label: {
@@ -876,8 +866,9 @@ struct ContentView: View {
                 .disabled(importedPreset != nil || presetChoices.isEmpty)
             }
             .buttonStyle(.bordered)
+            .controlSize(.small)
 
-            HStack {
+            HStack(spacing: 6) {
                 Button {
                     importerRoute = .preset
                     showingFileImporter = true
@@ -898,6 +889,7 @@ struct ContentView: View {
                     .buttonStyle(.bordered)
                 }
             }
+            .controlSize(.small)
 
             if let importedPresetName {
                 Text("Imported: \(importedPresetName)")
@@ -906,7 +898,7 @@ struct ContentView: View {
                     .accessibilityLabel("Imported preset: \(importedPresetName)")
             }
 
-            HStack {
+            HStack(spacing: 6) {
                 Button {
                     toggleSelectedPresetFavorite()
                 } label: {
@@ -926,11 +918,12 @@ struct ContentView: View {
                 .buttonStyle(.bordered)
                 .accessibilityHint(favoritePresetIDs.isEmpty ? "Chooses from all presets" : "Chooses from favorite presets")
             }
+            .controlSize(.small)
 
             Toggle("Auto-cycle visualizations", isOn: $autoCyclePresets)
                 .accessibilityHint("Changes the visualization every 20 seconds and never changes playback")
 
-            HStack {
+            HStack(spacing: 6) {
                 Picker("Frame rate", selection: $frameRateRawValue) {
                     ForEach(ProjectMDFrameRate.allCases) { rate in
                         Text(rate.label).tag(rate.rawValue)
@@ -945,6 +938,7 @@ struct ContentView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            .controlSize(.small)
 
             Picker("Test tone", selection: $selectedTestTone) {
                 ForEach(ProjectMDTestTone.allCases) { tone in
@@ -953,7 +947,7 @@ struct ContentView: View {
             }
             .pickerStyle(.segmented)
 
-            HStack {
+            HStack(spacing: 6) {
                 Button("Choose audio file") {
                     importerRoute = .audio
                     showingFileImporter = true
@@ -965,6 +959,7 @@ struct ContentView: View {
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
             }
+            .controlSize(.small)
 
             Toggle("Loop selected audio file", isOn: $loopSelectedFile)
                 .disabled(selectedAudioURL == nil)
