@@ -34,7 +34,11 @@
   OpenGL ES builds, so no projectM binary is claimed yet.
 - Renderer: a clear-only MetalKit preview surface now runs at a preferred
   60 FPS while playback is active. It validates the iOS display surface and
-  cadence only; it is not projectM output and does not yet consume PCM.
+  cadence and now reacts to the PCM adapter's lock-free RMS level; it is not
+  projectM output.
+- PCM transport: `ProjectMDPCMLevel.c` uses a C11 atomic float so the audio
+  tap can publish RMS level without Swift locks, queues, file I/O, or UI work.
+  The Metal renderer reads that level on its display callback.
 - Runtime observation: the first Metal preview build showed a black framed
   surface in the simulator. The render-pass clear color was moved before
   encoder creation. The corrected build is installed and the simulator
@@ -52,10 +56,10 @@
 
 ## Exact next continuation point
 
-1. In the running corrected Metal preview build, confirm the framed preview
-   is visibly blue/pulsing rather than black, tap **Start proof of concept**,
-   and inspect diagnostics for the real AVAudioEngine PCM format, generated-
-   sine source, Metal preview start, and explicit unavailable projectM backend.
+1. In the installed PCM-reactive Metal preview, tap **Start proof of
+   concept**, confirm the preview remains visible and reacts to the generated
+   tone, and inspect diagnostics for `transport=lock-free-atomic-level` and
+   the unavailable projectM backend.
 2. Design the iOS renderer adaptation for the pinned projectM source before
    attempting a static-library build.
 3. Replace `UnavailableProjectMBridge` with a narrow C-compatible bridge and

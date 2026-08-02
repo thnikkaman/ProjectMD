@@ -24,6 +24,7 @@ final class ProjectMDAppModel: ObservableObject {
     private let playbackController: PlaybackController
     private let visualizerController: VisualizerController
     private let diagnostics: ProjectMDDiagnostics
+    let pcmAdapter: PCMAdapter
 
     init(
         playbackController: PlaybackController? = nil,
@@ -31,8 +32,15 @@ final class ProjectMDAppModel: ObservableObject {
         diagnostics: ProjectMDDiagnostics = ProjectMDDiagnostics()
     ) {
         self.diagnostics = diagnostics
-        self.playbackController = playbackController ?? AppOwnedPlaybackController(diagnostics: diagnostics)
-        self.visualizerController = visualizerController ?? ProjectMVisualizerController(diagnostics: diagnostics)
+        self.pcmAdapter = PCMAdapter()
+        self.playbackController = playbackController ?? AppOwnedPlaybackController(
+            diagnostics: diagnostics,
+            pcmAdapter: pcmAdapter
+        )
+        self.visualizerController = visualizerController ?? ProjectMVisualizerController(
+            diagnostics: diagnostics,
+            pcmLevelProvider: pcmAdapter
+        )
         self.diagnosticsEnabled = diagnostics.isEnabled
         diagnostics.record(event: "app.launch", fields: ["renderer": "placeholder"])
         refreshDiagnosticsPreview()
@@ -160,13 +168,14 @@ protocol PlaybackController {
 final class AppOwnedPlaybackController: PlaybackController {
     private let engine = AVAudioEngine()
     private let audioFormat: AVAudioFormat
-    private let pcmAdapter = PCMAdapter()
+    private let pcmAdapter: PCMAdapter
     private let diagnostics: ProjectMDDiagnostics
     private(set) var state = PlaybackState.stopped
     private var sourceNode: AVAudioSourceNode?
 
-    init(diagnostics: ProjectMDDiagnostics) {
+    init(diagnostics: ProjectMDDiagnostics, pcmAdapter: PCMAdapter) {
         self.diagnostics = diagnostics
+        self.pcmAdapter = pcmAdapter
         self.audioFormat = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
     }
 
@@ -210,7 +219,12 @@ final class AppOwnedPlaybackController: PlaybackController {
             state = .playing
             diagnostics.record(
                 event: "pcm.adapter.ready",
-                fields: ["sample_rate": "44100", "channels": "2", "buffer_frames": "512"]
+                fields: [
+                    "sample_rate": "44100",
+                    "channels": "2",
+                    "buffer_frames": "512",
+                    "transport": "lock-free-atomic-level"
+                ]
             )
             diagnostics.record(event: "audio.engine.started", fields: ["source": "generated-sine"])
         } catch {
@@ -220,10 +234,38 @@ final class AppOwnedPlaybackController: PlaybackController {
     }
 }
 
-final class PCMAdapter {
+protocol PCMLevelProvider: AnyObject {
+    var currentLevel: Float { get }
+}
+
+final class PCMAdapter: PCMLevelProvider {
+    private let levelStore: OpaquePointer
+
+    init() {
+        levelStore = projectmd_pcm_level_create()
+    }
+
+    deinit {
+        projectmd_pcm_level_destroy(levelStore)
+    }
+
+    var currentLevel: Float {
+        projectmd_pcm_level_read(levelStore)
+    }
+
     func receive(_ buffer: AVAudioPCMBuffer) {
-        // The projectM bridge will consume these frames in the next phase.
-        _ = buffer.frameLength
+        guard let channelData = buffer.floatChannelData else { return }
+        let frameCount = Int(buffer.frameLength)
+        guard frameCount > 0 else { return }
+
+        let samples = channelData[0]
+        var sumOfSquares: Float = 0
+        for frame in 0..<frameCount {
+            let sample = samples[frame]
+            sumOfSquares += sample * sample
+        }
+        let rms = sqrt(sumOfSquares / Float(frameCount))
+        projectmd_pcm_level_write(levelStore, rms)
     }
 }
 
@@ -243,10 +285,16 @@ final class UnavailableProjectMBridge: ProjectMBridge {
 final class ProjectMVisualizerController: VisualizerController {
     private let bridge: ProjectMBridge
     private let diagnostics: ProjectMDDiagnostics
+    let pcmLevelProvider: PCMLevelProvider
     private(set) var state = RendererState.placeholder
 
-    init(diagnostics: ProjectMDDiagnostics, bridge: ProjectMBridge = UnavailableProjectMBridge()) {
+    init(
+        diagnostics: ProjectMDDiagnostics,
+        pcmLevelProvider: PCMLevelProvider,
+        bridge: ProjectMBridge = UnavailableProjectMBridge()
+    ) {
         self.diagnostics = diagnostics
+        self.pcmLevelProvider = pcmLevelProvider
         self.bridge = bridge
     }
 
@@ -277,7 +325,10 @@ struct ContentView: View {
             Text("Visualizer shell ready")
                 .foregroundStyle(.secondary)
 
-            MetalVisualizerView(isActive: model.playbackState == .playing)
+            MetalVisualizerView(
+                isActive: model.playbackState == .playing,
+                levelProvider: model.pcmAdapter
+            )
                 .frame(height: 220)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
 
@@ -321,9 +372,10 @@ struct ContentView: View {
 
 struct MetalVisualizerView: UIViewRepresentable {
     let isActive: Bool
+    let levelProvider: PCMLevelProvider
 
     func makeCoordinator() -> MetalPreviewRenderer {
-        MetalPreviewRenderer()
+        MetalPreviewRenderer(levelProvider: levelProvider)
     }
 
     func makeUIView(context: Context) -> MTKView {
@@ -342,8 +394,13 @@ struct MetalVisualizerView: UIViewRepresentable {
 }
 
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
+    private let levelProvider: PCMLevelProvider
     private var commandQueue: MTLCommandQueue?
     private var phase = 0.0
+
+    init(levelProvider: PCMLevelProvider) {
+        self.levelProvider = levelProvider
+    }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         // The clear-only preview has no size-dependent resources yet.
@@ -364,7 +421,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         }
 
         phase += 0.035
-        let pulse = (sin(phase) + 1.0) * 0.5
+        let animatedPulse = (sin(phase) + 1.0) * 0.5
+        let audioPulse = min(max(Double(levelProvider.currentLevel) * 8.0, 0.0), 1.0)
+        let pulse = max(animatedPulse, audioPulse)
         descriptor.colorAttachments[0].clearColor = MTLClearColor(
             red: 0.04 + pulse * 0.12,
             green: 0.12 + pulse * 0.28,

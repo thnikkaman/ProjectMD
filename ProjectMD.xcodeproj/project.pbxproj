@@ -8,12 +8,15 @@
 
 /* Begin PBXBuildFile section */
 		AA0000000000000000000001 /* ProjectMDApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* ProjectMDApp.swift */; };
+		AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* ProjectMDPCMLevel.c */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		AA0000000000000000000010 /* ProjectMD.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ProjectMD.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000011 /* ProjectMDApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDApp.swift; sourceTree = "<group>"; };
 		AA0000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA0000000000000000000013 /* ProjectMDPCMLevel.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ProjectMDPCMLevel.c; sourceTree = "<group>"; };
+		AA0000000000000000000014 /* ProjectMDPCMLevel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDPCMLevel.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +43,8 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000011 /* ProjectMDApp.swift */,
+				AA0000000000000000000013 /* ProjectMDPCMLevel.c */,
+				AA0000000000000000000014 /* ProjectMDPCMLevel.h */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -120,6 +125,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000001 /* ProjectMDApp.swift in Sources */,
+				AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -138,6 +144,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.thnikkaman.ProjectMD;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = Sources/ProjectMDPCMLevel.h;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -155,6 +162,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.thnikkaman.ProjectMD;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = Sources/ProjectMDPCMLevel.h;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
