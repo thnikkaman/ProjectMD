@@ -1,5 +1,7 @@
 # ProjectMD development handoff
 
+Last updated: 2026-08-02
+
 ## Current state
 
 - Project: ProjectMD
@@ -81,6 +83,10 @@
 2. Add transition and waveform stages only after deterministic shader tests
    cover their resource lifecycles.
 3. Run on a physical iPhone and record measured frame rate and latency.
+
+Tomorrow's starting point is item 1. Keep audio integration deferred, use
+`Tools/RendererChecks.sh` before simulator inspection, and do not claim
+projectM output until the translated expression subset is actually rendered.
 
 ## Not yet verified
 
