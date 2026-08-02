@@ -21,6 +21,8 @@ for entry_point in \
     projectmd_tunnel_fragment \
     projectmd_primitives_fragment \
     projectmd_vector_fragment \
+    projectmd_volumetric_fragment \
+    projectmd_plasma_fragment \
     projectmd_waveform_fragment \
     projectmd_present_fragment; do
     rg -q "(vertex|fragment)[[:space:]]+.*${entry_point}" "$metal_source" || {
@@ -75,6 +77,14 @@ rg -q 'primitivePipeline' "$swift_source" && rg -q 'usesPrimitiveFamily' "$swift
 }
 rg -q 'vectorPipeline' "$swift_source" && rg -q 'usesVectorFamily' "$swift_source" || {
   echo "vector render-family pipeline contract is missing" >&2
+  exit 1
+}
+rg -q 'volumetricPipeline' "$swift_source" && rg -q 'usesVolumetricFamily' "$swift_source" || {
+  echo "volumetric render-family pipeline contract is missing" >&2
+  exit 1
+}
+rg -q 'plasmaPipeline' "$swift_source" && rg -q 'usesPlasmaFamily' "$swift_source" || {
+  echo "plasma render-family pipeline contract is missing" >&2
   exit 1
 }
 rg -q 'normalizedPower' "$swift_source" && rg -q 'projectmd_pcm_level_write_bands' "$swift_source" || {

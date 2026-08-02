@@ -584,6 +584,12 @@ actually integrated.
   pipeline and fragment entry point for separated bass/mid/treble oscilloscope
   traces, radial vectors, spokes, and spectrum bars rather than the feedback
   waveform overlay.
+- The fifth and sixth independent render families are `Volumetric Depth` and
+  `Plasma Field`. Volumetric Depth uses a bounded ray-march with transmittance,
+  twisted shells, wisps, and audio-driven density. Plasma Field uses iterative
+  domain folding, layered field energy, contour bands, and audio-driven color
+  energy. Both have separate Metal pipelines and bypass the radial/waveform
+  renderer path.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

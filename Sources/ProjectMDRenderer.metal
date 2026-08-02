@@ -292,6 +292,73 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     return float4(composite, 1.0);
 }
 
+fragment float4 projectmd_volumetric_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float3 rayOrigin = float3(centered * 1.25, -1.1);
+    float3 rayDirection = normalize(float3(centered * 0.52, 1.0));
+    float3 color = float3(0.0);
+    float transmittance = 1.0;
+    for (int stepIndex = 0; stepIndex < 30; stepIndex++) {
+        float distanceAlongRay = 0.045 + float(stepIndex) * 0.068;
+        float3 point = rayOrigin + rayDirection * distanceAlongRay;
+        float twist = time * 0.18 + point.z * (1.8 + mid * 1.2);
+        float cs = cos(twist), sn = sin(twist);
+        float2 twisted = float2(point.x * cs - point.y * sn, point.x * sn + point.y * cs);
+        float shell = exp(-length(twisted) * (2.5 - bass * 0.9));
+        float bands = 0.5 + 0.5 * sin(point.z * 9.0 - time * (1.6 + bass * 2.0)
+            + twisted.x * 7.0 + twisted.y * 5.0);
+        float wisps = 0.5 + 0.5 * sin(twisted.x * 18.0 + time * 1.3)
+            * cos(twisted.y * 16.0 - time * 0.9);
+        float density = shell * (0.10 + bands * 0.14 + wisps * treble * 0.15);
+        float3 sampleColor = float3(
+            0.14 + treble * 0.34,
+            0.16 + mid * 0.36,
+            0.28 + bass * 0.52);
+        color += sampleColor * density * transmittance;
+        transmittance *= 1.0 - density * 0.18;
+    }
+    float3 previous = previousFrame.sample(frameSampler, in.uv).rgb * (0.20 + transmittance * 0.20);
+    color += previous;
+    return float4(min(color, 1.0), 1.0);
+}
+
+fragment float4 projectmd_plasma_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 point = (in.uv - 0.5) * float2(1.0, 0.62);
+    float field = 0.0;
+    float energy = 1.0;
+    for (int octave = 0; octave < 6; octave++) {
+        point = abs(point) / max(dot(point, point), 0.18) - float2(0.74, 0.46);
+        float radius = length(point);
+        float waves = sin(point.x * (3.0 + float(octave)) + time * (0.8 + bass * 1.8))
+            + cos(point.y * (4.0 + float(octave)) - time * (0.6 + mid * 1.4));
+        field += abs(waves) * energy / (1.0 + radius * 1.7);
+        energy *= 0.58;
+    }
+    float contour = 0.5 + 0.5 * sin(field * (4.0 + treble * 5.0) - time * 1.2);
+    float3 plasmaColor = float3(
+        0.10 + contour * 0.34 + treble * 0.18,
+        0.08 + (1.0 - contour) * 0.40 + mid * 0.20,
+        0.22 + field * 0.10 + bass * 0.30);
+    float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * 0.16;
+    return float4(min(feedback + plasmaColor * (0.42 + field * 0.08), 1.0), 1.0);
+}
+
 fragment float4 projectmd_vector_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
