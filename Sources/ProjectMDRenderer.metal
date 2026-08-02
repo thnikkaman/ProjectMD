@@ -61,10 +61,26 @@ inline float3 projectmd_apply_effects(
     float brightenAmount = clamp(uniforms.effects.w, 0.0, 1.0);
     float darkenAmount = clamp(uniforms.effects2.x, 0.0, 1.0);
     float gamma = clamp(uniforms.geometry.w, 0.5, 2.5);
+    float shaderMode = clamp(uniforms.advanced.w, 0.0, 2.0);
     processed = mix(processed, 1.0 - processed, invertAmount);
     processed = mix(processed, abs(processed * 2.0 - 1.0), solarizeAmount);
     processed = mix(processed, min(processed * 1.38 + 0.04, 1.0), brightenAmount);
     processed = mix(processed, processed * 0.42, darkenAmount);
+    if (shaderMode > 0.0) {
+        // Imported comp_1 blocks often reference external sampler assets that
+        // are not distributed with the preset. Preserve their shader-like
+        // motion with a deterministic procedural fallback until a texture
+        // asset is explicitly available.
+        float shaderPhase = uniforms.timeAudio.x * (1.2 + shaderMode * 0.35)
+            + dot(processed, float3(7.1, 11.3, 17.9));
+        float shaderSignal = 0.5 + 0.5 * sin(shaderPhase * 6.2831853);
+        float3 shaderColor = float3(shaderSignal,
+            0.5 + 0.5 * sin(shaderPhase + 2.1),
+            0.5 + 0.5 * sin(shaderPhase + 4.2));
+        float shaderAmount = shaderMode > 1.5 ? 0.22 : 0.14;
+        processed = mix(processed, processed * (0.72 + shaderSignal * 0.42)
+            + shaderColor * 0.08, shaderAmount);
+    }
     processed = pow(max(processed, 0.0001), float3(1.0 / gamma));
     return clamp(processed, 0.0, 1.0);
 }

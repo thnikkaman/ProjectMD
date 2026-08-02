@@ -226,6 +226,7 @@ struct ProjectMDPresetChoice: Identifiable {
             waveCode1Separation: parsed.waveCode1Separation,
             waveCode2Separation: parsed.waveCode2Separation,
             compositeMode: parsed.compositeMode,
+            shaderMode: parsed.shaderMode,
             perPointWarp: parsed.perPointWarp,
             perPixelWarp: parsed.perPixelWarp,
             styleMode: parsed.styleMode,

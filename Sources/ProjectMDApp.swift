@@ -1433,6 +1433,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.waveCode1Separation != preset.waveCode1Separation
                 || self.preset.waveCode2Separation != preset.waveCode2Separation
                 || self.preset.compositeMode != preset.compositeMode
+                || self.preset.shaderMode != preset.shaderMode
                 || self.preset.perPointWarp != preset.perPointWarp
                 || self.preset.perPixelWarp != preset.perPixelWarp
                 || self.preset.styleMode != preset.styleMode

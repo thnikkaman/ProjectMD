@@ -84,6 +84,7 @@ struct ProjectMDPreset {
     let waveCode1Separation: Float
     let waveCode2Separation: Float
     let compositeMode: Float
+    let shaderMode: Float
     let perPointWarp: Float
     let perPixelWarp: Float
     let styleMode: Float
@@ -191,6 +192,7 @@ struct ProjectMDPreset {
         waveCode1Separation: Float = 0,
         waveCode2Separation: Float = 0,
         compositeMode: Float = 0,
+        shaderMode: Float = 0,
         perPointWarp: Float = 0,
         perPixelWarp: Float = 0,
         styleMode: Float = 0,
@@ -281,6 +283,7 @@ struct ProjectMDPreset {
         self.waveCode1Separation = waveCode1Separation
         self.waveCode2Separation = waveCode2Separation
         self.compositeMode = compositeMode
+        self.shaderMode = shaderMode
         self.perPointWarp = perPointWarp
         self.perPixelWarp = perPixelWarp
         self.styleMode = styleMode
@@ -430,6 +433,9 @@ struct ProjectMDPreset {
         waveCode1Separation = min(max(aliasedNumber(fallback.waveCode1Separation, "wavecode_1_sep"), -1), 1)
         waveCode2Separation = min(max(aliasedNumber(fallback.waveCode2Separation, "wavecode_2_sep"), -1), 1)
         compositeMode = min(max(aliasedNumber(fallback.compositeMode, "comp_1", "composite_mode"), 0), 3)
+        let compositeSource = values["comp_1"]?.lowercased() ?? ""
+        shaderMode = compositeSource.contains("sampler") || compositeSource.contains("tex2d")
+            || compositeSource.contains("shader") ? 1 : (compositeSource.contains("blur") ? 2 : 0)
         perPointWarp = values.keys.contains { $0.lowercased().hasPrefix("wave_0_per_point") }
             ? 1 : fallback.perPointWarp
         perPixelWarp = values.keys.contains { $0.lowercased().hasPrefix("per_pixel_") }
@@ -1570,7 +1576,7 @@ struct ProjectMDPreset {
             , wavecodeColor: SIMD4<Float>(waveCodeRed, waveCodeGreen, waveCodeBlue, 1)
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
             , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)
-            , advanced: SIMD4<Float>(compositeMode, perPointWarp, perPixelWarp, 0)
+            , advanced: SIMD4<Float>(compositeMode, perPointWarp, perPixelWarp, shaderMode)
             , style: SIMD4<Float>(styleMode, variation, waveScale / 4, waveMode / 7)
             , family: SIMD4<Float>(
                 min(max(motionVectors, 0), 1),

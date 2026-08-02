@@ -795,6 +795,18 @@ actually integrated.
   a catalog preset at approximately 60 FPS with 1.3–3.7 ms frame times and no
   failure/error/pipeline events. The physical device was not launched or
   updated.
+- Imported compositing-shader iteration: non-numeric `comp_1` blocks are now
+  recognized for common sampler/texture/shader and blur declarations. Their
+  mode reaches the shared Metal effect pass, which supplies deterministic
+  procedural shader-like modulation when the referenced external image or
+  custom shader source is unavailable. This is explicitly a safe fallback;
+  ProjectMD still does not link upstream `libprojectM` or execute arbitrary
+  GLSL/HLSL shader text.
+- Shader-mode validation passed renderer checks, diff validation, and the
+  unsigned Debug simulator build. The simulator installed and launched on the
+  focused Depth Mesh entry at approximately 60 FPS with 1.5–2.7 ms frame
+  times and no failure/error/pipeline events. The physical device was not
+  launched or updated.
 - Exact continuation point: manually test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior
