@@ -1054,7 +1054,11 @@ struct ContentView: View {
         .accessibilityIdentifier("projectmd.mainScrollView")
         .task {
             if presetChoices.isEmpty {
-                presetChoices = ProjectMDPresetCatalog.choices()
+                let choices = await Task.detached(priority: .utility) {
+                    ProjectMDPresetCatalog.choices()
+                }.value
+                guard !Task.isCancelled else { return }
+                presetChoices = choices
             }
             restoreImportedPreset()
         }

@@ -402,6 +402,10 @@ actually integrated.
   through isolated overlay and diagnostics subviews. `ContentView` no longer
   rebuilds the entire scrollable catalog screen whenever FPS/drop counters
   publish, reducing main-thread pressure during playback and preset cycling.
+- Follow-up startup fix: Cream of the Crop catalog discovery and sorting now
+  run at utility priority off the main actor before the resulting choices are
+  installed into SwiftUI state. This prevents initial catalog enumeration from
+  starving MetalKit callbacks as soon as the screen opens.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
