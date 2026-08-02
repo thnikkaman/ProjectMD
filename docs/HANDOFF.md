@@ -431,6 +431,9 @@ actually integrated.
   misses after approximately eight seconds. The remaining count is startup or
   intermittent callback debt, not a sustained CPU-rendering stall; physical
   device profiling remains required for display-GPU conclusions.
+- The overlay and expanded diagnostics now label this recomputed value
+  **Estimated misses**, not cumulative drops. It is expected to move within a
+  small range as callback cadence changes.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog

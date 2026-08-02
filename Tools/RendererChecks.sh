@@ -142,12 +142,12 @@ rg -q 'ProjectMDFrameRate' "$swift_source" && rg -q 'preferredFramesPerSecond = 
   exit 1
 }
 
-rg -q 'ProjectMDRenderStats' "$swift_source" && rg -q 'cumulative' "$swift_source" && rg -q 'estimatedDroppedFrames' "$swift_source" || {
+rg -q 'ProjectMDRenderStats' "$swift_source" && rg -q 'Estimated misses' "$swift_source" && rg -q 'estimatedDroppedFrames' "$swift_source" || {
   echo "renderer-diagnostics contract is missing" >&2
   exit 1
 }
 
-rg -q 'projectmd.visualizerWithDiagnostics' "$swift_source" && rg -q 'cumulative' "$swift_source" || {
+rg -q 'projectmd.visualizerWithDiagnostics' "$swift_source" && rg -q 'Estimated misses' "$swift_source" || {
   echo "inline renderer-diagnostics contract is missing" >&2
   exit 1
 }

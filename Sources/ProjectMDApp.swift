@@ -1091,7 +1091,7 @@ private struct ProjectMDLiveRendererOverlay: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(String(format: "%.1f FPS · %.2f ms", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
-            Text("Drops: \(renderStats.droppedFrames) cumulative")
+            Text("Estimated misses: \(renderStats.droppedFrames)")
         }
         .font(.caption2.monospaced())
         .foregroundStyle(.white)
@@ -1099,7 +1099,7 @@ private struct ProjectMDLiveRendererOverlay: View {
         .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 8))
         .padding(8)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Live renderer diagnostics: \(String(format: "%.1f frames per second, %.2f milliseconds, %d cumulative drops", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds, renderStats.droppedFrames))")
+        .accessibilityLabel("Live renderer diagnostics: \(String(format: "%.1f frames per second, %.2f milliseconds, %d estimated misses", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds, renderStats.droppedFrames))")
     }
 }
 
@@ -1111,7 +1111,7 @@ private struct ProjectMDRendererDiagnosticsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(String(format: "Measured %.1f FPS · %.2f ms CPU encode", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
-            Text("Frames \(renderStats.frameCount) · Cumulative drops \(renderStats.droppedFrames)")
+            Text("Frames \(renderStats.frameCount) · Estimated misses \(renderStats.droppedFrames)")
             Text("Target \(frameRate.rawValue) FPS · \(renderQuality.label) drawable")
         }
         .font(.caption2.monospaced())
