@@ -21,6 +21,7 @@ struct MilkdropFrameUniforms {
     float4 wave;
     float4 stages;
     float4 pattern;
+    float4 options;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -206,5 +207,8 @@ fragment float4 projectmd_waveform_fragment(
         + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
         * uniforms.stages.y;
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
-    return float4(mix(base, base + accent, clamp(alpha, 0.0, 1.0)), 1.0);
+    float amount = clamp(alpha, 0.0, 1.0);
+    float3 composited = mix(base, accent, amount);
+    float3 additive = base + accent * amount;
+    return float4(mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0)), 1.0);
 }

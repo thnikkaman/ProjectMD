@@ -24,6 +24,7 @@ struct ProjectMDPreset {
     let waveScale: Float
     let waveX: Float
     let waveY: Float
+    let waveAdditive: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -49,6 +50,7 @@ struct ProjectMDPreset {
         waveScale: Float = 1.0,
         waveX: Float = 0.5,
         waveY: Float = 0.5,
+        waveAdditive: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -73,6 +75,7 @@ struct ProjectMDPreset {
         self.waveScale = waveScale
         self.waveX = waveX
         self.waveY = waveY
+        self.waveAdditive = waveAdditive
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -88,6 +91,10 @@ struct ProjectMDPreset {
         func aliasedNumber(_ defaultValue: Float, _ keys: String...) -> Float {
             firstValue(keys).flatMap(Float.init) ?? defaultValue
         }
+        func flag(_ defaultValue: Float, _ keys: String...) -> Float {
+            guard let raw = firstValue(keys)?.lowercased() else { return defaultValue }
+            return ["1", "true", "yes", "on"].contains(raw) ? 1 : 0
+        }
         identifier = values["identifier"] ?? fallback.identifier
         displayName = values["display_name"] ?? fallback.displayName
         version = values["version"].flatMap(Int.init) ?? fallback.version
@@ -99,6 +106,7 @@ struct ProjectMDPreset {
         waveScale = aliasedNumber(fallback.waveScale, "wave_scale", "fWaveScale")
         waveX = aliasedNumber(fallback.waveX, "wave_x", "fWaveX")
         waveY = aliasedNumber(fallback.waveY, "wave_y", "fWaveY")
+        waveAdditive = flag(fallback.waveAdditive, "bAdditive", "wave_additive")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -193,6 +201,27 @@ struct ProjectMDPreset {
         echoAlpha: 0.22
     )
 
+    static let additiveWave = ProjectMDPreset(
+        identifier: "projectmd.additive-wave",
+        displayName: "Additive Wave",
+        version: 1,
+        zoom: 1.01,
+        rotation: -0.58,
+        decay: 0.978,
+        warp: 0.007,
+        ringFrequency: 30.0,
+        ringSpeed: -1.4,
+        orbitFrequency: 5.0,
+        orbitSpeed: 1.8,
+        tint: SIMD4<Float>(0.10, 0.035, 0.22, 1.0),
+        waveAlpha: 0.42,
+        waveScale: 1.25,
+        waveX: 0.72,
+        waveY: 0.34,
+        waveAdditive: 1.0,
+        echoAlpha: 0.30
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -228,7 +257,8 @@ struct ProjectMDPreset {
             pattern: SIMD4<Float>(
                 max(ringFrequency, 1), ringSpeed,
                 max(orbitFrequency, 1), orbitSpeed
-            )
+            ),
+            options: SIMD4<Float>(waveAdditive, 0, 0, 0)
         )
     }
 
@@ -260,6 +290,7 @@ struct ProjectMDPreset {
             translateY: values[.translateY] ?? translateY,
             tint: SIMD4<Float>(values[.waveRed] ?? tint.x, values[.waveGreen] ?? tint.y, values[.waveBlue] ?? tint.z, tint.w),
             waveAlpha: waveAlpha, waveScale: waveScale, waveX: waveX, waveY: waveY,
+            waveAdditive: waveAdditive,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )
@@ -281,6 +312,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var wave: SIMD4<Float>
     var stages: SIMD4<Float>
     var pattern: SIMD4<Float>
+    var options: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

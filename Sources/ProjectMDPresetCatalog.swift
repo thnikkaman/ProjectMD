@@ -34,7 +34,8 @@ enum ProjectMDPresetCatalog {
                 displayName: "100 Square (projectM test)",
                 url: Bundle.main.url(forResource: "100-square", withExtension: "milk"),
                 fallback: .concentricFeedback
-            )
+            ),
+            ProjectMDPresetChoice(id: "additiveWave", displayName: "Additive Wave", fallback: .additiveWave)
         ]
     }
 
@@ -131,6 +132,7 @@ struct ProjectMDPresetChoice: Identifiable {
             waveScale: parsed.waveScale,
             waveX: parsed.waveX,
             waveY: parsed.waveY,
+            waveAdditive: parsed.waveAdditive,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations

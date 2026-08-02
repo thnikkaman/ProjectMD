@@ -480,6 +480,8 @@ actually integrated.
   Metal coordinate origin and echo offset and can animate with audio/time.
 - MilkDrop wave position scalars (`wave_x`/`wave_y` and `fWaveX`/`fWaveY`) now
   shift the translated waveform geometry away from its default center.
+- MilkDrop `bAdditive`/`wave_additive` is now parsed and controls waveform
+  compositing. The built-in Additive Wave fixture exercises that mode.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.
