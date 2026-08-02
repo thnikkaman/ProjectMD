@@ -416,6 +416,11 @@ actually integrated.
   drops alongside approximately 58 FPS and 0.30 ms CPU encode time while
   playback was stopped, so it was measuring callback jitter rather than a
   credible rendering failure.
+- Post-fix simulator smoke evidence: after a clean terminate/relaunch, the
+  overlay showed 60.1 FPS, 0.62 ms CPU encode, and 31 cumulative estimated
+  drops after approximately five seconds. This is a substantial measurement
+  correction, not physical-device GPU acceptance; a sustained 30/60 FPS
+  comparison remains the next runtime check.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
