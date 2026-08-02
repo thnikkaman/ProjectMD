@@ -577,6 +577,7 @@ fragment float4 projectmd_waveform_fragment(
     texture2d<float> renderedFrame [[texture(0)]],
     texture2d<float> waveformSamples [[texture(1)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> waveformHistory [[texture(4)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
@@ -605,6 +606,9 @@ fragment float4 projectmd_waveform_fragment(
     float samplePhase = floor(angle * waveCodeSamples) / waveCodeSamples;
     float waveformSampleX = fract(angle / 6.2831853 + 0.5);
     float realWaveform = waveformSamples.sample(frameSampler, float2(waveformSampleX, 0.5)).r;
+    float historyDepth = clamp((length(centered) - 0.16) / 0.72, 0.0, 1.0);
+    float waveformTrail = waveformHistory.sample(frameSampler,
+        float2(waveformSampleX, 0.04 + historyDepth * 0.92)).r;
     float spectrumSampleX = fract(abs(angle) / 6.2831853 * 2.0);
     float spectrumBand = spectrumSamples.sample(frameSampler, float2(spectrumSampleX, 0.5)).r;
     float modeFrequency = 26.0 + float(waveCodeMode) * 11.0;
@@ -679,6 +683,7 @@ fragment float4 projectmd_waveform_fragment(
             * (0.4 + spectrumBand * 1.8 + treble * 0.55) * modulatedScale;
     }
     waveform += spectrumBand * (0.12 + bass * 0.28 + treble * 0.22);
+    waveform += abs(waveformTrail) * (0.08 + mid * 0.18);
     float secondaryWave = abs(sin(angle * 36.0 - uniforms.timeAudio.x * 2.2
         + cos(angle * 7.0) * mid * 4.0))
         * (0.55 + uniforms.wave.y * 0.35) * spectrumGain;

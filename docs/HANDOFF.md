@@ -629,6 +629,8 @@ actually integrated.
 - Iteration 9 implements waveform modes 4–7 in Metal: layered angular pulses,
   square-pulse spokes, concentric ring waves, and spectrum-driven spokes. The
   parser’s full 0–7 wave-mode range now produces distinct geometry styles.
+- Iteration 10 keeps a 12-frame waveform history texture. The waveform pass
+  samples older waveform shapes by radius to create audio-shape echo trails.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

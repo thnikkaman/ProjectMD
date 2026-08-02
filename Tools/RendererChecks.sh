@@ -246,6 +246,10 @@ rg -q 'waveformSamplesTexture' "$swift_source" && rg -q 'waveformSamples' "$swif
   echo "real waveform sample contract is missing" >&2
   exit 1
 }
+rg -q 'waveformHistoryTexture' "$swift_source" && rg -q 'waveformHistory' "$swift_source" && rg -q 'texture2d<float> waveformHistory' "$metal_source" || {
+  echo "waveform history contract is missing" >&2
+  exit 1
+}
 rg -q 'waveMode == 4' "$metal_source" && rg -q 'waveMode == 7' "$metal_source" || {
   echo "extended waveform mode contract is missing" >&2
   exit 1

@@ -1292,6 +1292,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var spectrumTexture: MTLTexture?
     private var spectrumHistoryTexture: MTLTexture?
     private var spectrumHistory = [Float](repeating: 0, count: 64 * 24)
+    private var waveformHistoryTexture: MTLTexture?
+    private var waveformHistory = [Float](repeating: 0, count: 128 * 12)
     private var readTextureIndex = 0
     private var textureSize = CGSize.zero
     private var phase = 0.0
@@ -1508,6 +1510,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             device: view.device!, preset: animatedPreset, time: Float(phase),
             bass: bassLevel, mid: midLevel, treble: trebleLevel
         )
+        let waveformHistoryTexture = updateWaveformHistoryTexture(device: view.device!)
         let spectrumTexture = updateSpectrumTexture(device: view.device!)
         let spectrumHistoryTexture = updateSpectrumHistoryTexture(device: view.device!)
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
@@ -1558,6 +1561,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             waveformEncoder.setFragmentTexture(writeTexture, index: 0)
             waveformEncoder.setFragmentTexture(waveformSamplesTexture, index: 1)
             waveformEncoder.setFragmentTexture(spectrumTexture, index: 2)
+            waveformEncoder.setFragmentTexture(waveformHistoryTexture, index: 4)
             waveformEncoder.setFragmentSamplerState(samplerState, index: 0)
             waveformEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
@@ -1742,6 +1746,33 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             bytesPerRow: binCount * MemoryLayout<Float>.stride
         )
         return spectrumHistoryTexture!
+    }
+
+    private func updateWaveformHistoryTexture(device: MTLDevice) -> MTLTexture {
+        let sampleCount = 128
+        let historyHeight = 12
+        if waveformHistoryTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .r32Float, width: sampleCount, height: historyHeight, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            waveformHistoryTexture = device.makeTexture(descriptor: descriptor)
+        }
+        for row in stride(from: historyHeight - 1, through: 1, by: -1) {
+            for index in 0..<sampleCount {
+                waveformHistory[row * sampleCount + index] = waveformHistory[(row - 1) * sampleCount + index]
+            }
+        }
+        let current = levelProvider.waveformSamples
+        for index in 0..<sampleCount {
+            waveformHistory[index] = current[index]
+        }
+        waveformHistoryTexture?.replace(
+            region: MTLRegionMake2D(0, 0, sampleCount, historyHeight), mipmapLevel: 0,
+            withBytes: waveformHistory,
+            bytesPerRow: sampleCount * MemoryLayout<Float>.stride
+        )
+        return waveformHistoryTexture!
     }
 
     private func makePipelines(device: MTLDevice, pixelFormat: MTLPixelFormat) {
