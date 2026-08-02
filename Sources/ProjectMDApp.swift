@@ -817,17 +817,7 @@ struct ContentView: View {
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(String(format: "%.1f FPS · %.2f ms", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
-                    Text("Drops: \(renderStats.droppedFrames) cumulative")
-                }
-                .font(.caption2.monospaced())
-                .foregroundStyle(.white)
-                .padding(7)
-                .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 8))
-                .padding(8)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Live renderer diagnostics: \(String(format: "%.1f frames per second, %.2f milliseconds, %d cumulative drops", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds, renderStats.droppedFrames))")
+                ProjectMDLiveRendererOverlay(renderStats: renderStats)
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
 
@@ -1024,15 +1014,11 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
 
             DisclosureGroup("Renderer diagnostics") {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(String(format: "Measured %.1f FPS · %.2f ms CPU encode", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
-                    Text("Frames \(renderStats.frameCount) · Cumulative drops \(renderStats.droppedFrames)")
-                    Text("Target \(frameRate.rawValue) FPS · \(renderQuality.label) drawable")
-                }
-                .font(.caption2.monospaced())
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
+                ProjectMDRendererDiagnosticsPanel(
+                    renderStats: renderStats,
+                    frameRate: frameRate,
+                    renderQuality: renderQuality
+                )
             }
 
             Divider()
@@ -1093,6 +1079,42 @@ struct ContentView: View {
                 selectedAudioURL = url
             }
         }
+    }
+}
+
+private struct ProjectMDLiveRendererOverlay: View {
+    @ObservedObject var renderStats: ProjectMDRenderStats
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(String(format: "%.1f FPS · %.2f ms", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
+            Text("Drops: \(renderStats.droppedFrames) cumulative")
+        }
+        .font(.caption2.monospaced())
+        .foregroundStyle(.white)
+        .padding(7)
+        .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 8))
+        .padding(8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Live renderer diagnostics: \(String(format: "%.1f frames per second, %.2f milliseconds, %d cumulative drops", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds, renderStats.droppedFrames))")
+    }
+}
+
+private struct ProjectMDRendererDiagnosticsPanel: View {
+    @ObservedObject var renderStats: ProjectMDRenderStats
+    let frameRate: ProjectMDFrameRate
+    let renderQuality: ProjectMDRenderQuality
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(String(format: "Measured %.1f FPS · %.2f ms CPU encode", renderStats.framesPerSecond, renderStats.frameTimeMilliseconds))
+            Text("Frames \(renderStats.frameCount) · Cumulative drops \(renderStats.droppedFrames)")
+            Text("Target \(frameRate.rawValue) FPS · \(renderQuality.label) drawable")
+        }
+        .font(.caption2.monospaced())
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

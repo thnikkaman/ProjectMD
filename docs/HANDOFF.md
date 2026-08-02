@@ -398,6 +398,10 @@ actually integrated.
 - Follow-up validation passed: `Tools/RendererChecks.sh`, source diff review,
   unsigned Debug simulator build, and simulator installation. The physical
   device was not launched or updated.
+- Follow-up UI-performance fix: high-frequency renderer statistics now render
+  through isolated overlay and diagnostics subviews. `ContentView` no longer
+  rebuilds the entire scrollable catalog screen whenever FPS/drop counters
+  publish, reducing main-thread pressure during playback and preset cycling.
 - ProjectMD now bundles 9,795 Cream of the Crop `.milk` presets alongside the
   three authored fallback presets. The active preset is selected with
   previous/next controls, wraps at both ends, and uses stable catalog
