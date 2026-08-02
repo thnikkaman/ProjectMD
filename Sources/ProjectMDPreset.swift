@@ -84,6 +84,7 @@ struct ProjectMDPreset {
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
     let pixelEquations: [ProjectMDPixelEquation]
+    let vertexEquations: [ProjectMDPixelEquation]
 
     init(
         identifier: String,
@@ -165,7 +166,8 @@ struct ProjectMDPreset {
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = [],
-        pixelEquations: [ProjectMDPixelEquation] = []
+        pixelEquations: [ProjectMDPixelEquation] = [],
+        vertexEquations: [ProjectMDPixelEquation] = []
     ) {
         self.identifier = identifier
         self.displayName = displayName
@@ -247,6 +249,7 @@ struct ProjectMDPreset {
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
         self.pixelEquations = pixelEquations
+        self.vertexEquations = vertexEquations
     }
 
     init(values: [String: String], fallback: ProjectMDPreset) {
@@ -379,6 +382,10 @@ struct ProjectMDPreset {
             .compactMap { ProjectMDFrameEquation(source: $0.value) }
         pixelEquations = values
             .filter { $0.key.lowercased().hasPrefix("per_pixel_") }
+            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+            .compactMap { ProjectMDPixelEquation(key: $0.key, source: $0.value) }
+        vertexEquations = values
+            .filter { $0.key.lowercased().hasPrefix("per_vertex_") }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .compactMap { ProjectMDPixelEquation(key: $0.key, source: $0.value) }
     }
@@ -1138,6 +1145,10 @@ struct ProjectMDPreset {
         pixelEquations: [
             ProjectMDPixelEquation(key: "per_pixel_1", source: "sin(x * 8 + time) * (0.03 + bass * 0.08)" )!,
             ProjectMDPixelEquation(key: "per_pixel_2", source: "cos(y * 7 - time * 0.7) * (0.02 + mid * 0.05)" )!
+        ],
+        vertexEquations: [
+            ProjectMDPixelEquation(key: "per_vertex_1", source: "sin(x * 12 + time) * (0.04 + bass * 0.18)" )!,
+            ProjectMDPixelEquation(key: "per_vertex_2", source: "cos(x * 5 - time * 0.4) * (0.02 + treble * 0.08)" )!
         ]
     )
 
@@ -1479,7 +1490,7 @@ struct ProjectMDPreset {
             styleMode: styleMode,
             echoAlpha: values[.echoAlpha] ?? echoAlpha,
             echoZoom: values[.echoZoom] ?? echoZoom, frameEquations: frameEquations,
-            pixelEquations: pixelEquations
+            pixelEquations: pixelEquations, vertexEquations: vertexEquations
         )
     }
 }

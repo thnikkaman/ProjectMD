@@ -228,7 +228,8 @@ struct ProjectMDPresetChoice: Identifiable {
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations,
-            pixelEquations: parsed.pixelEquations
+            pixelEquations: parsed.pixelEquations,
+            vertexEquations: parsed.vertexEquations
         )
     }
 
