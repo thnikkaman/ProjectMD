@@ -545,6 +545,10 @@ actually integrated.
 - A third independent bounded wavecode layer now parses and applies
   `wavecode_2_enabled`, `wavecode_2_scaling`, and `wavecode_2_smoothing`.
   The built-in Triple Wavecode fixture exercises three-layer waveform output.
+- Wavecode color now parses the three standard channel controls
+  `wavecode_0_r`, `wavecode_0_g`, and `wavecode_0_b` and applies them to the
+  layered waveform accent. The built-in Color Wavecode fixture exercises the
+  color path.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

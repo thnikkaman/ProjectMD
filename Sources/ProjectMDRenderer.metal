@@ -35,6 +35,7 @@ struct MilkdropFrameUniforms {
     float4 wavecode;
     float4 wavecode1;
     float4 wavecode2;
+    float4 wavecodeColor;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -337,17 +338,22 @@ fragment float4 projectmd_waveform_fragment(
         * (0.35 + treble * 0.65);
     float3 accent = uniforms.color.rgb + float3(0.12, 0.20, 0.30)
         * (0.5 + treble) + float3(0.10, 0.06, 0.18) * mid;
+    float wavecodePresence = clamp((waveCodeEnabled + waveCode1Enabled
+        + waveCode2Enabled) / 3.0, 0.0, 1.0);
+    float3 wavecodeAccent = clamp(uniforms.wavecodeColor.rgb, 0.0, 1.0)
+        * (0.65 + treble * 0.45);
+    float3 layeredAccent = mix(accent, wavecodeAccent, wavecodePresence);
     float alpha = (line * (modulatedAlpha + bass * 0.32)
         + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
         * uniforms.stages.y;
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     float amount = clamp(alpha, 0.0, 1.0);
-    float3 composited = mix(base, accent, amount);
-    float3 additive = base + accent * amount;
+    float3 composited = mix(base, layeredAccent, amount);
+    float3 additive = base + layeredAccent * amount;
     float dotPhase = abs(fract(angle * 28.0 + uniforms.timeAudio.x * 0.45) - 0.5);
     float dotMask = smoothstep(0.20, 0.0, dotPhase);
     float dottedAmount = mix(amount, amount * dotMask, clamp(uniforms.options.y, 0.0, 1.0));
-    composited = mix(base, accent, dottedAmount);
-    additive = base + accent * dottedAmount;
+    composited = mix(base, layeredAccent, dottedAmount);
+    additive = base + layeredAccent * dottedAmount;
     return float4(mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0)), 1.0);
 }
