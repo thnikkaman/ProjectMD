@@ -46,7 +46,8 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "textureWrap", displayName: "Texture Wrap", fallback: .textureWrap),
             ProjectMDPresetChoice(id: "invertedFeedback", displayName: "Inverted Feedback", fallback: .invertedFeedback),
             ProjectMDPresetChoice(id: "solarizedFeedback", displayName: "Solarized Feedback", fallback: .solarizedFeedback),
-            ProjectMDPresetChoice(id: "softBlur", displayName: "Soft Blur", fallback: .softBlur)
+            ProjectMDPresetChoice(id: "softBlur", displayName: "Soft Blur", fallback: .softBlur),
+            ProjectMDPresetChoice(id: "brightenedFeedback", displayName: "Brightened Feedback", fallback: .brightenedFeedback)
         ]
     }
 
@@ -158,6 +159,7 @@ struct ProjectMDPresetChoice: Identifiable {
             invertColors: parsed.invertColors,
             solarizeColors: parsed.solarizeColors,
             blurFeedback: parsed.blurFeedback,
+            brightenColors: parsed.brightenColors,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations

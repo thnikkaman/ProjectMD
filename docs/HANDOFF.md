@@ -511,6 +511,8 @@ actually integrated.
   The built-in Solarized Feedback fixture exercises the effect.
 - MilkDrop `bBlur` is now parsed and applies bounded four-sample feedback
   smoothing. The built-in Soft Blur fixture exercises the effect.
+- MilkDrop `bBrighten` is now parsed and applies a bounded color lift. The
+  built-in Brightened Feedback fixture exercises the effect.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
