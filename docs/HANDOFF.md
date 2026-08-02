@@ -501,6 +501,8 @@ actually integrated.
   attenuation. The built-in Darkened Core fixture exercises the behavior.
 - MilkDrop `bMotionVectors` is now parsed and rendered as audio-reactive radial
   streaks. The built-in Motion Vectors fixture exercises this geometry layer.
+- MilkDrop `bRedBlueStereo` is now parsed and applied as a bounded red/blue
+  feedback-channel separation. The built-in Stereo Split fixture exercises it.
 - Validation policy: before adding another renderer feature, inspect the latest
   simulator `Documents/ProjectMD-Diagnostics.log`, search for actionable error,
   failure, pipeline, audio, and playback events, and resolve regressions first.

@@ -150,6 +150,12 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float echoWeight = mix(0.10, 0.34, echoAlpha);
     float3 feedback = (feedbackCenter * (1.0 - echoWeight * 2.0)
         + feedbackA * echoWeight + feedbackB * echoWeight) * decay;
+    float stereoAmount = clamp(uniforms.specials.z, 0.0, 1.0);
+    float2 stereoOffset = float2(0.006 + treble * 0.004, 0.0);
+    float3 stereoRed = previousFrame.sample(frameSampler, sampleUV + stereoOffset).rgb;
+    float3 stereoBlue = previousFrame.sample(frameSampler, sampleUV - stereoOffset).rgb;
+    float3 stereoFeedback = float3(stereoRed.r, feedback.g, stereoBlue.b) * decay;
+    feedback = mix(feedback, stereoFeedback, stereoAmount);
 
     float ring = 0.5 + 0.5 * sin(radius * (ringFrequency + bass * 18.0)
         - time * (abs(ringSpeed) + mid * 3.0));
