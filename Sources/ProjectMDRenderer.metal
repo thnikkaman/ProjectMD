@@ -200,6 +200,9 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     generated += outerShapeEdge * uniforms.outerShapeColor.rgb;
     float invertAmount = clamp(uniforms.effects.x, 0.0, 1.0);
     generated = mix(generated, 1.0 - generated, invertAmount);
+    float solarizeAmount = clamp(uniforms.effects.y, 0.0, 1.0);
+    float3 solarized = abs(generated * 2.0 - 1.0);
+    generated = mix(generated, solarized, solarizeAmount);
     float blend = clamp((waveAlpha + bass * 0.20 + midPulse * 0.08
         + uniforms.wave.z * 0.12) * uniforms.stages.x, 0.0, 1.0);
     return float4(mix(feedback, generated, blend), 1.0);

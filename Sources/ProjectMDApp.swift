@@ -1309,6 +1309,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 || self.preset.redBlueStereo != preset.redBlueStereo
                 || self.preset.textureWrap != preset.textureWrap
                 || self.preset.invertColors != preset.invertColors
+                || self.preset.solarizeColors != preset.solarizeColors
                 || self.preset.echoAlpha != preset.echoAlpha
                 || self.preset.echoZoom != preset.echoZoom else {
             return

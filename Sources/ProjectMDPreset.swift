@@ -37,6 +37,7 @@ struct ProjectMDPreset {
     let redBlueStereo: Float
     let textureWrap: Float
     let invertColors: Float
+    let solarizeColors: Float
     let echoAlpha: Float
     let echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
@@ -75,6 +76,7 @@ struct ProjectMDPreset {
         redBlueStereo: Float = 0,
         textureWrap: Float = 0,
         invertColors: Float = 0,
+        solarizeColors: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = []
@@ -112,6 +114,7 @@ struct ProjectMDPreset {
         self.redBlueStereo = redBlueStereo
         self.textureWrap = textureWrap
         self.invertColors = invertColors
+        self.solarizeColors = solarizeColors
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
@@ -173,6 +176,7 @@ struct ProjectMDPreset {
         redBlueStereo = flag(fallback.redBlueStereo, "bRedBlueStereo", "red_blue_stereo")
         textureWrap = flag(fallback.textureWrap, "bTexWrap", "texture_wrap")
         invertColors = flag(fallback.invertColors, "bInvert", "invert_colors")
+        solarizeColors = flag(fallback.solarizeColors, "bSolarize", "solarize_colors")
         echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
@@ -470,6 +474,25 @@ struct ProjectMDPreset {
         echoAlpha: 0.26
     )
 
+    static let solarizedFeedback = ProjectMDPreset(
+        identifier: "projectmd.solarized-feedback",
+        displayName: "Solarized Feedback",
+        version: 1,
+        zoom: 1.02,
+        rotation: 0.38,
+        decay: 0.971,
+        warp: 0.011,
+        ringFrequency: 23.0,
+        ringSpeed: 1.4,
+        orbitFrequency: 4.0,
+        orbitSpeed: -1.6,
+        tint: SIMD4<Float>(0.04, 0.13, 0.06, 1.0),
+        waveAlpha: 0.37,
+        waveScale: 1.28,
+        solarizeColors: 1.0,
+        echoAlpha: 0.30
+    )
+
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {
         ProjectMDFrameUniforms(
             timing: SIMD4<Float>(time, pulse, aspect, zoom),
@@ -510,7 +533,7 @@ struct ProjectMDPreset {
             , innerShape: innerShape, innerShapeColor: innerShapeColor
             , outerShape: outerShape, outerShapeColor: outerShapeColor
             , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
-            , effects: SIMD4<Float>(invertColors, 0, 0, 0)
+            , effects: SIMD4<Float>(invertColors, solarizeColors, 0, 0)
         )
     }
 
@@ -553,6 +576,7 @@ struct ProjectMDPreset {
             redBlueStereo: redBlueStereo,
             textureWrap: textureWrap,
             invertColors: invertColors,
+            solarizeColors: solarizeColors,
             echoAlpha: echoAlpha,
             echoZoom: echoZoom, frameEquations: frameEquations
         )

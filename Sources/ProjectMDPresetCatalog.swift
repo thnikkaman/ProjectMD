@@ -44,7 +44,8 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "motionVectors", displayName: "Motion Vectors", fallback: .motionVectors),
             ProjectMDPresetChoice(id: "stereoSplit", displayName: "Stereo Split", fallback: .stereoSplit),
             ProjectMDPresetChoice(id: "textureWrap", displayName: "Texture Wrap", fallback: .textureWrap),
-            ProjectMDPresetChoice(id: "invertedFeedback", displayName: "Inverted Feedback", fallback: .invertedFeedback)
+            ProjectMDPresetChoice(id: "invertedFeedback", displayName: "Inverted Feedback", fallback: .invertedFeedback),
+            ProjectMDPresetChoice(id: "solarizedFeedback", displayName: "Solarized Feedback", fallback: .solarizedFeedback)
         ]
     }
 
@@ -154,6 +155,7 @@ struct ProjectMDPresetChoice: Identifiable {
             redBlueStereo: parsed.redBlueStereo,
             textureWrap: parsed.textureWrap,
             invertColors: parsed.invertColors,
+            solarizeColors: parsed.solarizeColors,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations
