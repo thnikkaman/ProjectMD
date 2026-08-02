@@ -292,6 +292,54 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     return float4(composite, 1.0);
 }
 
+fragment float4 projectmd_vector_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float3 base = previousFrame.sample(frameSampler, in.uv).rgb * 0.42;
+    float3 lines = float3(0.0);
+    for (int trace = 0; trace < 3; trace++) {
+        float tracePhase = time * (1.1 + float(trace) * 0.43) + float(trace) * 2.1;
+        float traceBand = trace == 0 ? bass : (trace == 1 ? mid : treble);
+        float frequency = 5.0 + float(trace) * 3.0 + traceBand * 7.0;
+        float wave = sin(centered.x * frequency * 6.2831853 + tracePhase)
+            * (0.045 + traceBand * 0.16);
+        wave += sin(centered.x * (frequency * 2.3) - tracePhase * 0.7)
+            * (0.014 + traceBand * 0.045);
+        float targetY = (float(trace) - 1.0) * 0.22 + wave;
+        float lineDistance = abs(centered.y - targetY);
+        float line = smoothstep(0.012 + traceBand * 0.012, 0.0, lineDistance);
+        float3 lineColor = trace == 0
+            ? float3(0.22, 0.38 + bass * 0.3, 0.72)
+            : (trace == 1 ? float3(0.22, 0.72, 0.42) : float3(0.72, 0.34, 0.24));
+        lines += line * lineColor * (0.55 + traceBand * 1.4);
+    }
+    float radius = length(centered);
+    float angle = atan2(centered.y, centered.x);
+    float radialWave = sin(angle * 18.0 - time * 1.7) * (0.02 + treble * 0.10)
+        + sin(angle * 7.0 + time * 0.9) * (0.014 + mid * 0.06);
+    float radialLine = smoothstep(0.014 + bass * 0.012, 0.0,
+        abs(radius - (0.24 + radialWave + bass * 0.08)));
+    lines += radialLine * float3(0.34 + treble * 0.35, 0.18 + mid * 0.28, 0.65);
+    float spoke = pow(max(0.0, 0.5 + 0.5 * cos(angle * (12.0 + mid * 8.0) + time)), 20.0);
+    lines += spoke * smoothstep(0.78, 0.02, radius) * float3(0.25, 0.30, 0.54) * (0.4 + treble);
+    for (int bar = 0; bar < 12; bar++) {
+        float barX = (float(bar) - 5.5) / 12.0;
+        float barLevel = 0.035 + (bass * (1.0 - float(bar) / 18.0)
+            + mid * 0.6 + treble * float(bar) / 20.0) * 0.12;
+        float barMask = step(abs(centered.x - barX), 0.012)
+            * step(abs(centered.y - 0.40), barLevel);
+        lines += barMask * float3(0.20 + treble * 0.32, 0.42 + mid * 0.32, 0.58 + bass * 0.3);
+    }
+    return float4(min(base + lines, 1.0), 1.0);
+}
+
 fragment float4 projectmd_primitives_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],

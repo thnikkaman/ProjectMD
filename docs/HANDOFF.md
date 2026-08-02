@@ -580,6 +580,10 @@ actually integrated.
   Metal pipeline and fragment entry point for rotating triangle-through-hexagon
   objects, orbiting centers, filled and outlined layers, audio-driven radial
   deformation, and a supporting perspective grid.
+- The fourth independent render family is `Vector Wave`. It uses its own Metal
+  pipeline and fragment entry point for separated bass/mid/treble oscilloscope
+  traces, radial vectors, spokes, and spectrum bars rather than the feedback
+  waveform overlay.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
