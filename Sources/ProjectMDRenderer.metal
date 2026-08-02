@@ -299,12 +299,14 @@ fragment float4 projectmd_milkdrop_subset_fragment(
 fragment float4 projectmd_volumetric_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 rayOrigin = float3(centered * 1.25, -1.1);
     float3 rayDirection = normalize(float3(centered * 0.52, 1.0));
@@ -321,7 +323,8 @@ fragment float4 projectmd_volumetric_fragment(
             + twisted.x * 7.0 + twisted.y * 5.0);
         float wisps = 0.5 + 0.5 * sin(twisted.x * 18.0 + time * 1.3)
             * cos(twisted.y * 16.0 - time * 0.9);
-        float density = shell * (0.10 + bands * 0.14 + wisps * treble * 0.15);
+        float density = shell * (0.10 + bands * 0.14 + wisps * treble * 0.15
+            + spectrumBand * 0.10);
         float3 sampleColor = float3(
             0.14 + treble * 0.34,
             0.16 + mid * 0.36,
@@ -337,12 +340,14 @@ fragment float4 projectmd_volumetric_fragment(
 fragment float4 projectmd_plasma_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float2 point = (in.uv - 0.5) * float2(1.0, 0.62);
     float field = 0.0;
     float energy = 1.0;
@@ -354,7 +359,8 @@ fragment float4 projectmd_plasma_fragment(
         field += abs(waves) * energy / (1.0 + radius * 1.7);
         energy *= 0.58;
     }
-    float contour = 0.5 + 0.5 * sin(field * (4.0 + treble * 5.0) - time * 1.2);
+    float contour = 0.5 + 0.5 * sin(field * (4.0 + treble * 5.0 + spectrumBand * 4.0)
+        - time * 1.2);
     float3 plasmaColor = float3(
         0.10 + contour * 0.34 + treble * 0.18,
         0.08 + (1.0 - contour) * 0.40 + mid * 0.20,
@@ -366,19 +372,22 @@ fragment float4 projectmd_plasma_fragment(
 fragment float4 projectmd_vector_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 base = previousFrame.sample(frameSampler, in.uv).rgb * 0.42;
     float3 lines = float3(0.0);
     for (int trace = 0; trace < 3; trace++) {
         float tracePhase = time * (1.1 + float(trace) * 0.43) + float(trace) * 2.1;
         float traceBand = trace == 0 ? bass : (trace == 1 ? mid : treble);
-        float frequency = 5.0 + float(trace) * 3.0 + traceBand * 7.0;
+        float frequency = 5.0 + float(trace) * 3.0 + traceBand * 7.0
+            + spectrumBand * (2.0 + float(trace));
         float wave = sin(centered.x * frequency * 6.2831853 + tracePhase)
             * (0.045 + traceBand * 0.16);
         wave += sin(centered.x * (frequency * 2.3) - tracePhase * 0.7)
@@ -414,12 +423,14 @@ fragment float4 projectmd_vector_fragment(
 fragment float4 projectmd_primitives_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 base = previousFrame.sample(frameSampler, in.uv).rgb * (0.76 + bass * 0.08);
     float3 shapes = float3(0.0);
@@ -441,7 +452,7 @@ fragment float4 projectmd_primitives_fragment(
         float polygonRadius = (0.085 + object * 0.012 + bass * 0.055)
             * cos(3.1415926 / float(sides)) / max(cos(folded), 0.2);
         float vertexPulse = sin(localAngle * float(sides) + time * 1.8 + object)
-            * (0.008 + mid * 0.025 + treble * 0.012);
+            * (0.008 + mid * 0.025 + treble * 0.012 + spectrumBand * 0.018);
         polygonRadius += vertexPulse;
         float edge = smoothstep(0.012 + treble * 0.008, 0.0,
             abs(localRadius - polygonRadius));
@@ -463,12 +474,14 @@ fragment float4 projectmd_primitives_fragment(
 fragment float4 projectmd_tunnel_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(centered);
     float angle = atan2(centered.y, centered.x);
@@ -486,7 +499,7 @@ fragment float4 projectmd_tunnel_fragment(
         float depth = fract(float(layer) / 14.0 + time * depthSpeed + layerSeed);
         float perspective = 0.035 + depth * 0.92;
         float twist = time * (0.12 + mid * 0.24) + depth * (1.6 + treble * 1.8);
-        float ringRadius = perspective * (0.84 + bass * 0.16);
+        float ringRadius = perspective * (0.84 + bass * 0.16 + spectrumBand * 0.10);
         float ringDistance = abs(radius - ringRadius);
         float ringWidth = 0.004 + (1.0 - depth) * 0.012 + bass * 0.006;
         float ringGlow = smoothstep(ringWidth, 0.0, ringDistance) * (1.0 - depth * 0.58);
@@ -510,12 +523,14 @@ fragment float4 projectmd_tunnel_fragment(
 fragment float4 projectmd_particle_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float2 trailUV = in.uv + float2(sin(time * 0.31), cos(time * 0.23))
         * (0.003 + mid * 0.01);
@@ -534,7 +549,8 @@ fragment float4 projectmd_particle_fragment(
         float2 point = float2(cos(angle), sin(angle)) * radius;
         point.x *= 1.0 + sin(time * 0.6 + randomB * 5.0) * 0.24;
         point.y *= 0.72 + treble * 0.22;
-        float size = (0.003 + (1.0 - age) * 0.018) * (1.0 + bass * 1.8);
+        float size = (0.003 + (1.0 - age) * 0.018) * (1.0 + bass * 1.8
+            + spectrumBand * 0.9);
         float distanceSquared = dot(centered - point, centered - point);
         float glow = exp(-distanceSquared / max(size * size, 0.00001));
         float3 particleColor = float3(

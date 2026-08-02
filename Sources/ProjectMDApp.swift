@@ -1552,6 +1552,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.setRenderPipelineState(usesPlasmaFamily ? plasmaPipeline : (usesVolumetricFamily ? volumetricPipeline : (usesVectorFamily ? vectorPipeline : (usesPrimitiveFamily ? primitivePipeline : (usesTunnelFamily ? tunnelPipeline : (usesParticleFamily ? particlePipeline : (useMilkdropSubset ? milkdropPipeline : feedbackPipeline)))))))
         feedbackEncoder.setFragmentTexture(readTexture, index: 0)
         feedbackEncoder.setFragmentTexture(pixelTexture, index: 1)
+        feedbackEncoder.setFragmentTexture(spectrumTexture, index: 2)
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
         if useMilkdropSubset && !usesParticleFamily && !usesTunnelFamily && !usesPrimitiveFamily && !usesVectorFamily && !usesVolumetricFamily && !usesPlasmaFamily {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,

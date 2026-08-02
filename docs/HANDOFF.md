@@ -610,6 +610,10 @@ actually integrated.
   uploads it as a one-dimensional `r32Float` Metal texture, and samples it in
   the waveform fragment so different frequencies can produce different radial
   geometry rather than only changing shared band amplitude.
+- Iteration 5 binds the spectrum texture to every independent render family.
+  Particle size, tunnel depth, primitive vertex pulse, vector frequency,
+  volumetric density, and plasma contour now respond to the detailed spectrum
+  instead of only the three analyzer-band values.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.
