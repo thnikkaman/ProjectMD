@@ -58,7 +58,8 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "wavecodeLayer", displayName: "Wavecode Layer", fallback: .wavecodeLayer),
             ProjectMDPresetChoice(id: "dualWavecode", displayName: "Dual Wavecode", fallback: .dualWavecode),
             ProjectMDPresetChoice(id: "tripleWavecode", displayName: "Triple Wavecode", fallback: .tripleWavecode),
-            ProjectMDPresetChoice(id: "colorWavecode", displayName: "Color Wavecode", fallback: .colorWavecode)
+            ProjectMDPresetChoice(id: "colorWavecode", displayName: "Color Wavecode", fallback: .colorWavecode),
+            ProjectMDPresetChoice(id: "placedWavecode", displayName: "Placed Wavecode", fallback: .placedWavecode)
         ]
     }
 
@@ -198,6 +199,9 @@ struct ProjectMDPresetChoice: Identifiable {
             waveCodeRed: parsed.waveCodeRed,
             waveCodeGreen: parsed.waveCodeGreen,
             waveCodeBlue: parsed.waveCodeBlue,
+            waveCodeAlpha: parsed.waveCodeAlpha,
+            waveCodeX: parsed.waveCodeX,
+            waveCodeY: parsed.waveCodeY,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations

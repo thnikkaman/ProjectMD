@@ -549,6 +549,9 @@ actually integrated.
   `wavecode_0_r`, `wavecode_0_g`, and `wavecode_0_b` and applies them to the
   layered waveform accent. The built-in Color Wavecode fixture exercises the
   color path.
+- Wavecode alpha and placement now parse `wavecode_0_a`, `wavecode_0_x`, and
+  `wavecode_0_y`, applying bounded opacity and phase placement to the layered
+  waveform. The built-in Placed Wavecode fixture exercises those controls.
 - The main control surface now starts directly with the visualizer: the former
   icon/title/subtitle block above it was removed, the root vertical spacing was
   tightened, and button rows use smaller controls with six-point spacing.

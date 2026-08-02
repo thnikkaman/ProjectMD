@@ -36,6 +36,7 @@ struct MilkdropFrameUniforms {
     float4 wavecode1;
     float4 wavecode2;
     float4 wavecodeColor;
+    float4 wavecodePosition;
 };
 
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
@@ -265,6 +266,11 @@ fragment float4 projectmd_waveform_fragment(
     float waveCodeEnabled = clamp(uniforms.wavecode.x, 0.0, 1.0);
     float waveCodeScaling = clamp(uniforms.wavecode.y, 0.0, 4.0);
     float waveCodeSmoothing = clamp(uniforms.wavecode.z, 0.0, 1.0);
+    float waveCodeAlpha = clamp(uniforms.wavecodePosition.x, 0.0, 1.0);
+    float waveCodeX = clamp(uniforms.wavecodePosition.y, 0.0, 1.0);
+    float waveCodeY = clamp(uniforms.wavecodePosition.z, 0.0, 1.0);
+    float waveCodePhase = (waveCodeX - 0.5) * 6.2831853
+        + (waveCodeY - 0.5) * 3.1415926;
     float alphaVolume = (uniforms.waveRanges.y > uniforms.waveRanges.x)
         ? smoothstep(uniforms.waveRanges.x, uniforms.waveRanges.y, bandEnergy)
         : step(uniforms.waveRanges.x, bandEnergy);
@@ -281,27 +287,27 @@ fragment float4 projectmd_waveform_fragment(
     float smoothWaveform = 0.5 + 0.5 * sin(angle * 72.0
         + uniforms.timeAudio.x * 4.0 + sin(angle * 9.0) * bass * 3.0);
     waveform = mix(waveform, smoothWaveform, waveSmoothing);
-    float waveCodeLayer = abs(sin(angle * 26.0 + uniforms.timeAudio.x * 3.4
+    float waveCodeLayer = abs(sin(angle * 26.0 + waveCodePhase + uniforms.timeAudio.x * 3.4
         + cos(angle * 5.0) * (mid * 5.0 + treble * 2.0))) * waveCodeScaling;
-    float smoothWaveCode = 0.5 + 0.5 * sin(angle * 26.0
+    float smoothWaveCode = 0.5 + 0.5 * sin(angle * 26.0 + waveCodePhase
         + uniforms.timeAudio.x * 3.4 + cos(angle * 5.0) * (mid * 5.0 + treble * 2.0));
     waveCodeLayer = mix(waveCodeLayer, smoothWaveCode * waveCodeScaling, waveCodeSmoothing);
     waveform += waveCodeLayer * waveCodeEnabled * 0.35;
     float waveCode1Enabled = clamp(uniforms.wavecode1.x, 0.0, 1.0);
     float waveCode1Scaling = clamp(uniforms.wavecode1.y, 0.0, 4.0);
     float waveCode1Smoothing = clamp(uniforms.wavecode1.z, 0.0, 1.0);
-    float waveCode1Layer = abs(sin(angle * 42.0 - uniforms.timeAudio.x * 2.6
+    float waveCode1Layer = abs(sin(angle * 42.0 + waveCodePhase - uniforms.timeAudio.x * 2.6
         + sin(angle * 8.0) * (bass * 3.0 + treble * 5.0))) * waveCode1Scaling;
-    float smoothWaveCode1 = 0.5 + 0.5 * sin(angle * 42.0
+    float smoothWaveCode1 = 0.5 + 0.5 * sin(angle * 42.0 + waveCodePhase
         - uniforms.timeAudio.x * 2.6 + sin(angle * 8.0) * (bass * 3.0 + treble * 5.0));
     waveCode1Layer = mix(waveCode1Layer, smoothWaveCode1 * waveCode1Scaling, waveCode1Smoothing);
     waveform += waveCode1Layer * waveCode1Enabled * 0.28;
     float waveCode2Enabled = clamp(uniforms.wavecode2.x, 0.0, 1.0);
     float waveCode2Scaling = clamp(uniforms.wavecode2.y, 0.0, 4.0);
     float waveCode2Smoothing = clamp(uniforms.wavecode2.z, 0.0, 1.0);
-    float waveCode2Layer = abs(sin(angle * 31.0 + uniforms.timeAudio.x * 4.1
+    float waveCode2Layer = abs(sin(angle * 31.0 + waveCodePhase + uniforms.timeAudio.x * 4.1
         + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0))) * waveCode2Scaling;
-    float smoothWaveCode2 = 0.5 + 0.5 * sin(angle * 31.0
+    float smoothWaveCode2 = 0.5 + 0.5 * sin(angle * 31.0 + waveCodePhase
         + uniforms.timeAudio.x * 4.1 + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0));
     waveCode2Layer = mix(waveCode2Layer, smoothWaveCode2 * waveCode2Scaling, waveCode2Smoothing);
     waveform += waveCode2Layer * waveCode2Enabled * 0.22;
@@ -346,6 +352,7 @@ fragment float4 projectmd_waveform_fragment(
     float alpha = (line * (modulatedAlpha + bass * 0.32)
         + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
         * uniforms.stages.y;
+    alpha *= mix(1.0, waveCodeAlpha, wavecodePresence);
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);
