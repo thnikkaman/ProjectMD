@@ -1733,6 +1733,10 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let usesStarfieldFamily = useMilkdropSubset && animatedPreset.styleMode >= 12.5
             && animatedPreset.styleMode < 13.5
         let usesDepthMeshFamily = useMilkdropSubset && animatedPreset.styleMode >= 13.5
+        let usesDedicatedFamily = usesParticleFamily || usesTunnelFamily
+            || usesPrimitiveFamily || usesVectorFamily || usesVolumetricFamily
+            || usesPlasmaFamily || usesKaleidoscopeFamily || usesRibbonFamily
+            || usesStarfieldFamily || usesDepthMeshFamily
 
         let feedbackDescriptor = MTLRenderPassDescriptor()
         feedbackDescriptor.colorAttachments[0].texture = writeTexture
@@ -1752,7 +1756,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             feedbackEncoder.setFragmentTexture(userTexture ?? pixelTexture, index: 6)
         }
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
-        if useMilkdropSubset {
+        if useMilkdropSubset && !usesDedicatedFamily {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
         } else {
@@ -1792,7 +1796,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             return
         }
         presentEncoder.setRenderPipelineState(presentPipeline)
-        presentEncoder.setFragmentTexture(useMilkdropSubset ? waveformTexture : writeTexture, index: 0)
+        presentEncoder.setFragmentTexture(useMilkdropSubset && !usesDedicatedFamily
+            ? waveformTexture : writeTexture, index: 0)
         presentEncoder.setFragmentSamplerState(samplerState, index: 0)
         presentEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         presentEncoder.endEncoding()

@@ -942,6 +942,10 @@ actually integrated.
 - 3D family contrast repair: depth-family shaders now reduce inherited
   feedback history and amplify their native volumetric, primitive, and tunnel
   geometry so switching families produces an unmistakable visual change.
+- Dedicated-family composition repair: the shared translated waveform pass no
+  longer overwrites particle, tunnel, primitive, vector, volumetric, plasma,
+  kaleidoscope, ribbon, starfield, or depth-mesh family output. Those families
+  now present their native pipeline result directly.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
