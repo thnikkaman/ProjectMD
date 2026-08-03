@@ -966,10 +966,13 @@ actually integrated.
 - Depth Mesh is now the final focused renderer-family test. Its mesh edge,
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
-- The active rotation now returns three shape/equation-bearing bundled Cream of
-  the Crop files: `ORB - Space Plasma`, `ORB - Neon Nebula`, and `propre hypno`.
-  This batch exercises the parsed shape and per-pixel layers while keeping the
-  A/B comparison measurable and the manual list small.
+- The active rotation now returns three compositing-shader-bearing bundled
+  Cream of the Crop files: `cope - inferno-x`, `ORB - Ethereal Plain`, and
+  `Rozzor & Rovastar - Dynamic Swirls 3 ... cpe flacc`. This batch exercises
+  the parsed `comp_1` shader fallback while keeping the manual list small.
+- A catalog search found no bundled presets with exact `per_vertex_*` keys, so
+  vertex-equation coverage remains limited to the built-in deterministic
+  fixtures rather than being mislabeled as catalog validation.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
