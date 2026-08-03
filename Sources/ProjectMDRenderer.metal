@@ -968,6 +968,16 @@ fragment float4 projectmd_waveform_fragment(
     float shapeAmount = shapeEnabled * clamp(shapeFill + shapeEdge * uniforms.shapeCodeBorder.w, 0.0, 1.0);
     float3 shapeColor = mix(uniforms.shapeCodeColor.rgb, uniforms.shapeCodeBorder.rgb,
         clamp(shapeEdge * uniforms.shapeCodeBorder.w, 0.0, 1.0));
+    if (uniforms.textureInput.x > 0.5) {
+        float2 shapeTextureUV = shapePoint * 2.8 + 0.5
+            + float2(uniforms.timeAudio.x * 0.018, 0.0);
+        shapeTextureUV = uniforms.specials.w > 0.5
+            ? fract(shapeTextureUV) : clamp(shapeTextureUV, 0.0, 1.0);
+        float3 shapeTexture = pow(
+            clamp(userTexture.sample(frameSampler, shapeTextureUV).rgb, 0.0, 1.0),
+            float3(0.72));
+        shapeColor = mix(shapeColor, shapeTexture, 0.62);
+    }
     float3 shapeComposite = composited + shapeColor * shapeAmount;
     composited = mix(composited, shapeComposite, shapeEnabled);
     additive += shapeColor * shapeAmount;
@@ -988,6 +998,16 @@ fragment float4 projectmd_waveform_fragment(
     float3 shape1Color = mix(uniforms.shapeCode1Color.rgb,
         uniforms.shapeCode1Border.rgb,
         clamp(shape1Edge * uniforms.shapeCode1Border.w, 0.0, 1.0));
+    if (uniforms.textureInput.x > 0.5) {
+        float2 shape1TextureUV = shape1Point * 3.2 + 0.5
+            - float2(uniforms.timeAudio.x * 0.014, 0.0);
+        shape1TextureUV = uniforms.specials.w > 0.5
+            ? fract(shape1TextureUV) : clamp(shape1TextureUV, 0.0, 1.0);
+        float3 shape1Texture = pow(
+            clamp(userTexture.sample(frameSampler, shape1TextureUV).rgb, 0.0, 1.0),
+            float3(0.72));
+        shape1Color = mix(shape1Color, shape1Texture, 0.62);
+    }
     composited += shape1Color * shape1Amount;
     additive += shape1Color * shape1Amount;
     float dotPhase = abs(fract(angle * 28.0 + uniforms.timeAudio.x * 0.45) - 0.5);

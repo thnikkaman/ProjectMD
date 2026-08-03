@@ -850,6 +850,10 @@ actually integrated.
   transform motion in the final composite. Bass drives a small scale pulse,
   midrange adds radial bending, and treble contributes fine rotation motion;
   the existing preset zoom/rotation and wrap behavior remain the base values.
+- Textured-shapecode iteration: when an imported image is active, both supported
+  shapecode layers can sample it inside their bounded polygons. The image uses
+  the preset wrap/clamp mode and a slow counter-motion per layer, while the
+  existing fill and border controls remain in effect when no texture is loaded.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
