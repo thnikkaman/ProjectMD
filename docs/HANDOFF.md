@@ -842,6 +842,10 @@ actually integrated.
   feedback/history buffer using the preset's warped sample coordinates. The
   effect is deliberately bounded and audio-responsive so feedback contributes
   visible texture trails without overwhelming the preset geometry.
+- Texture contrast repair: the final image composite now applies a
+  luminance-aware visibility floor, lifting the imported texture only when a
+  dark preset would otherwise hide it. This keeps texture visibility consistent
+  across the focused preset set, including the darker entries 18 and 25.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

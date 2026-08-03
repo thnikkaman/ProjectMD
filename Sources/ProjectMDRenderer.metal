@@ -1025,6 +1025,10 @@ fragment float4 projectmd_waveform_fragment(
         float3 texturedColor = finalColor * (0.38 + textureSignal * 0.72)
             + textureSignal * (0.18 + treble * 0.12);
         finalColor = mix(finalColor, texturedColor, clamp(texturePulse, 0.48, 0.74));
+        float baseLuminance = dot(finalColor, float3(0.2126, 0.7152, 0.0722));
+        float textureVisibility = clamp(0.74 - baseLuminance * 0.42, 0.52, 0.76);
+        float3 visibleTexture = max(finalColor, textureSignal * 0.86);
+        finalColor = mix(finalColor, visibleTexture, textureVisibility);
     }
     return float4(finalColor, 1.0);
 }
