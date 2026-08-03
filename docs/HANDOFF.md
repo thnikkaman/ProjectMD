@@ -953,6 +953,12 @@ actually integrated.
 - Particle/vector/plasma A/B gate: Particle Field, Vector Wave, and Plasma
   Field now scale their native particle, line, and plasma detail through the
   same switch. These three families are the next focused test rotation.
+- The first Particle/Vector/Plasma A/B install exposed a uniform-layout
+  regression: dedicated MilkDrop family pipelines were bound with the legacy
+  fallback uniform block, so their advanced flag was undefined and Plasma
+  could render black. The feedback pass now binds the full MilkDrop uniform
+  block for every MilkDrop family, and the generic waveform overlay is skipped
+  for dedicated families so it cannot mask their output.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

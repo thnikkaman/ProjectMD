@@ -1756,7 +1756,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             feedbackEncoder.setFragmentTexture(userTexture ?? pixelTexture, index: 6)
         }
         feedbackEncoder.setFragmentSamplerState(samplerState, index: 0)
-        if useMilkdropSubset && !usesDedicatedFamily {
+        if useMilkdropSubset {
             feedbackEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
         } else {
@@ -1766,7 +1766,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         feedbackEncoder.endEncoding()
 
-        if useMilkdropSubset {
+        if useMilkdropSubset && !usesDedicatedFamily {
             let waveformDescriptor = MTLRenderPassDescriptor()
             waveformDescriptor.colorAttachments[0].texture = waveformTexture
             waveformDescriptor.colorAttachments[0].loadAction = .clear
