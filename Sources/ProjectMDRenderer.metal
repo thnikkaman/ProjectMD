@@ -254,6 +254,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float3 feedback = (feedbackCenter * (1.0 - echoWeight * 2.0)
         + feedbackA * echoWeight + feedbackB * echoWeight) * decay;
     if (uniforms.textureInput.x > 0.5) {
+        float textureStrength = clamp(uniforms.textureInput.y, 0.0, 1.0);
         float3 importedTexture = userTexture.sample(frameSampler, fract(sampleUV)).rgb;
         float textureFeedbackAmount = 0.10
             + clamp(uniforms.advanced.w * 0.12, 0.0, 0.14)
@@ -261,7 +262,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         float3 textureFeedback = feedback * (0.58 + importedTexture * 0.64)
             + importedTexture * (0.025 + mid * 0.045);
         feedback = mix(feedback, textureFeedback,
-            clamp(textureFeedbackAmount, 0.10, 0.28));
+            clamp(textureFeedbackAmount * textureStrength, 0.0, 0.28));
     }
     float stereoAmount = clamp(uniforms.specials.z, 0.0, 1.0);
     float2 stereoOffset = float2(0.006 + treble * 0.004, 0.0);
@@ -969,6 +970,7 @@ fragment float4 projectmd_waveform_fragment(
     float3 shapeColor = mix(uniforms.shapeCodeColor.rgb, uniforms.shapeCodeBorder.rgb,
         clamp(shapeEdge * uniforms.shapeCodeBorder.w, 0.0, 1.0));
     if (uniforms.textureInput.x > 0.5) {
+        float textureStrength = clamp(uniforms.textureInput.y, 0.0, 1.0);
         float2 shapeTextureUV = shapePoint * 2.8 + 0.5
             + float2(uniforms.timeAudio.x * 0.018, 0.0);
         shapeTextureUV = uniforms.specials.w > 0.5
@@ -976,7 +978,7 @@ fragment float4 projectmd_waveform_fragment(
         float3 shapeTexture = pow(
             clamp(userTexture.sample(frameSampler, shapeTextureUV).rgb, 0.0, 1.0),
             float3(0.72));
-        shapeColor = mix(shapeColor, shapeTexture, 0.62);
+        shapeColor = mix(shapeColor, shapeTexture, 0.62 * textureStrength);
     }
     float3 shapeComposite = composited + shapeColor * shapeAmount;
     composited = mix(composited, shapeComposite, shapeEnabled);
@@ -999,6 +1001,7 @@ fragment float4 projectmd_waveform_fragment(
         uniforms.shapeCode1Border.rgb,
         clamp(shape1Edge * uniforms.shapeCode1Border.w, 0.0, 1.0));
     if (uniforms.textureInput.x > 0.5) {
+        float textureStrength = clamp(uniforms.textureInput.y, 0.0, 1.0);
         float2 shape1TextureUV = shape1Point * 3.2 + 0.5
             - float2(uniforms.timeAudio.x * 0.014, 0.0);
         shape1TextureUV = uniforms.specials.w > 0.5
@@ -1006,7 +1009,7 @@ fragment float4 projectmd_waveform_fragment(
         float3 shape1Texture = pow(
             clamp(userTexture.sample(frameSampler, shape1TextureUV).rgb, 0.0, 1.0),
             float3(0.72));
-        shape1Color = mix(shape1Color, shape1Texture, 0.62);
+        shape1Color = mix(shape1Color, shape1Texture, 0.62 * textureStrength);
     }
     composited += shape1Color * shape1Amount;
     additive += shape1Color * shape1Amount;
@@ -1017,6 +1020,7 @@ fragment float4 projectmd_waveform_fragment(
     additive = base + layeredAccent * dottedAmount;
     float3 finalColor = mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0));
     if (uniforms.textureInput.x > 0.5) {
+        float textureStrength = clamp(uniforms.textureInput.y, 0.0, 1.0);
         float2 texturePoint = in.uv - 0.5;
         float textureAngle = uniforms.motion.y * 0.22
             + uniforms.timeAudio.x * 0.08
@@ -1048,12 +1052,14 @@ fragment float4 projectmd_waveform_fragment(
             float3(0.72));
         // Keep the imported image unmistakable during manual verification while
         // retaining the preset's geometry and audio-driven color as the base.
-        float texturePulse = 0.46 + bandEnergy * 0.14 + spectrumBand * 0.10;
+        float texturePulse = (0.46 + bandEnergy * 0.14 + spectrumBand * 0.10)
+            * textureStrength;
         float3 texturedColor = finalColor * (0.38 + textureSignal * 0.72)
             + textureSignal * (0.18 + treble * 0.12);
         finalColor = mix(finalColor, texturedColor, clamp(texturePulse, 0.48, 0.74));
         float baseLuminance = dot(finalColor, float3(0.2126, 0.7152, 0.0722));
-        float textureVisibility = clamp(0.74 - baseLuminance * 0.42, 0.52, 0.76);
+        float textureVisibility = clamp(0.74 - baseLuminance * 0.42, 0.52, 0.76)
+            * textureStrength;
         float3 visibleTexture = max(finalColor, textureSignal * 0.86);
         finalColor = mix(finalColor, visibleTexture, textureVisibility);
     }

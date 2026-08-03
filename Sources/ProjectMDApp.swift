@@ -747,6 +747,7 @@ struct ContentView: View {
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.id
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
+    @AppStorage("projectmd.textureIntensity") private var textureIntensity = 1.0
     @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
     @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
@@ -883,6 +884,7 @@ struct ContentView: View {
                     frameRate: frameRate,
                     renderQuality: renderQuality,
                     textureURL: selectedTextureURL,
+                    textureIntensity: Float(textureIntensity),
                     renderStats: renderStats
                 )
                     .frame(height: 220)
@@ -985,6 +987,16 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
             .controlSize(.small)
+
+            HStack(spacing: 8) {
+                Text("Texture intensity")
+                    .font(.caption)
+                Slider(value: $textureIntensity, in: 0...1)
+                    .accessibilityLabel("Texture intensity")
+                Text(String(format: "%.0f%%", textureIntensity * 100))
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 42, alignment: .trailing)
+            }
 
             HStack(spacing: 6) {
                 Button {
@@ -1343,6 +1355,7 @@ struct MetalVisualizerView: UIViewRepresentable {
     let frameRate: ProjectMDFrameRate
     let renderQuality: ProjectMDRenderQuality
     let textureURL: URL?
+    let textureIntensity: Float
     let renderStats: ProjectMDRenderStats
 
     func makeCoordinator() -> MetalPreviewRenderer {
@@ -1355,6 +1368,7 @@ struct MetalVisualizerView: UIViewRepresentable {
         renderer.audioOnly = audioOnly
         renderer.frameRate = frameRate.rawValue
         renderer.updateTextureURL(textureURL)
+        renderer.textureIntensity = textureIntensity
         return renderer
     }
 
@@ -1373,6 +1387,7 @@ struct MetalVisualizerView: UIViewRepresentable {
         view.isPaused = !isActive
         context.coordinator.updatePreset(preset)
         context.coordinator.updateTextureURL(textureURL)
+        context.coordinator.textureIntensity = textureIntensity
         context.coordinator.useMilkdropSubset = useMilkdropSubset
         context.coordinator.audioOnly = audioOnly
         context.coordinator.frameRate = frameRate.rawValue
@@ -1435,6 +1450,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     var useMilkdropSubset = false
     var audioOnly = false
     var frameRate = 60
+    var textureIntensity: Float = 1
     private var subsetTransition: Float = 0
     private var lastFrameTime = CACurrentMediaTime()
     private var estimatedDroppedFrames = 0
@@ -1685,7 +1701,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let waveformHistoryTexture = updateWaveformHistoryTexture(device: view.device!)
         let spectrumTexture = updateSpectrumTexture(device: view.device!)
         let spectrumHistoryTexture = updateSpectrumHistoryTexture(device: view.device!)
-        milkdropUniforms.textureInput = SIMD4<Float>(userTexture == nil ? 0 : 1, 0, 0, 0)
+        milkdropUniforms.textureInput = SIMD4<Float>(
+            userTexture == nil ? 0 : 1,
+            min(max(textureIntensity, 0), 1),
+            0, 0
+        )
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5
             && animatedPreset.styleMode < 6.5

@@ -858,6 +858,9 @@ actually integrated.
   It clears the persisted selection, deletes only the app-owned copy under
   `Application Support/ImportedTextures`, and returns the renderer to its
   procedural fallback without deleting the user's source file.
+- Texture intensity control: a persisted **Texture intensity** slider now
+  adjusts the imported image's final overlay, feedback contribution, and
+  shapecode fill from 0–100% without removing the selected file.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
