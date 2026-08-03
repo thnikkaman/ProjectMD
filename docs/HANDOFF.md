@@ -884,6 +884,10 @@ actually integrated.
   inside its Documents container and selects it automatically when no audio
   file has been chosen. The simulator copy is private app data and is not
   committed to the repository.
+- Compact visualizer header: playback/renderer status, PCM status, preset
+  description, and capability text were removed from the space between the
+  visualizer and the Advanced MilkDrop toggle; the active comparison control
+  now follows the visualizer directly.
 - Wavecode additive iteration: `wavecode_2_bAdditive` is now parsed and
   transported into the waveform stage. Additive and non-additive complex
   presets now produce distinct wave geometry rather than collapsing to the

@@ -860,17 +860,6 @@ struct ContentView: View {
         importedPresetName = sourceURL.lastPathComponent
     }
 
-    private var pcmStatus: (label: String, color: Color) {
-        let level = model.pcmAdapter.currentLevel
-        if model.playbackState == .playing && level > 0.001 {
-            return ("Receiving PCM", .green)
-        }
-        if model.playbackState == .paused {
-            return ("PCM held (paused)", .orange)
-        }
-        return ("PCM idle", .secondary)
-    }
-
     var body: some View {
         ScrollView(.vertical) {
             VStack(spacing: 12) {
@@ -899,24 +888,6 @@ struct ContentView: View {
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
 
-            Text("Playback: \(model.playbackState.rawValue) · Renderer: \(model.rendererState.rawValue)")
-                .font(.footnote.monospaced())
-
-            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-                Label(pcmStatus.label, systemImage: "waveform.path.ecg")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(pcmStatus.color)
-                    .accessibilityLabel("PCM link: \(pcmStatus.label)")
-            }
-
-            Text("Preset: \(activePreset.displayName) · Curated major style · MilkDrop scalar subset v1")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Text("Capabilities: \(activePreset.capabilitySummary)")
-                .font(.caption2.monospaced())
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .accessibilityLabel("Preset capabilities: \(activePreset.capabilitySummary)")
             Toggle("Advanced MilkDrop features", isOn: $advancedFeaturesEnabled)
                 .accessibilityHint("Turn off to compare the same preset against its baseline rendering")
             Text(advancedFeaturesEnabled ? "A/B mode: translated features enabled" : "A/B mode: baseline rendering")

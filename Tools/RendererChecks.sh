@@ -216,8 +216,8 @@ rg -q 'projectmd.selectedPreset' "$swift_source" && rg -q '@AppStorage' "$swift_
   exit 1
 }
 
-rg -q 'Receiving PCM' "$swift_source" && rg -q 'PCM idle' "$swift_source" || {
-  echo "pcm-health presentation contract is missing" >&2
+rg -q 'PCM RMS' "$swift_source" && rg -q 'Audio Diagnostic Mode' "$swift_source" || {
+  echo "pcm-diagnostics presentation contract is missing" >&2
   exit 1
 }
 
