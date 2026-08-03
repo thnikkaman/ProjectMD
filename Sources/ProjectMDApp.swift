@@ -1435,6 +1435,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var presentPipeline: MTLRenderPipelineState?
     private var samplerState: MTLSamplerState?
     private var feedbackTextures: [MTLTexture] = []
+    private var transitionTexture: MTLTexture?
+    private var transitionPending = false
+    private var transitionProgress: Float = 1
     private var waveformTexture: MTLTexture?
     private var pixelEquationTexture: MTLTexture?
     private var waveformSamplesTexture: MTLTexture?
@@ -1577,6 +1580,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         self.preset = preset
         frameRegisters = Array(repeating: 0, count: 8)
         subsetTransition = 0
+        transitionPending = true
+        transitionProgress = 0
         diagnostics.record(event: "renderer.preset.updated", fields: [
             "preset": preset.identifier,
             "preset_version": String(preset.version),
@@ -1669,6 +1674,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let presentPipeline,
               let samplerState else {
             return
+        }
+        if transitionPending, let transitionTexture,
+           let blitEncoder = commandBuffer.makeBlitCommandEncoder() {
+            blitEncoder.copy(from: feedbackTextures[readTextureIndex], to: transitionTexture)
+            blitEncoder.endEncoding()
+            transitionPending = false
         }
 
         if !audioOnly {
@@ -1798,11 +1809,22 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         presentEncoder.setRenderPipelineState(presentPipeline)
         presentEncoder.setFragmentTexture(useMilkdropSubset && !usesDedicatedFamily
             ? waveformTexture : writeTexture, index: 0)
+        presentEncoder.setFragmentTexture(transitionTexture ?? writeTexture, index: 1)
+        var currentTransitionProgress = transitionProgress
+        presentEncoder.setFragmentBytes(&currentTransitionProgress,
+            length: MemoryLayout<Float>.stride, index: 0)
         presentEncoder.setFragmentSamplerState(samplerState, index: 0)
         presentEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         presentEncoder.endEncoding()
         commandBuffer.present(drawable)
         commandBuffer.commit()
+        if transitionTexture != nil {
+            transitionProgress = min(transitionProgress
+                + 1.0 / Float(max(frameRate, 1)) / 0.75, 1.0)
+            if transitionProgress >= 1 {
+                transitionTexture = nil
+            }
+        }
         readTextureIndex = 1 - readTextureIndex
         frameCount += 1
         if activeRenderSeconds > 0 {
@@ -2168,6 +2190,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             device.makeTexture(descriptor: descriptor),
             device.makeTexture(descriptor: descriptor)
         ].compactMap { $0 }
+        transitionTexture = device.makeTexture(descriptor: descriptor)
+        transitionPending = false
+        transitionProgress = 1
         waveformTexture = device.makeTexture(descriptor: descriptor)
         readTextureIndex = 0
         textureSize = size

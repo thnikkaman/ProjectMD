@@ -992,3 +992,11 @@ actually integrated.
   Maze, Geometric, Waveform, Automata, Fractal/Cloudy, Dancer, Sparkle, or
   Rorschach). This prevents many unrelated catalog presets from collapsing into
   the same inferred visual effect; ProjectMD-native fixtures remain explicit.
+- Workflow correction: once the user confirms a feature or renderer family,
+  treat it as accepted and stop requesting more presets that exercise the same
+  behavior. Future iterations must add genuinely new behavior and only expose
+  presets needed for that new test; do not use catalog rotation as progress.
+- New interaction under test: preset changes now capture the outgoing frame and
+  crossfade into the incoming preset over approximately 0.75 seconds. This is
+  independent of the MilkDrop A/B feature gate and should be tested only by
+  using Next, Previous, or Shuffle once and observing the handoff.

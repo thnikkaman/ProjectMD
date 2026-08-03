@@ -149,8 +149,13 @@ fragment float4 projectmd_feedback_fragment(
 fragment float4 projectmd_present_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> renderedFrame [[texture(0)]],
+    texture2d<float> transitionFrame [[texture(1)]],
+    constant float &transitionProgress [[buffer(0)]],
     sampler frameSampler [[sampler(0)]]) {
-    return renderedFrame.sample(frameSampler, in.uv);
+    float3 incoming = renderedFrame.sample(frameSampler, in.uv).rgb;
+    float3 outgoing = transitionFrame.sample(frameSampler, in.uv).rgb;
+    float blend = smoothstep(0.0, 1.0, clamp(transitionProgress, 0.0, 1.0));
+    return float4(mix(outgoing, incoming, blend), 1.0);
 }
 
 // First explicit MilkDrop subset: per-frame audio/time variables, zoom/rot/
