@@ -967,10 +967,12 @@ actually integrated.
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
 - The active rotation now returns three feature-bearing bundled Cream of the
-  Crop files: `$$$ Royal - Mashup (257)`, `ORB - Ethereal Plain`, and `Zylot -
-  Crystal Ball (Magical Reaction Mix)`. These exercise layered wavecode,
-  spectrum/dotted/thick wave settings, shape composition, catalog discovery,
-  parsing, and stable preset identity while keeping the list small.
+  Crop files: `Jc - Lovely Bones`, `ORB - Ethereal Plain`, and `Zylot - Crystal
+  Ball (Magical Reaction Mix)`. The first replacement avoids the prior
+  `fWaveAlpha=0.001` near-invisible fixture and keeps the A/B comparison
+  measurable while exercising layered wavecode, spectrum/dotted/thick wave
+  settings, shape composition, catalog discovery, parsing, and stable preset
+  identity.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
