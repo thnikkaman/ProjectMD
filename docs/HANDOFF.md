@@ -967,10 +967,10 @@ actually integrated.
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
 - The active rotation now returns three visually distinct bundled Cream of the
-  Crop files from particle, waveform, and liquid/reaction families: `yin - 314
-  - Ocean of Light`, `Waltra - Codex Machine 2`, and `LuxXx - My Soul i`. This
-  batch checks catalog variety and safe fallback behavior without claiming
-  unsupported external texture metadata coverage.
+  Crop files from dancer, geometric, and fractal families: `$$$ Royal - Mashup
+  (257)`, `Mstress - Aurora Boreale`, and `Zylot - Crystal Ball (Magical
+  Reaction Mix)`. This batch broadens catalog variety and safe fallback
+  coverage without claiming unsupported external texture metadata.
 - A catalog search found no bundled presets with exact `per_vertex_*` keys, so
   vertex-equation coverage remains limited to the built-in deterministic
   fixtures rather than being mislabeled as catalog validation.
