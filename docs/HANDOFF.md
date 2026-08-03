@@ -966,13 +966,10 @@ actually integrated.
 - Depth Mesh is now the final focused renderer-family test. Its mesh edge,
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
-- The active rotation now returns three feature-bearing bundled Cream of the
-  Crop files: `Jc - Lovely Bones`, `ORB - Ethereal Plain`, and `Zylot - Crystal
-  Ball (Magical Reaction Mix)`. The first replacement avoids the prior
-  `fWaveAlpha=0.001` near-invisible fixture and keeps the A/B comparison
-  measurable while exercising layered wavecode, spectrum/dotted/thick wave
-  settings, shape composition, catalog discovery, parsing, and stable preset
-  identity.
+- The active rotation now returns three shape/equation-bearing bundled Cream of
+  the Crop files: `ORB - Space Plasma`, `ORB - Neon Nebula`, and `propre hypno`.
+  This batch exercises the parsed shape and per-pixel layers while keeping the
+  A/B comparison measurable and the manual list small.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
