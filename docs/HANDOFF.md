@@ -922,6 +922,10 @@ actually integrated.
 - Feedback/effects test rotation: the next manual batch uses only presets with
   declared echo orientation, motion-vector, stereo, invert, solarize, or
   feedback features; neutral geometry-only presets are excluded.
+- Feedback/effects A/B gate: echo orientation, mirror, red/blue stereo, blur,
+  invert, solarize, brighten, and darken are now controlled by the `Latest
+  MilkDrop features` switch, making this rotation produce a meaningful
+  before/after comparison.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

@@ -57,10 +57,15 @@ inline float3 projectmd_apply_effects(
     float3 color,
     constant MilkdropFrameUniforms &uniforms) {
     float3 processed = clamp(color, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float invertAmount = clamp(uniforms.effects.x, 0.0, 1.0);
     float solarizeAmount = clamp(uniforms.effects.y, 0.0, 1.0);
     float brightenAmount = clamp(uniforms.effects.w, 0.0, 1.0);
     float darkenAmount = clamp(uniforms.effects2.x, 0.0, 1.0);
+    invertAmount *= advancedFeatures;
+    solarizeAmount *= advancedFeatures;
+    brightenAmount *= advancedFeatures;
+    darkenAmount *= advancedFeatures;
     float gamma = clamp(uniforms.geometry.w, 0.5, 2.5);
     float shaderMode = clamp(uniforms.advanced.w, 0.0, 2.0);
     processed = mix(processed, 1.0 - processed, invertAmount);
@@ -235,10 +240,11 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     sampleUV += float2(pixelEquationValue, -pixelEquationValue)
         * (0.012 + perPixelWarp * 0.026);
     sampleUV = mix(sampleUV, fract(sampleUV), clamp(uniforms.specials.w, 0.0, 1.0));
-    float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0);
+    float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0) * advancedFeatures;
     float2 mirroredSampleUV = float2(abs(sampleUV.x * 2.0 - 1.0), sampleUV.y);
     sampleUV = mix(sampleUV, mirroredSampleUV, mirrorAmount);
-    int echoOrientation = int(clamp(floor(uniforms.effects2.z + 0.5), 0.0, 3.0));
+    int echoOrientation = advancedFeatures > 0.5
+        ? int(clamp(floor(uniforms.effects2.z + 0.5), 0.0, 3.0)) : 0;
     if (echoOrientation == 1) {
         sampleUV = float2(1.0 - sampleUV.y, sampleUV.x);
     } else if (echoOrientation == 2) {
@@ -265,13 +271,13 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         feedback = mix(feedback, textureFeedback,
             clamp(textureFeedbackAmount * textureStrength, 0.0, 0.28));
     }
-    float stereoAmount = clamp(uniforms.specials.z, 0.0, 1.0);
+    float stereoAmount = clamp(uniforms.specials.z, 0.0, 1.0) * advancedFeatures;
     float2 stereoOffset = float2(0.006 + treble * 0.004, 0.0);
     float3 stereoRed = previousFrame.sample(frameSampler, sampleUV + stereoOffset).rgb;
     float3 stereoBlue = previousFrame.sample(frameSampler, sampleUV - stereoOffset).rgb;
     float3 stereoFeedback = float3(stereoRed.r, feedback.g, stereoBlue.b) * decay;
     feedback = mix(feedback, stereoFeedback, stereoAmount);
-    float blurAmount = clamp(uniforms.effects.z, 0.0, 1.0);
+    float blurAmount = clamp(uniforms.effects.z, 0.0, 1.0) * advancedFeatures;
     float2 blurOffset = float2(0.004 + mid * 0.004, 0.0);
     float3 blurredFeedback = (
         previousFrame.sample(frameSampler, sampleUV + blurOffset).rgb
