@@ -1213,6 +1213,9 @@ struct ContentView: View {
                     }
                 }
             }
+            if selectedAudioURL == nil {
+                restoreDefaultAudioSelection()
+            }
             restoreImportedPreset()
         }
         .onReceive(presetCycleTimer) { _ in
@@ -1284,6 +1287,22 @@ struct ContentView: View {
         }
         selectedTextureURL = nil
         importedTextureStoredPath = ""
+    }
+
+    private func restoreDefaultAudioSelection() {
+        guard let documents = FileManager.default.urls(
+            for: .documentDirectory,
+            in: .userDomainMask
+        ).first else { return }
+        let defaultURL = documents
+            .appendingPathComponent("Resonance Beta", isDirectory: true)
+            .appendingPathComponent("Resonance Music", isDirectory: true)
+            .appendingPathComponent("Globular", isDirectory: true)
+            .appendingPathComponent("Holobiont", isDirectory: true)
+            .appendingPathComponent("02 - Emergent Resurgence.flac")
+        if FileManager.default.fileExists(atPath: defaultURL.path) {
+            selectedAudioURL = defaultURL
+        }
     }
 }
 

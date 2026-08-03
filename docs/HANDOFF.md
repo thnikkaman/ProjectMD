@@ -879,6 +879,11 @@ actually integrated.
 - A/B gate repair: the baseline comparison now also gates `wavecode_1` and
   `wavecode_2`; the earlier toggle only disabled wavecode 0, which made the
   EoS Glowsticks presets and multi-wavecode preset 11 appear unchanged.
+- Default audio selection: on startup the app now discovers
+  `Resonance Beta/Resonance Music/Globular/Holobiont/02 - Emergent Resurgence.flac`
+  inside its Documents container and selects it automatically when no audio
+  file has been chosen. The simulator copy is private app data and is not
+  committed to the repository.
 - Wavecode additive iteration: `wavecode_2_bAdditive` is now parsed and
   transported into the waveform stage. Additive and non-additive complex
   presets now produce distinct wave geometry rather than collapsing to the
