@@ -53,12 +53,16 @@ enum ProjectMDPresetCatalog {
         // choices above remain available to future feature-specific rotations.
         return [
             ProjectMDPresetChoice(
-                id: "projectmd.advanced-equations", displayName: "Advanced Equations",
-                fallback: .advancedEquations
+                id: "projectmd.depth-tunnel", displayName: "Depth Tunnel",
+                fallback: .depthTunnel
             ),
             ProjectMDPresetChoice(
-                id: "projectmd.equation-motion", displayName: "Equation Motion",
-                fallback: .equationMotion
+                id: "projectmd.primitive-mesh", displayName: "Primitive Mesh",
+                fallback: .primitiveMesh
+            ),
+            ProjectMDPresetChoice(
+                id: "projectmd.volumetric-depth", displayName: "Volumetric Depth",
+                fallback: .volumetricDepth
             )
         ]
     }
