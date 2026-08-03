@@ -967,10 +967,10 @@ actually integrated.
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
 - The active rotation now returns three visually distinct bundled Cream of the
-  Crop files from wire-tangle, whirl-mirror, and reaction-diffusion families:
-  `suksma - branding the breeders`, `ORB - Comic Book Curves 2`, and `BEST OF
-  ADAMFX 2 Flexi + Geiss`. This broadens catalog-family coverage while keeping
-  the A/B comparison and visible list small.
+  Crop files from wire-rising, automata, and glimmer-tunnel families: `14`,
+  `never trust bdrv martin or flexi or amandio`, and `$$$ Royal - Mashup (461)`.
+  This broadens catalog-family coverage while keeping the A/B comparison and
+  visible list small.
 - A catalog search found no bundled presets with exact `per_vertex_*` keys, so
   vertex-equation coverage remains limited to the built-in deterministic
   fixtures rather than being mislabeled as catalog validation.
