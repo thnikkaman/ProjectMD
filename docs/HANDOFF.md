@@ -876,6 +876,9 @@ actually integrated.
   per-pixel warp, wavecode, and animated shape layers while keeping the same
   preset family and baseline scalar rendering. The UI labels the active mode
   so complex presets can be compared directly without changing selections.
+- A/B gate repair: the baseline comparison now also gates `wavecode_1` and
+  `wavecode_2`; the earlier toggle only disabled wavecode 0, which made the
+  EoS Glowsticks presets and multi-wavecode preset 11 appear unchanged.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
