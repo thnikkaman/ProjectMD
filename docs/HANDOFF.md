@@ -967,10 +967,9 @@ actually integrated.
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
 - The active rotation now returns three visually distinct bundled Cream of the
-  Crop files from dancer, geometric, and fractal families: `shifter - mandala`,
-  `Mstress - Aurora Boreale`, and `Zylot - Crystal Ball (Magical Reaction
-  Mix)`. The dancer fixture uses visible wave alpha so its A/B layer comparison
-  is measurable; the replaced Mashup 257 fixture had `fWaveAlpha=0.001`.
+  Crop files from laser, maze, and Rorschach families: `320`, `suksma - sac of
+  sac`, and `suksma - robert rich am fireflies`. This broadens catalog-family
+  coverage while keeping the A/B comparison and visible list small.
 - A catalog search found no bundled presets with exact `per_vertex_*` keys, so
   vertex-equation coverage remains limited to the built-in deterministic
   fixtures rather than being mislabeled as catalog validation.
