@@ -151,7 +151,7 @@ rg -q 'CreamOfTheCrop' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -
     echo "preset-selection contract is missing" >&2
     exit 1
 }
-rg -q 'focusedRelativePaths' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'let focused = choices.filter' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.depth-mesh' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'focusedRelativePaths' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'let focused = choices.filter' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" && rg -q 'projectmd.depth-mesh' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "focused preset rotation contract is missing" >&2
     exit 1
 }

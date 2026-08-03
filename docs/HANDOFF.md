@@ -900,6 +900,14 @@ actually integrated.
   additive wavecode pass and ring contribution instead of being treated as a
   small blend scalar. EoS Glowsticks 19/20 should therefore render visibly
   different geometry.
+- Manual test rotation rule: keep only the smallest built-in preset set needed
+  for the current renderer patch. The full downloaded catalog remains bundled,
+  but the active rotation is currently four cases: Aurora 257 for wavecode and
+  shape behavior, Glowsticks 209 for animated wavecode, Crystal Ball Magical
+  Reaction for pixel-equation feedback, and Depth Mesh for the depth baseline.
+  The `Latest MilkDrop features` A/B toggle is the single switch for the newest
+  feature set added by each renderer patch; every new advanced shader path must
+  be gated through that switch.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

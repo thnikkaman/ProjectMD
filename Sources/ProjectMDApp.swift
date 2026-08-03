@@ -888,9 +888,9 @@ struct ContentView: View {
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
 
-            Toggle("Advanced MilkDrop features", isOn: $advancedFeaturesEnabled)
-                .accessibilityHint("Turn off to compare the same preset against its baseline rendering")
-            Text(advancedFeaturesEnabled ? "A/B mode: translated features enabled" : "A/B mode: baseline rendering")
+            Toggle("Latest MilkDrop features", isOn: $advancedFeaturesEnabled)
+                .accessibilityHint("Turn off to compare the current test preset against its baseline rendering")
+            Text(advancedFeaturesEnabled ? "A/B mode: latest feature set enabled" : "A/B mode: baseline rendering")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 

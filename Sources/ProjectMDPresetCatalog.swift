@@ -7,33 +7,13 @@ import simd
 /// parser phase. Resource I/O never occurs in the renderer or audio callback.
 enum ProjectMDPresetCatalog {
     // Focused validation rotation. The complete downloaded library remains in
-    // the app bundle; this smaller set keeps manual testing actionable while
-    // the imported compatibility layer is still being expanded.
+    // the app bundle, but only presets that exercise the current renderer
+    // work belong in the manual test rotation. Add the smallest necessary
+    // set for each feature patch; do not grow this into a browsing catalog.
     private static let focusedRelativePaths: Set<String> = [
-        "! Transition/Fast transition to black - levels effect === Goody's Lightning (ps 2-0) --- Isosceles edit.milk",
-        "! Transition/Slow transition to black - gas effect + zoom in + orange filter === Tripgnosis - FlameOrb --- Isosceles edit.milk",
-        "! Transition/Slow transition to black - gas effect + zoom out === amandio c - magnetosphere --- Isosceles edit.milk",
         "Dancer/Aurora/$$$ Royal - Mashup (257).milk",
-        "Dancer/Blobby Mirror/AdamFX 2 Geiss - Mash-Up Sphere Xibit Graffiti Warp me Oval Interprise.milk",
-        "Dancer/Blobby Mirror/Bdrv et AL Aderrasi - Accelerator (Orbital Migraine) bdvr xxx2_1 - mrt sth.milk",
-        "Dancer/Comet Mirror/226.milk",
-        "Dancer/Comet Mirror/242 gonskin.milk",
         "Dancer/Glowsticks Mirror/209.milk",
-        "Dancer/Glowsticks Mirror/258.milk",
-        "Dancer/Glowsticks/EoS - glowsticks v2 06 trigger (+Krash's beat code) .milk",
         "Fractal/Core/Zylot - Crystal Ball (Magical Reaction Mix).milk",
-        "! Transition/Slow transition to black - gas effect + zoom in === Tripgnosis - FlameOrb --- Isosceles edit.milk",
-        "Dancer/Aurora/$$$ Royal - Mashup (259).milk",
-        "Dancer/Blobby Mirror/AdamFX 2 Geiss - Mash-Up Sphere Xibit Graffiti Warp me Oval Interprise3.milk",
-        "Dancer/Blobby Mirror/LuxXx - BadBallz Beta.milk",
-        "Dancer/Blobby Mirror/cope - nibbler in an oil spill - once again, remote murder techniques nz+ psanquin panguin coin.milk",
-        "Dancer/Comet Mirror/246.milk",
-        "Dancer/Glowsticks Mirror/219.milk",
-        "Dancer/Glowsticks Mirror/259.milk",
-        "Dancer/Glowsticks/EoS - glowsticks v2 07 trigger arrow (+Krash's beat code) .milk",
-        "Dancer/Lasers/Blendin to myself AdamFX Twist 2 martin - glassball dance with AdamFX f.milk",
-        "Fractal/Core/Zylot - Crystal Ball.milk",
-        "Fractal/Core/Rovastar & Zylot - Crystal Ball (Too Many Visions Mix) nz+.milk"
     ]
 
     private final class PresetBox: NSObject {
