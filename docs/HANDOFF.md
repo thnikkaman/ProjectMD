@@ -861,6 +861,11 @@ actually integrated.
 - Texture intensity control: a persisted **Texture intensity** slider now
   adjusts the imported image's final overlay, feedback contribution, and
   shapecode fill from 0–100% without removing the selected file.
+- Pixel-texture warp iteration: imported image coordinates in the final pass
+  now sample the existing bounded `per_pixel_*` equation field, using the same
+  per-pixel warp strength that drives feedback. Equation-heavy presets can
+  therefore deform the imported image independently of the ordinary family
+  motion.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

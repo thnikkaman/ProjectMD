@@ -797,6 +797,7 @@ fragment float4 projectmd_waveform_fragment(
     texture2d<float> renderedFrame [[texture(0)]],
     texture2d<float> waveformSamples [[texture(1)]],
     texture2d<float> spectrumSamples [[texture(2)]],
+    texture2d<float> pixelEquation [[texture(3)]],
     texture2d<float> waveformHistory [[texture(4)]],
     texture2d<float> stereoWaveform [[texture(5)]],
     texture2d<float> userTexture [[texture(6)]],
@@ -1041,6 +1042,10 @@ fragment float4 projectmd_waveform_fragment(
         float2 textureUV = texturePoint / textureScale + 0.5
             + float2(uniforms.timeAudio.x * 0.012,
                 sin(uniforms.timeAudio.x * 0.35) * 0.018);
+        float textureEquation = pixelEquation.sample(frameSampler, in.uv).r;
+        textureUV += float2(textureEquation, -textureEquation)
+            * (0.010 + clamp(uniforms.advanced.z, 0.0, 1.0) * 0.028)
+            * (0.55 + mid * 0.45);
         if (uniforms.specials.w > 0.5) {
             textureUV = fract(textureUV);
         } else {

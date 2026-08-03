@@ -1766,6 +1766,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             waveformEncoder.setFragmentTexture(writeTexture, index: 0)
             waveformEncoder.setFragmentTexture(waveformSamplesTexture, index: 1)
             waveformEncoder.setFragmentTexture(spectrumTexture, index: 2)
+            waveformEncoder.setFragmentTexture(pixelTexture, index: 3)
             waveformEncoder.setFragmentTexture(waveformHistoryTexture, index: 4)
             waveformEncoder.setFragmentTexture(stereoWaveformTexture, index: 5)
             waveformEncoder.setFragmentTexture(userTexture ?? pixelTexture, index: 6)
