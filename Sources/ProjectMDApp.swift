@@ -743,7 +743,8 @@ struct ContentView: View {
     @State private var importedPreset: ProjectMDPreset?
     @State private var importedPresetName: String?
     @State private var presetChoices: [ProjectMDPresetChoice] = []
-    @State private var presetTransitionOpacity = 0.0
+    @State private var outgoingPreset: ProjectMDPreset?
+    @State private var presetTransitionProgress = 1.0
     @State private var presetTransitionGeneration = 0
     @State private var loopSelectedFile = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.id
@@ -821,17 +822,17 @@ struct ContentView: View {
         selectedPresetRawValue = next.id
     }
 
-    private func animatePresetTransition() {
+    private func animatePresetTransition(from preset: ProjectMDPreset) {
         presetTransitionGeneration += 1
         let generation = presetTransitionGeneration
-        withAnimation(.easeOut(duration: 0.12)) {
-            presetTransitionOpacity = 1
+        outgoingPreset = preset
+        presetTransitionProgress = 0
+        withAnimation(.easeInOut(duration: 1.2)) {
+            presetTransitionProgress = 1
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) {
             guard generation == presetTransitionGeneration else { return }
-            withAnimation(.easeIn(duration: 0.9)) {
-                presetTransitionOpacity = 0
-            }
+            outgoingPreset = nil
         }
     }
 
@@ -880,6 +881,24 @@ struct ContentView: View {
         ScrollView(.vertical) {
             VStack(spacing: 12) {
             ZStack(alignment: .topLeading) {
+                if let outgoingPreset {
+                    MetalVisualizerView(
+                        isActive: true,
+                        levelProvider: model.pcmAdapter,
+                        diagnostics: model.diagnostics,
+                        useMilkdropSubset: model.rendererState == .metalMilkdropSubset,
+                        audioOnly: audioDiagnosticMode,
+                        preset: outgoingPreset,
+                        frameRate: frameRate,
+                        renderQuality: renderQuality,
+                        textureURL: selectedTextureURL,
+                        textureIntensity: Float(textureIntensity),
+                        advancedFeaturesEnabled: advancedFeaturesEnabled,
+                        renderStats: renderStats
+                    )
+                    .frame(height: 220)
+                }
+
                 MetalVisualizerView(
                     isActive: true,
                     levelProvider: model.pcmAdapter,
@@ -895,6 +914,7 @@ struct ContentView: View {
                     renderStats: renderStats
                 )
                     .frame(height: 220)
+                    .opacity(outgoingPreset == nil ? 1 : presetTransitionProgress)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
                 ProjectMDLiveRendererOverlay(
@@ -902,13 +922,12 @@ struct ContentView: View {
                     levelProvider: model.pcmAdapter
                 )
 
-                Color.black
-                    .opacity(presetTransitionOpacity)
-                    .allowsHitTesting(false)
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
-            .onChange(of: activePreset.identifier) { _, _ in
-                animatePresetTransition()
+            .onChange(of: activePreset.identifier) { oldIdentifier, _ in
+                let previous = presetChoices.first(where: { $0.id == oldIdentifier })?.preset
+                    ?? activePreset
+                animatePresetTransition(from: previous)
             }
 
             Toggle("Latest MilkDrop features", isOn: $advancedFeaturesEnabled)

@@ -1007,8 +1007,8 @@ actually integrated.
   `Tools/RendererChecks.sh` and an unsigned iOS Simulator build, then
   installed and relaunched on the configured ProjectMD simulator. The
   physical device was not updated.
-- Transition presentation repair: the Metal crossfade was not reaching the
-  visible Auto-cycle handoff, so the visualizer container now applies a
-  guaranteed fade-through-black overlay whenever the active preset changes.
-  This masks the renderer's instantaneous preset replacement and is the only
+- Transition presentation repair: the prior fade-through-black overlay masked
+  the hard swap but was not a true visual melt. The visualizer now keeps the
+  outgoing preset renderer alive underneath the incoming renderer and fades
+  the incoming view up over approximately 1.2 seconds. This is the only
   behavior needing manual confirmation in the next test.
