@@ -966,11 +966,11 @@ actually integrated.
 - Depth Mesh is now the final focused renderer-family test. Its mesh edge,
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
-- The active rotation now returns three real bundled Cream of the Crop files:
-  ORB Ethereal Plain, Crystal Ball Magical Reaction, and Monocromania. This
-  keeps the list small while validating catalog discovery, parsing, stable
-  preset identity, and the supported scalar/equation subset after the family
-  pipelines were verified.
+- The active rotation now returns three feature-bearing bundled Cream of the
+  Crop files: `$$$ Royal - Mashup (257)`, `ORB - Ethereal Plain`, and `Zylot -
+  Crystal Ball (Magical Reaction Mix)`. These exercise layered wavecode,
+  spectrum/dotted/thick wave settings, shape composition, catalog discovery,
+  parsing, and stable preset identity while keeping the list small.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
