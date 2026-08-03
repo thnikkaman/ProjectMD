@@ -902,10 +902,11 @@ actually integrated.
   different geometry.
 - Manual test rotation rule: keep only the smallest built-in preset set needed
   for the current renderer patch. The full downloaded catalog remains bundled,
-  but the active rotation is currently three cases: Aurora 257 for wavecode and
-  shape behavior, ORB Ethereal Plain for multi-wavecode behavior, and Crystal
-  Ball Magical Reaction for pixel-equation feedback. Depth Mesh remains
-  available in source but is not loaded unless a depth-specific patch needs it.
+  but the active rotation is currently three feedback/effects cases: EVET
+  Targus for video-echo orientation and motion vectors, Waxen Shawls for
+  red/blue stereo plus invert/solarize, and Feeling GPF for stereo, motion
+  vectors, and liquid-mirror feedback. Other presets remain in source but are
+  not loaded unless a feature-specific patch needs them.
   The `Latest MilkDrop features` A/B toggle is the single switch for the newest
   feature set added by each renderer patch; every new advanced shader path must
   be gated through that switch.
@@ -918,6 +919,9 @@ actually integrated.
   layered structure of presets that declare multiple wave programs. The next
   manual rotation is Aurora 257, ORB Ethereal Plain, and Crystal Ball Magical
   Reaction; each exercises a feature-bearing path for this batch.
+- Feedback/effects test rotation: the next manual batch uses only presets with
+  declared echo orientation, motion-vector, stereo, invert, solarize, or
+  feedback features; neutral geometry-only presets are excluded.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
