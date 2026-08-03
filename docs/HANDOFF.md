@@ -846,6 +846,10 @@ actually integrated.
   luminance-aware visibility floor, lifting the imported texture only when a
   dark preset would otherwise hide it. This keeps texture visibility consistent
   across the focused preset set, including the darker entries 18 and 25.
+- Audio-texture motion iteration: imported textures now receive band-specific
+  transform motion in the final composite. Bass drives a small scale pulse,
+  midrange adds radial bending, and treble contributes fine rotation motion;
+  the existing preset zoom/rotation and wrap behavior remain the base values.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

@@ -999,14 +999,21 @@ fragment float4 projectmd_waveform_fragment(
     if (uniforms.textureInput.x > 0.5) {
         float2 texturePoint = in.uv - 0.5;
         float textureAngle = uniforms.motion.y * 0.22
-            + uniforms.timeAudio.x * 0.08;
+            + uniforms.timeAudio.x * 0.08
+            + sin(uniforms.timeAudio.x * 2.4) * treble * 0.12;
         float textureCosine = cos(textureAngle);
         float textureSine = sin(textureAngle);
         texturePoint = float2(
             texturePoint.x * textureCosine - texturePoint.y * textureSine,
             texturePoint.x * textureSine + texturePoint.y * textureCosine
         );
-        float textureScale = max(0.68, uniforms.motion.x * 0.72);
+        float textureRadius = length(texturePoint);
+        float textureAnglePosition = atan2(texturePoint.y, texturePoint.x);
+        texturePoint += float2(cos(textureAnglePosition), sin(textureAnglePosition))
+            * sin(textureRadius * 18.0 - uniforms.timeAudio.x * 1.8)
+            * mid * 0.035;
+        float textureScale = max(0.58, uniforms.motion.x * 0.72)
+            / (1.0 + bass * 0.16);
         float2 textureUV = texturePoint / textureScale + 0.5
             + float2(uniforms.timeAudio.x * 0.012,
                 sin(uniforms.timeAudio.x * 0.35) * 0.018);
