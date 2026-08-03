@@ -967,11 +967,10 @@ actually integrated.
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
 - The active rotation now returns three visually distinct bundled Cream of the
-  Crop files from separate catalog families: `Geiss - Skin Dots 10b`, `Mstress
-  - Aurora Boreale`, and `Waltra - Monocromania`. The parser has no standalone
-  texture-resource declarations to validate, so this batch checks catalog
-  variety and safe fallback behavior without claiming unsupported asset
-  metadata coverage.
+  Crop files from particle, waveform, and liquid/reaction families: `yin - 314
+  - Ocean of Light`, `Waltra - Codex Machine 2`, and `LuxXx - My Soul i`. This
+  batch checks catalog variety and safe fallback behavior without claiming
+  unsupported external texture metadata coverage.
 - A catalog search found no bundled presets with exact `per_vertex_*` keys, so
   vertex-equation coverage remains limited to the built-in deterministic
   fixtures rather than being mislabeled as catalog validation.
