@@ -957,6 +957,10 @@ fragment float4 projectmd_waveform_fragment(
         + secondaryLine * (0.35 + mid * 0.75) + spokes + orbitGlow)
         * uniforms.stages.y;
     alpha *= mix(1.0, waveCodeAlpha, wavecodePresence);
+    // Some catalog presets intentionally set fWaveAlpha near zero while
+    // relying on wavecode layers for the visible structure. Preserve that
+    // behavior by giving active translated wavecode a bounded alpha path.
+    alpha += wavecodePresence * (0.08 + treble * 0.06);
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);

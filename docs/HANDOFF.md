@@ -892,6 +892,10 @@ actually integrated.
   transported into the waveform stage. Additive and non-additive complex
   presets now produce distinct wave geometry rather than collapsing to the
   same translated layer.
+- Wavecode visibility repair: active wavecode layers now receive a bounded
+  alpha contribution after waveform geometry is calculated. This prevents
+  catalog presets with near-zero `fWaveAlpha`—including EoS Glowsticks 19/20—
+  from computing wavecode successfully but rendering it invisibly.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
