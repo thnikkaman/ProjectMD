@@ -128,6 +128,35 @@ struct ProjectMDPresetChoice: Identifiable {
         guard let url, let parsed = ProjectMDPresetCatalog.cachedPreset(url: url, fallback: fallback) else {
             return fallback
         }
+        // Standard MilkDrop files do not carry ProjectMD's render-family
+        // selector. Their scalar features often infer the same family even
+        // when the catalog section represents a genuinely different visual
+        // style. Use the official catalog taxonomy as a deterministic family
+        // hint so the bundled library exercises distinct geometry pipelines;
+        // ProjectMD-native presets still use their explicit style directly.
+        let catalogPath = url.path
+        let catalogStyleMode: Float
+        if catalogPath.contains("/Particles/") {
+            catalogStyleMode = 5
+        } else if catalogPath.contains("/Reaction/Maze/") {
+            catalogStyleMode = 6
+        } else if catalogPath.contains("/Geometric/") {
+            catalogStyleMode = 7
+        } else if catalogPath.contains("/Waveform/") {
+            catalogStyleMode = 8
+        } else if catalogPath.contains("/Reaction/Automata/") {
+            catalogStyleMode = 9
+        } else if catalogPath.contains("/Fractal/") || catalogPath.contains("/Reaction/Cloudy/") {
+            catalogStyleMode = 10
+        } else if catalogPath.contains("/Dancer/") {
+            catalogStyleMode = 12
+        } else if catalogPath.contains("/Sparkle/") {
+            catalogStyleMode = 13
+        } else if catalogPath.contains("/Reaction/Rorschach/") {
+            catalogStyleMode = 14
+        } else {
+            catalogStyleMode = parsed.styleMode
+        }
         // Give every catalog entry a stable identity even when the source file
         // omits ProjectMD metadata and the parser falls back to its defaults.
         // This makes boundary transitions observable to the Metal surface.
@@ -215,7 +244,7 @@ struct ProjectMDPresetChoice: Identifiable {
             shaderMode: parsed.shaderMode,
             perPointWarp: parsed.perPointWarp,
             perPixelWarp: parsed.perPixelWarp,
-            styleMode: parsed.styleMode,
+            styleMode: catalogStyleMode,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations,

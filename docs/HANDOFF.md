@@ -987,3 +987,8 @@ actually integrated.
   the default Holobiont FLAC was restored to simulator app data. The next
   session should continue by selecting the next three catalog families, keeping
   the active list at three and preserving the Latest MilkDrop A/B rule.
+- Catalog-family diversity repair: standard Cream of the Crop paths now supply
+  a deterministic render-family hint from their official taxonomy (Particles,
+  Maze, Geometric, Waveform, Automata, Fractal/Cloudy, Dancer, Sparkle, or
+  Rorschach). This prevents many unrelated catalog presets from collapsing into
+  the same inferred visual effect; ProjectMD-native fixtures remain explicit.
