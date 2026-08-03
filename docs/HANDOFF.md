@@ -831,6 +831,9 @@ actually integrated.
   failure/error/pipeline events. Final visual acceptance still requires
   pressing Start and viewing the active canvas. The physical device was not
   launched or updated.
+- Texture readability polish: the final composite now applies a gentle
+  low-light lift before blending the imported image, preserving hue while
+  making dark source regions visible on dark visualization families.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

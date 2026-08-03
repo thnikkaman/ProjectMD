@@ -995,12 +995,15 @@ fragment float4 projectmd_waveform_fragment(
         float2 textureUV = fract(in.uv + float2(uniforms.timeAudio.x * 0.012,
             sin(uniforms.timeAudio.x * 0.35) * 0.018));
         float3 importedTexture = userTexture.sample(frameSampler, textureUV).rgb;
+        // Lift low-light source pixels without flattening the image's hue.
+        float3 textureSignal = pow(clamp(importedTexture, 0.0, 1.0),
+            float3(0.72));
         // Keep the imported image unmistakable during manual verification while
         // retaining the preset's geometry and audio-driven color as the base.
         float texturePulse = 0.46 + bandEnergy * 0.14 + spectrumBand * 0.10;
-        float3 texturedColor = finalColor * (0.42 + importedTexture * 0.58)
-            + importedTexture * (0.12 + treble * 0.10);
-        finalColor = mix(finalColor, texturedColor, clamp(texturePulse, 0.42, 0.70));
+        float3 texturedColor = finalColor * (0.38 + textureSignal * 0.72)
+            + textureSignal * (0.18 + treble * 0.12);
+        finalColor = mix(finalColor, texturedColor, clamp(texturePulse, 0.48, 0.74));
     }
     return float4(finalColor, 1.0);
 }
