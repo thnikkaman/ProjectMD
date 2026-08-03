@@ -11,7 +11,7 @@ enum ProjectMDPresetCatalog {
     // work belong in the manual test rotation. Add the smallest necessary
     // set for each feature patch; do not grow this into a browsing catalog.
     private static let focusedRelativePaths: Set<String> = [
-        "Dancer/Aurora/$$$ Royal - Mashup (257).milk",
+        "Dancer/Tree Branch/shifter - mandala.milk",
         "Geometric/Wire Parallel/Mstress - Aurora Boreale.milk",
         "Fractal/Core/Zylot - Crystal Ball (Magical Reaction Mix).milk",
     ]
