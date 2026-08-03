@@ -902,9 +902,10 @@ actually integrated.
   different geometry.
 - Manual test rotation rule: keep only the smallest built-in preset set needed
   for the current renderer patch. The full downloaded catalog remains bundled,
-  but the active rotation is currently four cases: Aurora 257 for wavecode and
-  shape behavior, Glowsticks 209 for animated wavecode, Crystal Ball Magical
-  Reaction for pixel-equation feedback, and Depth Mesh for the depth baseline.
+  but the active rotation is currently three cases: Aurora 257 for wavecode and
+  shape behavior, ORB Ethereal Plain for multi-wavecode behavior, and Crystal
+  Ball Magical Reaction for pixel-equation feedback. Depth Mesh remains
+  available in source but is not loaded unless a depth-specific patch needs it.
   The `Latest MilkDrop features` A/B toggle is the single switch for the newest
   feature set added by each renderer patch; every new advanced shader path must
   be gated through that switch.

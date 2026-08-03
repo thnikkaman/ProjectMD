@@ -48,9 +48,7 @@ enum ProjectMDPresetCatalog {
             let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
             return focusedRelativePaths.contains(relativePath)
         }
-        return focused + [ProjectMDPresetChoice(
-            id: "projectmd.depth-mesh", displayName: "Depth Mesh", fallback: .depthMesh
-        )]
+        return focused
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {
