@@ -908,6 +908,10 @@ actually integrated.
   The `Latest MilkDrop features` A/B toggle is the single switch for the newest
   feature set added by each renderer patch; every new advanced shader path must
   be gated through that switch.
+- Shape-composition repair: the final dotted-wave composition now preserves
+  shape and shape-code-1 contributions instead of overwriting them. Aurora 257
+  and Crystal Ball Magical Reaction should retain their advanced layers when
+  `Latest MilkDrop features` is enabled.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

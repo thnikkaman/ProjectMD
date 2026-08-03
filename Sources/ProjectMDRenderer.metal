@@ -977,6 +977,8 @@ fragment float4 projectmd_waveform_fragment(
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);
     float3 additive = base + layeredAccent * amount;
+    float3 shapeBaseComposited = composited;
+    float3 shapeBaseAdditive = additive;
     float shapeEnabled = clamp(uniforms.shapeCode.x, 0.0, 1.0) * advancedFeatures;
     float shapeCodeAlpha = clamp(uniforms.shapeCodeColor.a, 0.0, 1.0);
     float shapeSides = clamp(uniforms.shapeCode.y, 3.0, 32.0);
@@ -1036,11 +1038,13 @@ fragment float4 projectmd_waveform_fragment(
     }
     composited += shape1Color * shape1Amount;
     additive += shape1Color * shape1Amount;
+    float3 shapeContributionComposited = composited - shapeBaseComposited;
+    float3 shapeContributionAdditive = additive - shapeBaseAdditive;
     float dotPhase = abs(fract(angle * 28.0 + uniforms.timeAudio.x * 0.45) - 0.5);
     float dotMask = smoothstep(0.20, 0.0, dotPhase);
     float dottedAmount = mix(amount, amount * dotMask, clamp(uniforms.options.y, 0.0, 1.0));
-    composited = mix(base, layeredAccent, dottedAmount);
-    additive = base + layeredAccent * dottedAmount;
+    composited = mix(base, layeredAccent, dottedAmount) + shapeContributionComposited;
+    additive = base + layeredAccent * dottedAmount + shapeContributionAdditive;
     float3 finalColor = mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0));
     if (uniforms.textureInput.x > 0.5) {
         float textureStrength = clamp(uniforms.textureInput.y, 0.0, 1.0);
