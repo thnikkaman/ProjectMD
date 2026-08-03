@@ -946,6 +946,10 @@ actually integrated.
   longer overwrites particle, tunnel, primitive, vector, volumetric, plasma,
   kaleidoscope, ribbon, starfield, or depth-mesh family output. Those families
   now present their native pipeline result directly.
+- Dedicated-family A/B gate: Depth Tunnel, Primitive Mesh, and Volumetric Depth
+  now scale their native geometry through `Latest MilkDrop features`, retaining
+  a restrained family baseline when disabled and visibly strengthening the
+  advanced depth/mesh detail when enabled.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

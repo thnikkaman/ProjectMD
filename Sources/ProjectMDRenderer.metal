@@ -167,6 +167,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float zoom = uniforms.motion.x;
     float rotation = uniforms.motion.y;
     float decay = clamp(uniforms.motion.z, 0.0, 1.0);
@@ -176,7 +177,6 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float waveScale = clamp(uniforms.wave.y, 0.1, 4.0);
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
-    float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0) * advancedFeatures;
     float pixelEquationValue = pixelEquation.sample(frameSampler, in.uv).r;
     int styleMode = int(clamp(floor(uniforms.style.x + 0.5), 0.0, 4.0));
@@ -371,6 +371,8 @@ fragment float4 projectmd_volumetric_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.32, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -394,7 +396,8 @@ fragment float4 projectmd_volumetric_fragment(
             + twisted.x * 7.0 + twisted.y * 5.0);
         float wisps = 0.5 + 0.5 * sin(twisted.x * 18.0 + time * 1.3)
             * cos(twisted.y * 16.0 - time * 0.9);
-        float density = shell * (0.10 + bands * 0.14 + wisps * treble * 0.15
+        float density = shell * (0.10 + bands * 0.14 * familyFeatureStrength
+            + wisps * treble * 0.15 * familyFeatureStrength
             + spectrumBand * 0.10 + spectralTrail * 0.08);
         float3 sampleColor = float3(
             0.14 + treble * 0.34,
@@ -405,7 +408,7 @@ fragment float4 projectmd_volumetric_fragment(
     }
     float3 previous = previousFrame.sample(frameSampler, in.uv).rgb * (0.05 + transmittance * 0.08);
     color += previous;
-    return float4(projectmd_apply_effects(min(color * 1.55, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(color * (1.0 + familyFeatureStrength * 0.55), 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_plasma_fragment(
@@ -516,6 +519,8 @@ fragment float4 projectmd_primitives_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.28, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -547,8 +552,8 @@ fragment float4 projectmd_primitives_fragment(
         float edge = smoothstep(0.012 + treble * 0.008, 0.0,
             abs(localRadius - polygonRadius));
         float inside = 1.0 - step(polygonRadius, localRadius);
-        float fill = inside * (0.12 + bass * 0.18);
-        float outline = edge * (0.78 + treble * 0.95);
+        float fill = inside * (0.04 + bass * 0.08 * familyFeatureStrength);
+        float outline = edge * (0.24 + treble * 0.36 * familyFeatureStrength);
         float3 objectColor = float3(
             0.12 + treble * 0.32 + object * 0.012,
             0.18 + mid * 0.30,
@@ -556,7 +561,8 @@ fragment float4 projectmd_primitives_fragment(
         shapes += objectColor * (fill + outline);
     }
     float2 grid = abs(fract(centered * (8.0 + treble * 5.0)) - 0.5);
-    float gridLines = smoothstep(0.035, 0.0, min(grid.x, grid.y)) * (0.12 + mid * 0.22);
+    float gridLines = smoothstep(0.035, 0.0, min(grid.x, grid.y))
+        * (0.04 + mid * 0.08 * familyFeatureStrength);
     shapes += gridLines * float3(0.16, 0.20, 0.28);
     return float4(projectmd_apply_effects(min(base + shapes, 1.0), uniforms), 1.0);
 }
@@ -572,6 +578,8 @@ fragment float4 projectmd_tunnel_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -600,7 +608,8 @@ fragment float4 projectmd_tunnel_fragment(
             + spectrumBand * 0.10 + uniforms.family.z * 0.08);
         float ringDistance = abs(radius - ringRadius);
         float ringWidth = 0.004 + (1.0 - depth) * 0.012 + bass * 0.006;
-        float ringGlow = smoothstep(ringWidth, 0.0, ringDistance) * (1.0 - depth * 0.58);
+        float ringGlow = smoothstep(ringWidth, 0.0, ringDistance)
+            * (1.0 - depth * 0.58) * familyFeatureStrength;
         float spokePhase = angle + twist;
         float spokes = pow(max(0.0, 0.5 + 0.5 * cos(spokePhase * (6.0 + float(layer % 4)) )), 18.0);
         float3 layerColor = float3(
@@ -615,7 +624,7 @@ fragment float4 projectmd_tunnel_fragment(
     float vanishingPoint = exp(-dot(centered - cameraDrift, centered - cameraDrift)
         / (0.004 + bass * 0.018));
     tunnel += vanishingPoint * float3(0.24 + treble * 0.22, 0.18 + mid * 0.20, 0.26 + bass * 0.32);
-    return float4(projectmd_apply_effects(min(trails + tunnel * 1.35, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(trails + tunnel * (0.70 + familyFeatureStrength * 0.65), 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_particle_fragment(
