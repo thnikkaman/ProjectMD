@@ -63,6 +63,10 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(
                 id: "projectmd.starfield", displayName: "Starfield",
                 fallback: .starfield
+            ),
+            ProjectMDPresetChoice(
+                id: "projectmd.depth-mesh", displayName: "Depth Mesh",
+                fallback: .depthMesh
             )
         ]
     }

@@ -963,6 +963,9 @@ actually integrated.
   Starfield. Their native mirrored, ribbon, and depth-particle detail is gated
   by the same Latest MilkDrop features switch; only these three presets should
   be used for the next manual A/B check.
+- Depth Mesh is now the final focused renderer-family test. Its mesh edge,
+  face, and depth detail are gated by the same switch, and the active rotation
+  contains only Depth Mesh for this manual A/B check.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

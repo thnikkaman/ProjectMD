@@ -788,6 +788,8 @@ fragment float4 projectmd_depth_mesh_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -810,17 +812,18 @@ fragment float4 projectmd_depth_mesh_fragment(
         float3 bounds = float3(0.13 + bass * 0.08, 0.13 + mid * 0.08,
             0.13 + treble * 0.08);
         float distanceToMesh = projectmd_box_distance(point, bounds);
-        float edge = exp(-abs(distanceToMesh) * (34.0 + spectrumBand * 18.0));
+        float edge = exp(-abs(distanceToMesh) * (24.0 + spectrumBand * 18.0 * familyFeatureStrength));
         float face = smoothstep(0.035, 0.0, abs(distanceToMesh))
-            * (0.18 + bass * 0.28);
+            * (0.10 + bass * 0.28 * familyFeatureStrength);
         float3 meshColor = float3(0.14 + treble * 0.38,
             0.22 + mid * 0.40, 0.42 + bass * 0.42);
-        color += meshColor * (edge * (0.22 + treble * 0.62) + face) * transmittance;
+        color += meshColor * (edge * (0.12 + treble * 0.62 * familyFeatureStrength) + face)
+            * transmittance;
         transmittance *= 0.88 - edge * 0.08;
     }
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb
         * (0.28 + transmittance * 0.22);
-    return float4(projectmd_apply_effects(min(feedback + color, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + color * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_waveform_fragment(
