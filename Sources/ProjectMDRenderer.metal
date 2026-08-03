@@ -155,7 +155,12 @@ fragment float4 projectmd_present_fragment(
     float3 incoming = renderedFrame.sample(frameSampler, in.uv).rgb;
     float3 outgoing = transitionFrame.sample(frameSampler, in.uv).rgb;
     float blend = smoothstep(0.0, 1.0, clamp(transitionProgress, 0.0, 1.0));
-    return float4(mix(outgoing, incoming, blend), 1.0);
+    float3 crossfade = mix(outgoing, incoming, blend);
+    // A short fade-through-black makes the temporal handoff unmistakable
+    // even when adjacent presets share a similar palette or geometry.
+    float fadeToBlack = smoothstep(0.30, 0.50, blend)
+        * (1.0 - smoothstep(0.50, 0.70, blend));
+    return float4(mix(crossfade, float3(0.0), fadeToBlack), 1.0);
 }
 
 // First explicit MilkDrop subset: per-frame audio/time variables, zoom/rot/

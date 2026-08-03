@@ -1820,7 +1820,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
         if transitionTexture != nil {
             transitionProgress = min(transitionProgress
-                + 1.0 / Float(max(frameRate, 1)) / 0.75, 1.0)
+                    + 1.0 / Float(max(frameRate, 1)) / 1.5, 1.0)
             if transitionProgress >= 1 {
                 transitionTexture = nil
             }

@@ -997,6 +997,13 @@ actually integrated.
   behavior. Future iterations must add genuinely new behavior and only expose
   presets needed for that new test; do not use catalog rotation as progress.
 - New interaction under test: preset changes now capture the outgoing frame and
-  crossfade into the incoming preset over approximately 0.75 seconds. This is
-  independent of the MilkDrop A/B feature gate and should be tested only by
-  using Next, Previous, or Shuffle once and observing the handoff.
+  fade through black into the incoming preset over approximately 1.5 seconds.
+  The midpoint fade makes the temporal handoff visible even when adjacent
+  presets share similar geometry or colors. This is independent of the
+  MilkDrop A/B feature gate and should be tested with Auto-cycle once by
+  observing one automatic handoff; no previously accepted preset families
+  need to be retested.
+- Latest simulator install: the corrected transition build was built with
+  `Tools/RendererChecks.sh` and an unsigned iOS Simulator build, then
+  installed and relaunched on the configured ProjectMD simulator. The
+  physical device was not updated.
