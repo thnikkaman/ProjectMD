@@ -896,6 +896,10 @@ actually integrated.
   alpha contribution after waveform geometry is calculated. This prevents
   catalog presets with near-zero `fWaveAlpha`—including EoS Glowsticks 19/20—
   from computing wavecode successfully but rendering it invisibly.
+- Wavecode additive repair: `wavecode_2_bAdditive` now selects a distinct
+  additive wavecode pass and ring contribution instead of being treated as a
+  small blend scalar. EoS Glowsticks 19/20 should therefore render visibly
+  different geometry.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

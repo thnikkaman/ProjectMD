@@ -883,10 +883,7 @@ fragment float4 projectmd_waveform_fragment(
         + uniforms.timeAudio.x * 4.1 + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0));
     waveCode2Layer = mix(waveCode2Layer, smoothWaveCode2 * waveCode2Scaling, waveCode2Smoothing);
     float waveCode2Amplitude = waveCode2Layer * waveCode2Enabled;
-    waveform = mix(waveform, max(waveform, waveCode2Amplitude),
-        (1.0 - clamp(uniforms.wavecode2.w, 0.0, 1.0)) * 0.34);
-    waveform += waveCode2Amplitude
-        * (0.22 + clamp(uniforms.wavecode2.w, 0.0, 1.0) * 0.34);
+    float waveCode2Additive = clamp(uniforms.wavecode2.w, 0.0, 1.0);
     if (waveMode == 1) {
         waveform = abs(sin(angle * 36.0 + uniforms.timeAudio.x * 3.0
             + length(centered) * 18.0 * mid)) * modulatedScale * spectrumGain;
@@ -915,6 +912,15 @@ fragment float4 projectmd_waveform_fragment(
         waveform = pow(max(0.0, 0.5 + 0.5 * cos(spokePhase * 24.0
             + uniforms.timeAudio.x * 2.4)), 7.0)
             * (0.4 + spectrumBand * 1.8 + treble * 0.55) * modulatedScale;
+    }
+    // MilkDrop's additive wavecode is a separate compositing pass, not a
+    // scalar variation of the normal wave. Keep it visibly distinct from
+    // the non-additive path, including for presets whose wave mode replaces
+    // the base waveform above.
+    if (waveCode2Additive > 0.5) {
+        waveform += waveCode2Amplitude * (0.42 + treble * 0.30);
+    } else {
+        waveform = mix(waveform, max(waveform, waveCode2Amplitude), 0.34);
     }
     waveform += spectrumBand * (0.12 + bass * 0.28 + treble * 0.22);
     waveform += abs(waveformTrail) * (0.08 + mid * 0.18);
@@ -961,6 +967,12 @@ fragment float4 projectmd_waveform_fragment(
     // relying on wavecode layers for the visible structure. Preserve that
     // behavior by giving active translated wavecode a bounded alpha path.
     alpha += wavecodePresence * (0.08 + treble * 0.06);
+    float wavecode2Radius = 0.50 + waveCode2Amplitude
+        * (0.10 + treble * 0.12);
+    float wavecode2Line = smoothstep(0.075 + treble * 0.04, 0.0,
+        abs(positionedRadius - wavecode2Radius));
+    alpha += wavecode2Line * (waveCode2Additive > 0.5
+        ? (0.34 + treble * 0.30) : 0.10);
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);
