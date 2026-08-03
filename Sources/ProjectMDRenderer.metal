@@ -50,6 +50,7 @@ struct MilkdropFrameUniforms {
     float4 family;
     float4 registers0;
     float4 registers1;
+    float4 textureInput;
 };
 
 inline float3 projectmd_apply_effects(
@@ -792,6 +793,7 @@ fragment float4 projectmd_waveform_fragment(
     texture2d<float> spectrumSamples [[texture(2)]],
     texture2d<float> waveformHistory [[texture(4)]],
     texture2d<float> stereoWaveform [[texture(5)]],
+    texture2d<float> userTexture [[texture(6)]],
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
@@ -988,5 +990,17 @@ fragment float4 projectmd_waveform_fragment(
     float dottedAmount = mix(amount, amount * dotMask, clamp(uniforms.options.y, 0.0, 1.0));
     composited = mix(base, layeredAccent, dottedAmount);
     additive = base + layeredAccent * dottedAmount;
-    return float4(mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0)), 1.0);
+    float3 finalColor = mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0));
+    if (uniforms.textureInput.x > 0.5) {
+        float2 textureUV = fract(in.uv + float2(uniforms.timeAudio.x * 0.012,
+            sin(uniforms.timeAudio.x * 0.35) * 0.018));
+        float3 importedTexture = userTexture.sample(frameSampler, textureUV).rgb;
+        // Keep the imported image unmistakable during manual verification while
+        // retaining the preset's geometry and audio-driven color as the base.
+        float texturePulse = 0.46 + bandEnergy * 0.14 + spectrumBand * 0.10;
+        float3 texturedColor = finalColor * (0.42 + importedTexture * 0.58)
+            + importedTexture * (0.12 + treble * 0.10);
+        finalColor = mix(finalColor, texturedColor, clamp(texturePulse, 0.42, 0.70));
+    }
+    return float4(finalColor, 1.0);
 }

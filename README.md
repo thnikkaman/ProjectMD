@@ -97,6 +97,10 @@ accepted for Resonance integration.
 The complete control surface is vertically scrollable so the visualizer and
 diagnostics remain reachable on shorter screens.
 
+Imported textures persist by app-owned filename across simulator/device
+container changes and are visibly composited in the final render pass for all
+translated visualization families, not only shader-mode presets.
+
 System-wide audio capture from unrelated apps is not assumed. iOS sandboxing
 and media APIs make app-owned playback the reliable first target; microphone or
 other approved audio sources can be added later.

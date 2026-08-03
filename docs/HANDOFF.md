@@ -819,7 +819,21 @@ actually integrated.
   `renderer.texture.ready` event; the simulator remained near 60 FPS at
   1.9–3.6 ms frame times with no failure/error/pipeline events. The physical
   device was not launched or updated.
-- Exact continuation point: manually test catalog wraparound, scalar/per-frame
+- Texture visibility/persistence repair: imported images are now sampled in the
+  final waveform composite for every translated render family, rather than
+  only shader-mode presets, with a stronger verification blend so the selected
+  image is visibly identifiable. Startup recovery also resolves a stored
+  absolute path by filename inside the current app container after an install
+  or restore. The simulator reproduced the stale-container path, recovered the
+  image, and emitted `renderer.texture.ready` after relaunch.
+- Repair validation passed renderer checks, diff validation, and the unsigned
+  Debug simulator build. The simulator ran at roughly 60 FPS with no renderer
+  failure/error/pipeline events. Final visual acceptance still requires
+  pressing Start and viewing the active canvas. The physical device was not
+  launched or updated.
+- Exact continuation point: manually press Start and confirm the selected image
+  is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
+  procedural rendering returns. Also test catalog wraparound, scalar/per-frame
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior
   is proven; do not modify Resonance as part of this iteration.

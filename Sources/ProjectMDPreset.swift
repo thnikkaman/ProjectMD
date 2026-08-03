@@ -1592,6 +1592,7 @@ struct ProjectMDPreset {
                 registers.count > 4 ? registers[4] : 0, registers.count > 5 ? registers[5] : 0,
                 registers.count > 6 ? registers[6] : 0, registers.count > 7 ? registers[7] : 0
             )
+            , textureInput: SIMD4<Float>(repeating: 0)
         )
     }
 
@@ -1758,6 +1759,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var family: SIMD4<Float>
     var registers0: SIMD4<Float>
     var registers1: SIMD4<Float>
+    var textureInput: SIMD4<Float>
 }
 
 enum ProjectMDFrameTarget: Hashable {

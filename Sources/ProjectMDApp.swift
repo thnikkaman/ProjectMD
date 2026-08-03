@@ -1163,7 +1163,22 @@ struct ContentView: View {
                 if FileManager.default.fileExists(atPath: textureURL.path) {
                     selectedTextureURL = textureURL
                 } else {
-                    importedTextureStoredPath = ""
+                    // The app container can change after an install or restore,
+                    // so recover imported textures by their stable filename.
+                    let importedTextureDirectory = FileManager.default.urls(
+                        for: .applicationSupportDirectory,
+                        in: .userDomainMask
+                    ).first?.appendingPathComponent("ImportedTextures", isDirectory: true)
+                    let recoveredURL = importedTextureDirectory?.appendingPathComponent(
+                        textureURL.lastPathComponent
+                    )
+                    if let recoveredURL,
+                       FileManager.default.fileExists(atPath: recoveredURL.path) {
+                        selectedTextureURL = recoveredURL
+                        importedTextureStoredPath = recoveredURL.path
+                    } else {
+                        importedTextureStoredPath = ""
+                    }
                 }
             }
             restoreImportedPreset()
@@ -1641,6 +1656,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let waveformHistoryTexture = updateWaveformHistoryTexture(device: view.device!)
         let spectrumTexture = updateSpectrumTexture(device: view.device!)
         let spectrumHistoryTexture = updateSpectrumHistoryTexture(device: view.device!)
+        milkdropUniforms.textureInput = SIMD4<Float>(userTexture == nil ? 0 : 1, 0, 0, 0)
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5
             && animatedPreset.styleMode < 6.5
@@ -1703,6 +1719,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             waveformEncoder.setFragmentTexture(spectrumTexture, index: 2)
             waveformEncoder.setFragmentTexture(waveformHistoryTexture, index: 4)
             waveformEncoder.setFragmentTexture(stereoWaveformTexture, index: 5)
+            waveformEncoder.setFragmentTexture(userTexture ?? pixelTexture, index: 6)
             waveformEncoder.setFragmentSamplerState(samplerState, index: 0)
             waveformEncoder.setFragmentBytes(&milkdropUniforms,
                 length: MemoryLayout<ProjectMDMilkdropFrameUniforms>.stride, index: 0)
