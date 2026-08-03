@@ -111,6 +111,21 @@ struct ProjectMDPreset {
         }
     }
 
+    var capabilitySummary: String {
+        var capabilities = [renderFamilyName]
+        if !frameEquations.isEmpty { capabilities.append("per-frame") }
+        if !pixelEquations.isEmpty { capabilities.append("per-pixel") }
+        if !vertexEquations.isEmpty { capabilities.append("per-vertex") }
+        if !shapeEquations.isEmpty { capabilities.append("animated-shapes") }
+        if shapeCode.x > 0.5 || shapeCode1.x > 0.5 { capabilities.append("shapes") }
+        if waveCodeEnabled > 0.5 || waveCode1Enabled > 0.5 || waveCode2Enabled > 0.5 {
+            capabilities.append("wavecode")
+        }
+        if shaderMode > 0.5 { capabilities.append("comp-shader") }
+        if perPixelWarp > 0.001 { capabilities.append("pixel-warp") }
+        return capabilities.joined(separator: " · ")
+    }
+
     init(
         identifier: String,
         displayName: String,

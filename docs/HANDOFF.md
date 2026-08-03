@@ -866,6 +866,11 @@ actually integrated.
   per-pixel warp strength that drives feedback. Equation-heavy presets can
   therefore deform the imported image independently of the ordinary family
   motion.
+- Preset capability summary: the active preset area now identifies the render
+  family and the parsed paths it exercises, including per-frame/per-pixel/
+  per-vertex equations, animated shapes, wavecode, compositing shader mode,
+  and pixel warp. This provides a direct before/after reference while cycling
+  complex presets.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

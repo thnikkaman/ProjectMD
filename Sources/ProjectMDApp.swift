@@ -910,6 +910,11 @@ struct ContentView: View {
             Text("Preset: \(activePreset.displayName) · Curated major style · MilkDrop scalar subset v1")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            Text("Capabilities: \(activePreset.capabilitySummary)")
+                .font(.caption2.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .accessibilityLabel("Preset capabilities: \(activePreset.capabilitySummary)")
 
             HStack(spacing: 6) {
                 Button {
