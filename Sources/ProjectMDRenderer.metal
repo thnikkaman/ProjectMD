@@ -816,8 +816,12 @@ fragment float4 projectmd_waveform_fragment(
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
-    int waveMode = int(clamp(floor(uniforms.effects2.w + 0.5), 0.0, 7.0));
-    float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0);
+    int waveMode = advancedFeatures > 0.5
+        ? int(clamp(floor(uniforms.effects2.w + 0.5), 0.0, 7.0)) : 0;
+    float waveAdditive = clamp(uniforms.options.x, 0.0, 1.0) * advancedFeatures;
+    float waveDots = clamp(uniforms.options.y, 0.0, 1.0) * advancedFeatures;
+    float waveThick = clamp(uniforms.options.z, 0.0, 1.0) * advancedFeatures;
+    float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0) * advancedFeatures;
     float bandEnergy = bass * 0.45 + mid * 0.35 + treble * 0.20;
     float spectrumGain = mix(1.0, 0.62 + bandEnergy * 1.35, spectrumMode);
     float waveSmoothing = clamp(uniforms.modulation.w, 0.0, 1.0);
@@ -935,7 +939,7 @@ fragment float4 projectmd_waveform_fragment(
         * (0.55 + uniforms.wave.y * 0.35) * spectrumGain;
     float2 waveOffset = (uniforms.stages.zw - 0.5) * 2.0;
     float positionedRadius = length(centered - waveOffset * 0.16);
-    float thickness = mix(1.0, 1.65, clamp(uniforms.options.z, 0.0, 1.0));
+    float thickness = mix(1.0, 1.65, waveThick);
     float primaryRadius = 0.50 + waveform * (0.08 + treble * 0.18) + bass * 0.12;
     primaryRadius += stereoDifference * (0.035 + treble * 0.06);
     primaryRadius += sin(angle * 7.0 + uniforms.timeAudio.x * 2.0)
@@ -1062,10 +1066,10 @@ fragment float4 projectmd_waveform_fragment(
     float3 shapeContributionAdditive = additive - shapeBaseAdditive;
     float dotPhase = abs(fract(angle * 28.0 + uniforms.timeAudio.x * 0.45) - 0.5);
     float dotMask = smoothstep(0.20, 0.0, dotPhase);
-    float dottedAmount = mix(amount, amount * dotMask, clamp(uniforms.options.y, 0.0, 1.0));
+    float dottedAmount = mix(amount, amount * dotMask, waveDots);
     composited = mix(base, layeredAccent, dottedAmount) + shapeContributionComposited;
     additive = base + layeredAccent * dottedAmount + shapeContributionAdditive;
-    float3 finalColor = mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0));
+    float3 finalColor = mix(composited, additive, waveAdditive);
     if (uniforms.textureInput.x > 0.5) {
         float textureStrength = clamp(uniforms.textureInput.y, 0.0, 1.0);
         float2 texturePoint = in.uv - 0.5;

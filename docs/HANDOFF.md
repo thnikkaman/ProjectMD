@@ -902,11 +902,10 @@ actually integrated.
   different geometry.
 - Manual test rotation rule: keep only the smallest built-in preset set needed
   for the current renderer patch. The full downloaded catalog remains bundled,
-  but the active rotation is currently three feedback/effects cases: EVET
-  Targus for video-echo orientation and motion vectors, Waxen Shawls for
-  red/blue stereo plus invert/solarize, and Feeling GPF for stereo, motion
-  vectors, and liquid-mirror feedback. Other presets remain in source but are
-  not loaded unless a feature-specific patch needs them.
+  but the active rotation is currently three wave-mode cases: Future Engines
+  Mess for wave mode 1, EVET Targus for wave mode 5, and Twinkling En Masse
+  Wagon for wave mode 7. Other presets remain in source but are not loaded
+  unless a feature-specific patch needs them.
   The `Latest MilkDrop features` A/B toggle is the single switch for the newest
   feature set added by each renderer patch; every new advanced shader path must
   be gated through that switch.
@@ -926,6 +925,10 @@ actually integrated.
   invert, solarize, brighten, and darken are now controlled by the `Latest
   MilkDrop features` switch, making this rotation produce a meaningful
   before/after comparison.
+- Wave-mode A/B gate: explicit MilkDrop wave modes 1, 5, and 7, plus dotted,
+  thick, additive, and spectrum waveform options, now follow the `Latest
+  MilkDrop features` switch. The active test rotation uses one preset for each
+  of those wave-mode families.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
