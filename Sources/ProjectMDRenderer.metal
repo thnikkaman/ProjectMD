@@ -973,6 +973,20 @@ fragment float4 projectmd_waveform_fragment(
         abs(positionedRadius - wavecode2Radius));
     alpha += wavecode2Line * (waveCode2Additive > 0.5
         ? (0.34 + treble * 0.30) : 0.10);
+    // Render the translated wavecode layers as independent rings as well as
+    // using them to modulate the primary waveform. This makes multi-wavecode
+    // MilkDrop presets retain their layered structure instead of collapsing
+    // all three programs into one silhouette.
+    float wavecode0Radius = 0.50 + waveCodeLayer
+        * (0.055 + bass * 0.045);
+    float wavecode1Radius = 0.50 - waveCode1Layer
+        * (0.050 + mid * 0.055);
+    float wavecode0Line = smoothstep(0.030 + treble * 0.018, 0.0,
+        abs(positionedRadius - wavecode0Radius)) * waveCodeEnabled;
+    float wavecode1Line = smoothstep(0.026 + mid * 0.018, 0.0,
+        abs(positionedRadius - wavecode1Radius)) * waveCode1Enabled;
+    alpha += wavecode0Line * (0.14 + bass * 0.12);
+    alpha += wavecode1Line * (0.12 + mid * 0.14);
     float3 base = renderedFrame.sample(frameSampler, in.uv).rgb;
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);

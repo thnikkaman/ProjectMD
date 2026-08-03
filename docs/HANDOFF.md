@@ -912,6 +912,11 @@ actually integrated.
   shape and shape-code-1 contributions instead of overwriting them. Aurora 257
   and Crystal Ball Magical Reaction should retain their advanced layers when
   `Latest MilkDrop features` is enabled.
+- Multi-wavecode layer iteration: translated wavecode 0, 1, and 2 now receive
+  independent bounded ring passes in the waveform composite, preserving the
+  layered structure of presets that declare multiple wave programs. The next
+  manual rotation is Aurora 257, ORB Ethereal Plain, and Crystal Ball Magical
+  Reaction; each exercises a feature-bearing path for this batch.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

@@ -12,7 +12,7 @@ enum ProjectMDPresetCatalog {
     // set for each feature patch; do not grow this into a browsing catalog.
     private static let focusedRelativePaths: Set<String> = [
         "Dancer/Aurora/$$$ Royal - Mashup (257).milk",
-        "Dancer/Glowsticks Mirror/209.milk",
+        "Reaction/Cloudy/ORB - Ethereal Plain.milk",
         "Fractal/Core/Zylot - Crystal Ball (Magical Reaction Mix).milk",
     ]
 
