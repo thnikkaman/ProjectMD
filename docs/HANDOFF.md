@@ -959,6 +959,10 @@ actually integrated.
   could render black. The feedback pass now binds the full MilkDrop uniform
   block for every MilkDrop family, and the generic waveform overlay is skipped
   for dedicated families so it cannot mask their output.
+- The focused rotation now advances to Kaleidoscope, Ribbon Field, and
+  Starfield. Their native mirrored, ribbon, and depth-particle detail is gated
+  by the same Latest MilkDrop features switch; only these three presets should
+  be used for the next manual A/B check.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

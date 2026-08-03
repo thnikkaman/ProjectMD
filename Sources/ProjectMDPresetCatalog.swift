@@ -48,21 +48,21 @@ enum ProjectMDPresetCatalog {
             let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
             return focusedRelativePaths.contains(relativePath)
         }
-        // The active rotation is intentionally limited to the two presets
-        // required for the current vertex/equation patch. The downloaded
-        // choices above remain available to future feature-specific rotations.
+        // The active rotation is intentionally limited to the presets required
+        // for the current renderer-family patch. The downloaded choices above
+        // remain available to future feature-specific rotations.
         return [
             ProjectMDPresetChoice(
-                id: "projectmd.particle-field", displayName: "Particle Field",
-                fallback: .particleField
+                id: "projectmd.kaleidoscope", displayName: "Kaleidoscope",
+                fallback: .kaleidoscope
             ),
             ProjectMDPresetChoice(
-                id: "projectmd.vector-wave", displayName: "Vector Wave",
-                fallback: .vectorWave
+                id: "projectmd.ribbon-field", displayName: "Ribbon Field",
+                fallback: .ribbonField
             ),
             ProjectMDPresetChoice(
-                id: "projectmd.plasma-field", displayName: "Plasma Field",
-                fallback: .plasmaField
+                id: "projectmd.starfield", displayName: "Starfield",
+                fallback: .starfield
             )
         ]
     }

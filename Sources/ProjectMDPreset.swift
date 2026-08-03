@@ -1504,6 +1504,66 @@ struct ProjectMDPreset {
         echoZoom: 1.0
     )
 
+    static let kaleidoscope = ProjectMDPreset(
+        identifier: "projectmd.kaleidoscope",
+        displayName: "Kaleidoscope",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.0,
+        decay: 0.90,
+        warp: 0.0,
+        ringFrequency: 1.0,
+        ringSpeed: 0.0,
+        orbitFrequency: 1.0,
+        orbitSpeed: 0.0,
+        tint: SIMD4<Float>(0.10, 0.12, 0.24, 1),
+        waveAlpha: 0.0,
+        waveScale: 1.0,
+        styleMode: 11.0,
+        echoAlpha: 0.0,
+        echoZoom: 1.0
+    )
+
+    static let ribbonField = ProjectMDPreset(
+        identifier: "projectmd.ribbon-field",
+        displayName: "Ribbon Field",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.0,
+        decay: 0.86,
+        warp: 0.0,
+        ringFrequency: 1.0,
+        ringSpeed: 0.0,
+        orbitFrequency: 1.0,
+        orbitSpeed: 0.0,
+        tint: SIMD4<Float>(0.08, 0.20, 0.18, 1),
+        waveAlpha: 0.0,
+        waveScale: 1.0,
+        styleMode: 12.0,
+        echoAlpha: 0.0,
+        echoZoom: 1.0
+    )
+
+    static let starfield = ProjectMDPreset(
+        identifier: "projectmd.starfield",
+        displayName: "Starfield",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.0,
+        decay: 0.90,
+        warp: 0.0,
+        ringFrequency: 1.0,
+        ringSpeed: 0.0,
+        orbitFrequency: 1.0,
+        orbitSpeed: 0.0,
+        tint: SIMD4<Float>(0.08, 0.12, 0.24, 1),
+        waveAlpha: 0.0,
+        waveScale: 1.0,
+        styleMode: 13.0,
+        echoAlpha: 0.0,
+        echoZoom: 1.0
+    )
+
     static let depthMesh = ProjectMDPreset(
         identifier: "projectmd.depth-mesh",
         displayName: "Depth Mesh",

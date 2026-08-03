@@ -694,6 +694,8 @@ fragment float4 projectmd_kaleidoscope_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(centered);
     float angle = atan2(centered.y, centered.x) + time * (0.08 + mid * 0.2);
@@ -702,10 +704,10 @@ fragment float4 projectmd_kaleidoscope_fragment(
     float2 folded = float2(cos(foldedAngle), sin(foldedAngle)) * radius;
     float2 sampleUV = folded + 0.5 + float2(uniforms.center.z, uniforms.center.w);
     float3 feedback = previousFrame.sample(frameSampler, sampleUV).rgb * (0.72 + bass * 0.14);
-    float radial = 0.5 + 0.5 * sin(radius * (30.0 + uniforms.family.w * 18.0) - time * (1.0 + treble));
-    float mirror = smoothstep(0.06, 0.0, abs(foldedAngle - sector * 0.5));
+    float radial = 0.5 + 0.5 * sin(radius * (30.0 + uniforms.family.w * 18.0 * familyFeatureStrength) - time * (1.0 + treble * familyFeatureStrength));
+    float mirror = smoothstep(0.06 * familyFeatureStrength, 0.0, abs(foldedAngle - sector * 0.5));
     float3 color = float3(0.12 + treble * 0.34, 0.18 + mid * 0.30, 0.32 + bass * 0.42);
-    return float4(projectmd_apply_effects(min(feedback + color * (radial * 0.22 + mirror * 0.16), 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + color * (radial * 0.14 + mirror * 0.12) * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_ribbon_fragment(
@@ -717,6 +719,8 @@ fragment float4 projectmd_ribbon_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 ribbons = float3(0.0);
     for (int index = 0; index < 6; index++) {
@@ -725,15 +729,15 @@ fragment float4 projectmd_ribbon_fragment(
             + band * (1.7 + uniforms.style.y * 0.8);
         float targetY = (band - 2.5) * 0.16
             + sin(centered.x * (4.0 + band + uniforms.family.w * 4.0) + phase)
-            * (0.055 + bass * 0.05 + mid * 0.025);
-        float thickness = 0.012 + treble * 0.01;
+            * (0.055 + bass * 0.05 * familyFeatureStrength + mid * 0.025 * familyFeatureStrength);
+        float thickness = 0.008 + treble * 0.01 * familyFeatureStrength;
         float line = smoothstep(thickness, 0.0, abs(centered.y - targetY));
         float3 color = float3(0.16 + treble * 0.32 + band * 0.015,
             0.24 + mid * 0.36, 0.32 + bass * 0.42);
         ribbons += line * color * (0.45 + treble * 0.65);
     }
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * (0.70 + bass * 0.12);
-    return float4(projectmd_apply_effects(min(feedback + ribbons, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + ribbons * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_starfield_fragment(
@@ -745,6 +749,8 @@ fragment float4 projectmd_starfield_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float3 stars = float3(0.0);
     for (int index = 0; index < 48; index++) {
@@ -756,12 +762,13 @@ fragment float4 projectmd_starfield_fragment(
         float angle = randomB * 6.2831853 + time * (0.04 + mid * 0.12);
         float2 point = float2(cos(angle), sin(angle)) * perspective;
         point.x *= 1.0 + sin(time * 0.4 + randomB) * 0.08;
-        float size = (0.002 + (1.0 - depth) * 0.012) * (1.0 + bass * 1.8);
+        float size = (0.0015 + (1.0 - depth) * 0.012 * familyFeatureStrength)
+            * (1.0 + bass * 1.8 * familyFeatureStrength);
         float glow = exp(-dot(centered - point, centered - point) / max(size * size, 0.00001));
         stars += glow * float3(0.20 + treble * 0.55, 0.28 + mid * 0.42, 0.45 + bass * 0.48);
     }
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * 0.68;
-    return float4(projectmd_apply_effects(min(feedback + stars * 0.42, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + stars * 0.22 * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
 inline float projectmd_box_distance(float3 point, float3 bounds) {
