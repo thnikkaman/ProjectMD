@@ -838,6 +838,10 @@ actually integrated.
   the preset's zoom and rotation motion, adds a slow animated drift, and uses
   the parsed `bTexWrap`/`texture_wrap` value to choose repeat or clamped edge
   sampling.
+- Texture feedback iteration: imported images now also modulate the translated
+  feedback/history buffer using the preset's warped sample coordinates. The
+  effect is deliberately bounded and audio-responsive so feedback contributes
+  visible texture trails without overwhelming the preset geometry.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

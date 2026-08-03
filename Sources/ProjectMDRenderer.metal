@@ -253,10 +253,15 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float echoWeight = mix(0.10, 0.34, echoAlpha);
     float3 feedback = (feedbackCenter * (1.0 - echoWeight * 2.0)
         + feedbackA * echoWeight + feedbackB * echoWeight) * decay;
-    if (uniforms.advanced.w > 0.0) {
+    if (uniforms.textureInput.x > 0.5) {
         float3 importedTexture = userTexture.sample(frameSampler, fract(sampleUV)).rgb;
-        feedback = mix(feedback, feedback * (0.62 + importedTexture * 0.58),
-            clamp(uniforms.advanced.w * 0.22, 0.0, 0.32));
+        float textureFeedbackAmount = 0.10
+            + clamp(uniforms.advanced.w * 0.12, 0.0, 0.14)
+            + treble * 0.06;
+        float3 textureFeedback = feedback * (0.58 + importedTexture * 0.64)
+            + importedTexture * (0.025 + mid * 0.045);
+        feedback = mix(feedback, textureFeedback,
+            clamp(textureFeedbackAmount, 0.10, 0.28));
     }
     float stereoAmount = clamp(uniforms.specials.z, 0.0, 1.0);
     float2 stereoOffset = float2(0.006 + treble * 0.004, 0.0);
