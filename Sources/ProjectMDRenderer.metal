@@ -403,9 +403,9 @@ fragment float4 projectmd_volumetric_fragment(
         color += sampleColor * density * transmittance;
         transmittance *= 1.0 - density * 0.18;
     }
-    float3 previous = previousFrame.sample(frameSampler, in.uv).rgb * (0.20 + transmittance * 0.20);
+    float3 previous = previousFrame.sample(frameSampler, in.uv).rgb * (0.05 + transmittance * 0.08);
     color += previous;
-    return float4(projectmd_apply_effects(min(color, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(color * 1.55, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_plasma_fragment(
@@ -520,7 +520,7 @@ fragment float4 projectmd_primitives_fragment(
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
-    float3 base = previousFrame.sample(frameSampler, in.uv).rgb * (0.76 + bass * 0.08);
+    float3 base = previousFrame.sample(frameSampler, in.uv).rgb * (0.24 + bass * 0.04);
     float3 shapes = float3(0.0);
     for (int objectIndex = 0; objectIndex < 6; objectIndex++) {
         float object = float(objectIndex);
@@ -547,8 +547,8 @@ fragment float4 projectmd_primitives_fragment(
         float edge = smoothstep(0.012 + treble * 0.008, 0.0,
             abs(localRadius - polygonRadius));
         float inside = 1.0 - step(polygonRadius, localRadius);
-        float fill = inside * (0.07 + bass * 0.11);
-        float outline = edge * (0.45 + treble * 0.65);
+        float fill = inside * (0.12 + bass * 0.18);
+        float outline = edge * (0.78 + treble * 0.95);
         float3 objectColor = float3(
             0.12 + treble * 0.32 + object * 0.012,
             0.18 + mid * 0.30,
@@ -556,7 +556,7 @@ fragment float4 projectmd_primitives_fragment(
         shapes += objectColor * (fill + outline);
     }
     float2 grid = abs(fract(centered * (8.0 + treble * 5.0)) - 0.5);
-    float gridLines = smoothstep(0.035, 0.0, min(grid.x, grid.y)) * (0.06 + mid * 0.14);
+    float gridLines = smoothstep(0.035, 0.0, min(grid.x, grid.y)) * (0.12 + mid * 0.22);
     shapes += gridLines * float3(0.16, 0.20, 0.28);
     return float4(projectmd_apply_effects(min(base + shapes, 1.0), uniforms), 1.0);
 }
@@ -586,7 +586,7 @@ fragment float4 projectmd_tunnel_fragment(
     float feedbackAngle = atan2(feedbackUV.y, feedbackUV.x);
     feedbackUV = float2(cos(feedbackAngle + 0.012 * sin(time)), sin(feedbackAngle + 0.012 * sin(time)))
         * pow(max(feedbackRadius, 0.001), 1.0 + bass * 0.05) + 0.5;
-    float3 trails = previousFrame.sample(frameSampler, feedbackUV).rgb * (0.76 + bass * 0.12);
+    float3 trails = previousFrame.sample(frameSampler, feedbackUV).rgb * (0.36 + bass * 0.06);
     float3 tunnel = float3(0.0);
     float depthSpeed = 0.07 + bass * 0.11 + mid * 0.05
         + uniforms.family.y * 0.08;
@@ -615,7 +615,7 @@ fragment float4 projectmd_tunnel_fragment(
     float vanishingPoint = exp(-dot(centered - cameraDrift, centered - cameraDrift)
         / (0.004 + bass * 0.018));
     tunnel += vanishingPoint * float3(0.24 + treble * 0.22, 0.18 + mid * 0.20, 0.26 + bass * 0.32);
-    return float4(projectmd_apply_effects(min(trails + tunnel, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(trails + tunnel * 1.35, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_particle_fragment(
