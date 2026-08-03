@@ -966,10 +966,11 @@ actually integrated.
 - Depth Mesh is now the final focused renderer-family test. Its mesh edge,
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
-- The active rotation now returns three compositing-shader-bearing bundled
-  Cream of the Crop files: `cope - inferno-x`, `ORB - Ethereal Plain`, and
-  `Rozzor & Rovastar - Dynamic Swirls 3 ... cpe flacc`. This batch exercises
-  the parsed `comp_1` shader fallback while keeping the manual list small.
+- The active rotation now returns three video-echo/feedback-bearing bundled
+  Cream of the Crop files: `cope - drove through ghosts to get here`, `ORB -
+  The Deep Blue`, and `Halfbreak - Noise-volume Negative`. This batch exercises
+  parsed echo zoom/alpha and feedback-oriented settings while keeping the
+  manual list small.
 - A catalog search found no bundled presets with exact `per_vertex_*` keys, so
   vertex-equation coverage remains limited to the built-in deterministic
   fixtures rather than being mislabeled as catalog validation.
