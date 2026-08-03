@@ -171,7 +171,8 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float waveScale = clamp(uniforms.wave.y, 0.1, 4.0);
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
-    float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0) * advancedFeatures;
     float pixelEquationValue = pixelEquation.sample(frameSampler, in.uv).r;
     int styleMode = int(clamp(floor(uniforms.style.x + 0.5), 0.0, 4.0));
     float ringFrequency = max(uniforms.pattern.x, 1.0);
@@ -808,12 +809,13 @@ fragment float4 projectmd_waveform_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
     int waveMode = int(clamp(floor(uniforms.effects2.w + 0.5), 0.0, 7.0));
     float spectrumMode = clamp(uniforms.options.w, 0.0, 1.0);
     float bandEnergy = bass * 0.45 + mid * 0.35 + treble * 0.20;
     float spectrumGain = mix(1.0, 0.62 + bandEnergy * 1.35, spectrumMode);
     float waveSmoothing = clamp(uniforms.modulation.w, 0.0, 1.0);
-    float waveCodeEnabled = clamp(uniforms.wavecode.x, 0.0, 1.0);
+    float waveCodeEnabled = clamp(uniforms.wavecode.x, 0.0, 1.0) * advancedFeatures;
     float waveCodeScaling = clamp(uniforms.wavecode.y, 0.0, 4.0);
     float waveCodeSmoothing = clamp(uniforms.wavecode.z, 0.0, 1.0);
     float waveCodeAlpha = clamp(uniforms.wavecodePosition.x, 0.0, 1.0);
@@ -955,7 +957,7 @@ fragment float4 projectmd_waveform_fragment(
     float amount = clamp(alpha, 0.0, 1.0);
     float3 composited = mix(base, layeredAccent, amount);
     float3 additive = base + layeredAccent * amount;
-    float shapeEnabled = clamp(uniforms.shapeCode.x, 0.0, 1.0);
+    float shapeEnabled = clamp(uniforms.shapeCode.x, 0.0, 1.0) * advancedFeatures;
     float shapeCodeAlpha = clamp(uniforms.shapeCodeColor.a, 0.0, 1.0);
     float shapeSides = clamp(uniforms.shapeCode.y, 3.0, 32.0);
     float2 shapeCenter = uniforms.shapeCode.zw;
@@ -984,7 +986,7 @@ fragment float4 projectmd_waveform_fragment(
     float3 shapeComposite = composited + shapeColor * shapeAmount;
     composited = mix(composited, shapeComposite, shapeEnabled);
     additive += shapeColor * shapeAmount;
-    float shape1Enabled = clamp(uniforms.shapeCode1.x, 0.0, 1.0);
+    float shape1Enabled = clamp(uniforms.shapeCode1.x, 0.0, 1.0) * advancedFeatures;
     float shape1Alpha = clamp(uniforms.shapeCode1Color.a, 0.0, 1.0);
     float shape1Sides = clamp(uniforms.shapeCode1.y, 3.0, 32.0);
     float2 shape1Point = in.uv - uniforms.shapeCode1.zw;
@@ -1045,7 +1047,7 @@ fragment float4 projectmd_waveform_fragment(
         float textureEquation = pixelEquation.sample(frameSampler, in.uv).r;
         textureUV += float2(textureEquation, -textureEquation)
             * (0.010 + clamp(uniforms.advanced.z, 0.0, 1.0) * 0.028)
-            * (0.55 + mid * 0.45);
+            * (0.55 + mid * 0.45) * advancedFeatures;
         if (uniforms.specials.w > 0.5) {
             textureUV = fract(textureUV);
         } else {

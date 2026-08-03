@@ -748,6 +748,7 @@ struct ContentView: View {
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
     @AppStorage("projectmd.textureIntensity") private var textureIntensity = 1.0
+    @AppStorage("projectmd.advancedFeaturesEnabled") private var advancedFeaturesEnabled = true
     @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
     @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
@@ -885,6 +886,7 @@ struct ContentView: View {
                     renderQuality: renderQuality,
                     textureURL: selectedTextureURL,
                     textureIntensity: Float(textureIntensity),
+                    advancedFeaturesEnabled: advancedFeaturesEnabled,
                     renderStats: renderStats
                 )
                     .frame(height: 220)
@@ -915,6 +917,11 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .accessibilityLabel("Preset capabilities: \(activePreset.capabilitySummary)")
+            Toggle("Advanced MilkDrop features", isOn: $advancedFeaturesEnabled)
+                .accessibilityHint("Turn off to compare the same preset against its baseline rendering")
+            Text(advancedFeaturesEnabled ? "A/B mode: translated features enabled" : "A/B mode: baseline rendering")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
 
             HStack(spacing: 6) {
                 Button {
@@ -1361,6 +1368,7 @@ struct MetalVisualizerView: UIViewRepresentable {
     let renderQuality: ProjectMDRenderQuality
     let textureURL: URL?
     let textureIntensity: Float
+    let advancedFeaturesEnabled: Bool
     let renderStats: ProjectMDRenderStats
 
     func makeCoordinator() -> MetalPreviewRenderer {
@@ -1374,6 +1382,7 @@ struct MetalVisualizerView: UIViewRepresentable {
         renderer.frameRate = frameRate.rawValue
         renderer.updateTextureURL(textureURL)
         renderer.textureIntensity = textureIntensity
+        renderer.advancedFeaturesEnabled = advancedFeaturesEnabled
         return renderer
     }
 
@@ -1393,6 +1402,7 @@ struct MetalVisualizerView: UIViewRepresentable {
         context.coordinator.updatePreset(preset)
         context.coordinator.updateTextureURL(textureURL)
         context.coordinator.textureIntensity = textureIntensity
+        context.coordinator.advancedFeaturesEnabled = advancedFeaturesEnabled
         context.coordinator.useMilkdropSubset = useMilkdropSubset
         context.coordinator.audioOnly = audioOnly
         context.coordinator.frameRate = frameRate.rawValue
@@ -1456,6 +1466,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     var audioOnly = false
     var frameRate = 60
     var textureIntensity: Float = 1
+    var advancedFeaturesEnabled = true
     private var subsetTransition: Float = 0
     private var lastFrameTime = CACurrentMediaTime()
     private var estimatedDroppedFrames = 0
@@ -1682,10 +1693,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let pulse = max(animatedPulse, audioPulse)
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]
-        let animatedPreset = preset.animated(
-            time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel,
-            registers: &frameRegisters
-        )
+        let animatedPreset = advancedFeaturesEnabled
+            ? preset.animated(
+                time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel,
+                registers: &frameRegisters
+            )
+            : preset
         var fallbackUniforms = animatedPreset.frameUniforms(
             time: Float(phase), pulse: Float(pulse),
             aspect: Float(view.drawableSize.width / max(view.drawableSize.height, 1))
@@ -1709,7 +1722,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         milkdropUniforms.textureInput = SIMD4<Float>(
             userTexture == nil ? 0 : 1,
             min(max(textureIntensity, 0), 1),
-            0, 0
+            advancedFeaturesEnabled ? 1 : 0, 0
         )
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5

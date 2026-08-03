@@ -871,6 +871,11 @@ actually integrated.
   per-vertex equations, animated shapes, wavecode, compositing shader mode,
   and pixel warp. This provides a direct before/after reference while cycling
   complex presets.
+- A/B feature comparison: **Advanced MilkDrop features** is a persisted toggle.
+  Turning it off bypasses per-frame animation equations and gates translated
+  per-pixel warp, wavecode, and animated shape layers while keeping the same
+  preset family and baseline scalar rendering. The UI labels the active mode
+  so complex presets can be compared directly without changing selections.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
