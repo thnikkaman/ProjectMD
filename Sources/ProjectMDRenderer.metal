@@ -992,8 +992,24 @@ fragment float4 projectmd_waveform_fragment(
     additive = base + layeredAccent * dottedAmount;
     float3 finalColor = mix(composited, additive, clamp(uniforms.options.x, 0.0, 1.0));
     if (uniforms.textureInput.x > 0.5) {
-        float2 textureUV = fract(in.uv + float2(uniforms.timeAudio.x * 0.012,
-            sin(uniforms.timeAudio.x * 0.35) * 0.018));
+        float2 texturePoint = in.uv - 0.5;
+        float textureAngle = uniforms.motion.y * 0.22
+            + uniforms.timeAudio.x * 0.08;
+        float textureCosine = cos(textureAngle);
+        float textureSine = sin(textureAngle);
+        texturePoint = float2(
+            texturePoint.x * textureCosine - texturePoint.y * textureSine,
+            texturePoint.x * textureSine + texturePoint.y * textureCosine
+        );
+        float textureScale = max(0.68, uniforms.motion.x * 0.72);
+        float2 textureUV = texturePoint / textureScale + 0.5
+            + float2(uniforms.timeAudio.x * 0.012,
+                sin(uniforms.timeAudio.x * 0.35) * 0.018);
+        if (uniforms.specials.w > 0.5) {
+            textureUV = fract(textureUV);
+        } else {
+            textureUV = clamp(textureUV, 0.0, 1.0);
+        }
         float3 importedTexture = userTexture.sample(frameSampler, textureUV).rgb;
         // Lift low-light source pixels without flattening the image's hue.
         float3 textureSignal = pow(clamp(importedTexture, 0.0, 1.0),

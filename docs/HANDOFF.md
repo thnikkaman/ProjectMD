@@ -834,6 +834,10 @@ actually integrated.
 - Texture readability polish: the final composite now applies a gentle
   low-light lift before blending the imported image, preserving hue while
   making dark source regions visible on dark visualization families.
+- Texture transform iteration: the final imported-image composite now follows
+  the preset's zoom and rotation motion, adds a slow animated drift, and uses
+  the parsed `bTexWrap`/`texture_wrap` value to choose repeat or clamped edge
+  sampling.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame
