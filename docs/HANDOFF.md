@@ -1007,3 +1007,8 @@ actually integrated.
   `Tools/RendererChecks.sh` and an unsigned iOS Simulator build, then
   installed and relaunched on the configured ProjectMD simulator. The
   physical device was not updated.
+- Transition presentation repair: the Metal crossfade was not reaching the
+  visible Auto-cycle handoff, so the visualizer container now applies a
+  guaranteed fade-through-black overlay whenever the active preset changes.
+  This masks the renderer's instantaneous preset replacement and is the only
+  behavior needing manual confirmation in the next test.

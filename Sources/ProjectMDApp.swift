@@ -743,6 +743,8 @@ struct ContentView: View {
     @State private var importedPreset: ProjectMDPreset?
     @State private var importedPresetName: String?
     @State private var presetChoices: [ProjectMDPresetChoice] = []
+    @State private var presetTransitionOpacity = 0.0
+    @State private var presetTransitionGeneration = 0
     @State private var loopSelectedFile = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.id
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
@@ -819,6 +821,20 @@ struct ContentView: View {
         selectedPresetRawValue = next.id
     }
 
+    private func animatePresetTransition() {
+        presetTransitionGeneration += 1
+        let generation = presetTransitionGeneration
+        withAnimation(.easeOut(duration: 0.12)) {
+            presetTransitionOpacity = 1
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            guard generation == presetTransitionGeneration else { return }
+            withAnimation(.easeIn(duration: 0.9)) {
+                presetTransitionOpacity = 0
+            }
+        }
+    }
+
     private func movePreset(by offset: Int) {
         guard importedPreset == nil,
               let next = wrappedPreset(in: presetChoices, from: selectedPresetRawValue, offset: offset) else { return }
@@ -885,8 +901,15 @@ struct ContentView: View {
                     renderStats: renderStats,
                     levelProvider: model.pcmAdapter
                 )
+
+                Color.black
+                    .opacity(presetTransitionOpacity)
+                    .allowsHitTesting(false)
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
+            .onChange(of: activePreset.identifier) { _, _ in
+                animatePresetTransition()
+            }
 
             Toggle("Latest MilkDrop features", isOn: $advancedFeaturesEnabled)
                 .accessibilityHint("Turn off to compare the current test preset against its baseline rendering")
