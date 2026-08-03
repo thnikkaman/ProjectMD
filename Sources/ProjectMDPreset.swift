@@ -71,6 +71,7 @@ struct ProjectMDPreset {
     let waveCode2Enabled: Float
     let waveCode2Scaling: Float
     let waveCode2Smoothing: Float
+    let waveCode2Additive: Float
     let waveCodeRed: Float
     let waveCodeGreen: Float
     let waveCodeBlue: Float
@@ -194,6 +195,7 @@ struct ProjectMDPreset {
         waveCode2Enabled: Float = 0,
         waveCode2Scaling: Float = 1,
         waveCode2Smoothing: Float = 0,
+        waveCode2Additive: Float = 0,
         waveCodeRed: Float = 1,
         waveCodeGreen: Float = 1,
         waveCodeBlue: Float = 1,
@@ -285,6 +287,7 @@ struct ProjectMDPreset {
         self.waveCode2Enabled = waveCode2Enabled
         self.waveCode2Scaling = waveCode2Scaling
         self.waveCode2Smoothing = waveCode2Smoothing
+        self.waveCode2Additive = waveCode2Additive
         self.waveCodeRed = waveCodeRed
         self.waveCodeGreen = waveCodeGreen
         self.waveCodeBlue = waveCodeBlue
@@ -435,6 +438,7 @@ struct ProjectMDPreset {
         waveCode2Enabled = flag(fallback.waveCode2Enabled, "wavecode_2_enabled")
         waveCode2Scaling = min(max(aliasedNumber(fallback.waveCode2Scaling, "wavecode_2_scaling"), 0), 4)
         waveCode2Smoothing = min(max(aliasedNumber(fallback.waveCode2Smoothing, "wavecode_2_smoothing"), 0), 1)
+        waveCode2Additive = flag(fallback.waveCode2Additive, "wavecode_2_bAdditive")
         waveCodeRed = min(max(aliasedNumber(fallback.waveCodeRed, "wavecode_0_r", "wavecode_r"), 0), 1)
         waveCodeGreen = min(max(aliasedNumber(fallback.waveCodeGreen, "wavecode_0_g", "wavecode_g"), 0), 1)
         waveCodeBlue = min(max(aliasedNumber(fallback.waveCodeBlue, "wavecode_0_b", "wavecode_b"), 0), 1)
@@ -1587,7 +1591,7 @@ struct ProjectMDPreset {
             , geometry: SIMD4<Float>(scaleX, scaleY, warpScale, gammaAdjustment)
             , wavecode: SIMD4<Float>(waveCodeEnabled, waveCodeScaling, waveCodeSmoothing, waveCodeMode)
             , wavecode1: SIMD4<Float>(waveCode1Enabled, waveCode1Scaling, waveCode1Smoothing, waveCodeSamples)
-            , wavecode2: SIMD4<Float>(waveCode2Enabled, waveCode2Scaling, waveCode2Smoothing, 0)
+            , wavecode2: SIMD4<Float>(waveCode2Enabled, waveCode2Scaling, waveCode2Smoothing, waveCode2Additive)
             , wavecodeColor: SIMD4<Float>(waveCodeRed, waveCodeGreen, waveCodeBlue, 1)
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
             , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)

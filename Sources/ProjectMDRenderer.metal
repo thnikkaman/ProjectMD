@@ -882,7 +882,11 @@ fragment float4 projectmd_waveform_fragment(
     float smoothWaveCode2 = 0.5 + 0.5 * sin(angle * 31.0 + waveCode2Phase
         + uniforms.timeAudio.x * 4.1 + cos(angle * 11.0) * (bass * 6.0 + mid * 3.0));
     waveCode2Layer = mix(waveCode2Layer, smoothWaveCode2 * waveCode2Scaling, waveCode2Smoothing);
-    waveform += waveCode2Layer * waveCode2Enabled * 0.22;
+    float waveCode2Amplitude = waveCode2Layer * waveCode2Enabled;
+    waveform = mix(waveform, max(waveform, waveCode2Amplitude),
+        (1.0 - clamp(uniforms.wavecode2.w, 0.0, 1.0)) * 0.34);
+    waveform += waveCode2Amplitude
+        * (0.22 + clamp(uniforms.wavecode2.w, 0.0, 1.0) * 0.34);
     if (waveMode == 1) {
         waveform = abs(sin(angle * 36.0 + uniforms.timeAudio.x * 3.0
             + length(centered) * 18.0 * mid)) * modulatedScale * spectrumGain;
