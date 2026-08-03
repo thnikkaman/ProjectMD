@@ -11,9 +11,9 @@ enum ProjectMDPresetCatalog {
     // work belong in the manual test rotation. Add the smallest necessary
     // set for each feature patch; do not grow this into a browsing catalog.
     private static let focusedRelativePaths: Set<String> = [
-        "Dancer/Lasers/320.milk",
-        "Reaction/Maze/suksma - sac of sac.milk",
-        "Reaction/Rorschach/suksma - robert rich am fireflies.milk",
+        "Dancer/Serpent/milfography designator trough nz+2.milk",
+        "Reaction/Liquid Blobby/EVET - Responsive Acid Iris.milk",
+        "Sparkle/Glimmer Mirror/121.milk",
     ]
 
     private final class PresetBox: NSObject {
