@@ -1703,7 +1703,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         )
         let waveformSamplesTexture = updateWaveformSamplesTexture(
             device: view.device!, preset: animatedPreset, time: Float(phase),
-            bass: bassLevel, mid: midLevel, treble: trebleLevel
+            bass: bassLevel, mid: midLevel, treble: trebleLevel,
+            advancedFeaturesEnabled: advancedFeaturesEnabled
         )
         let stereoWaveformTexture = updateStereoWaveformTexture(device: view.device!)
         let waveformHistoryTexture = updateWaveformHistoryTexture(device: view.device!)
@@ -1907,7 +1908,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         time: Float,
         bass: Float,
         mid: Float,
-        treble: Float
+        treble: Float,
+        advancedFeaturesEnabled: Bool
     ) -> MTLTexture {
         let sampleCount = 128
         if waveformSamplesTexture == nil {
@@ -1932,9 +1934,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 "n": Float(sampleCount), "sample": samples[index],
                 "phase": phase, "ang": phase, "r": abs(x), "d": abs(x)
             ]
-            let equationValue = preset.vertexEquations.reduce(Float(0)) {
-                $0 + $1.expression.evaluate(variables: variables, fields: [:])
-            }
+            let equationValue = advancedFeaturesEnabled
+                ? preset.vertexEquations.reduce(Float(0)) {
+                    $0 + $1.expression.evaluate(variables: variables, fields: [:])
+                }
+                : 0
             values[index] = min(max(samples[index] * 3.0 + equationValue, -1), 1)
         }
         waveformSamplesTexture?.replace(

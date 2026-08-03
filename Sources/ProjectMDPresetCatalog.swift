@@ -48,7 +48,19 @@ enum ProjectMDPresetCatalog {
             let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
             return focusedRelativePaths.contains(relativePath)
         }
-        return focused
+        // The active rotation is intentionally limited to the two presets
+        // required for the current vertex/equation patch. The downloaded
+        // choices above remain available to future feature-specific rotations.
+        return [
+            ProjectMDPresetChoice(
+                id: "projectmd.advanced-equations", displayName: "Advanced Equations",
+                fallback: .advancedEquations
+            ),
+            ProjectMDPresetChoice(
+                id: "projectmd.equation-motion", displayName: "Equation Motion",
+                fallback: .equationMotion
+            )
+        ]
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {
