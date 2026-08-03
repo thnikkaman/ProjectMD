@@ -854,6 +854,10 @@ actually integrated.
   shapecode layers can sample it inside their bounded polygons. The image uses
   the preset wrap/clamp mode and a slow counter-motion per layer, while the
   existing fill and border controls remain in effect when no texture is loaded.
+- Texture removal control: the texture row now includes **Remove texture**.
+  It clears the persisted selection, deletes only the app-owned copy under
+  `Application Support/ImportedTextures`, and returns the renderer to its
+  procedural fallback without deleting the user's source file.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

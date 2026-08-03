@@ -971,6 +971,14 @@ struct ContentView: View {
                 }
                 .buttonStyle(.bordered)
 
+                Button {
+                    removeImportedTexture()
+                } label: {
+                    Label("Remove texture", systemImage: "photo.badge.minus")
+                }
+                .buttonStyle(.bordered)
+                .disabled(selectedTextureURL == nil)
+
                 Text(selectedTextureURL?.lastPathComponent ?? "Procedural fallback")
                     .font(.caption)
                     .lineLimit(1)
@@ -1231,6 +1239,27 @@ struct ContentView: View {
             selectedTextureURL = nil
             importedTextureStoredPath = ""
         }
+    }
+
+    private func removeImportedTexture() {
+        if let textureURL = selectedTextureURL,
+           let applicationSupport = FileManager.default.urls(
+               for: .applicationSupportDirectory,
+               in: .userDomainMask
+           ).first {
+            let importedDirectory = applicationSupport
+                .appendingPathComponent("ImportedTextures", isDirectory: true)
+                .standardizedFileURL
+            let texturePath = textureURL.standardizedFileURL.path
+            let directoryPath = importedDirectory.path.hasSuffix("/")
+                ? importedDirectory.path
+                : importedDirectory.path + "/"
+            if texturePath.hasPrefix(directoryPath) {
+                try? FileManager.default.removeItem(at: textureURL)
+            }
+        }
+        selectedTextureURL = nil
+        importedTextureStoredPath = ""
     }
 }
 
