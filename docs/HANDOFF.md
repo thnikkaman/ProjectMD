@@ -902,10 +902,11 @@ actually integrated.
   different geometry.
 - Manual test rotation rule: keep only the smallest built-in preset set needed
   for the current renderer patch. The full downloaded catalog remains bundled,
-  but the active rotation is currently three wave-mode cases: Future Engines
-  Mess for wave mode 1, EVET Targus for wave mode 5, and Twinkling En Masse
-  Wagon for wave mode 7. Other presets remain in source but are not loaded
-  unless a feature-specific patch needs them.
+  but the active rotation is currently three equation/shader cases: ORB
+  Ethereal Plain for per-frame and per-pixel equations, Crystal Ball Magical
+  Reaction for dense pixel equations and shape animation, and Waltra
+  Monocromania for compositing-shader fallback behavior. Other presets remain
+  in source but are not loaded unless a feature-specific patch needs them.
   The `Latest MilkDrop features` A/B toggle is the single switch for the newest
   feature set added by each renderer patch; every new advanced shader path must
   be gated through that switch.
@@ -929,6 +930,10 @@ actually integrated.
   thick, additive, and spectrum waveform options, now follow the `Latest
   MilkDrop features` switch. The active test rotation uses one preset for each
   of those wave-mode families.
+- Equation/shader A/B gate: per-pixel feedback deformation and translated
+  compositing-shader fallback now follow the `Latest MilkDrop features` switch;
+  the equation-heavy test rotation contains only presets that declare those
+  paths.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

@@ -67,7 +67,7 @@ inline float3 projectmd_apply_effects(
     brightenAmount *= advancedFeatures;
     darkenAmount *= advancedFeatures;
     float gamma = clamp(uniforms.geometry.w, 0.5, 2.5);
-    float shaderMode = clamp(uniforms.advanced.w, 0.0, 2.0);
+    float shaderMode = clamp(uniforms.advanced.w, 0.0, 2.0) * advancedFeatures;
     processed = mix(processed, 1.0 - processed, invertAmount);
     processed = mix(processed, abs(processed * 2.0 - 1.0), solarizeAmount);
     processed = mix(processed, min(processed * 1.38 + 0.04, 1.0), brightenAmount);
@@ -238,7 +238,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     sampleUV += float2(sin(sampleUV.y * 18.0 + time * 1.7),
         cos(sampleUV.x * 16.0 - time * 1.2)) * perPixelWarp * (0.006 + bass * 0.012);
     sampleUV += float2(pixelEquationValue, -pixelEquationValue)
-        * (0.012 + perPixelWarp * 0.026);
+        * (0.012 * advancedFeatures + perPixelWarp * 0.026);
     sampleUV = mix(sampleUV, fract(sampleUV), clamp(uniforms.specials.w, 0.0, 1.0));
     float mirrorAmount = clamp(uniforms.effects2.y, 0.0, 1.0) * advancedFeatures;
     float2 mirroredSampleUV = float2(abs(sampleUV.x * 2.0 - 1.0), sampleUV.y);
