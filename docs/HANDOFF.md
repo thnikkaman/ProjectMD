@@ -966,6 +966,11 @@ actually integrated.
 - Depth Mesh is now the final focused renderer-family test. Its mesh edge,
   face, and depth detail are gated by the same switch, and the active rotation
   contains only Depth Mesh for this manual A/B check.
+- The active rotation now returns three real bundled Cream of the Crop files:
+  ORB Ethereal Plain, Crystal Ball Magical Reaction, and Monocromania. This
+  keeps the list small while validating catalog discovery, parsing, stable
+  preset identity, and the supported scalar/equation subset after the family
+  pipelines were verified.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

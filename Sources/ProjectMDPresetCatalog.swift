@@ -48,22 +48,10 @@ enum ProjectMDPresetCatalog {
             let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
             return focusedRelativePaths.contains(relativePath)
         }
-        // The active rotation is intentionally limited to the presets required
-        // for the current renderer-family patch. The downloaded choices above
-        // remain available to future feature-specific rotations.
-        return [
-            ProjectMDPresetChoice(
-                id: "projectmd.kaleidoscope", displayName: "Kaleidoscope",
-                fallback: .kaleidoscope
-            ),
-            ProjectMDPresetChoice(
-                id: "projectmd.ribbon-field", displayName: "Ribbon Field",
-                fallback: .ribbonField
-            ),
-            ProjectMDPresetChoice(
-                id: "projectmd.starfield", displayName: "Starfield",
-                fallback: .starfield
-            ),
+        // Keep the manual rotation small while exercising real downloaded
+        // metadata and supported MilkDrop scalar fields. The full catalog
+        // remains bundled for future feature-specific rotations.
+        return focused.count == 3 ? focused : [
             ProjectMDPresetChoice(
                 id: "projectmd.depth-mesh", displayName: "Depth Mesh",
                 fallback: .depthMesh
