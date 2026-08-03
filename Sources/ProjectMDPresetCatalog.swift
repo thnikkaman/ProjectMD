@@ -53,16 +53,16 @@ enum ProjectMDPresetCatalog {
         // choices above remain available to future feature-specific rotations.
         return [
             ProjectMDPresetChoice(
-                id: "projectmd.depth-tunnel", displayName: "Depth Tunnel",
-                fallback: .depthTunnel
+                id: "projectmd.particle-field", displayName: "Particle Field",
+                fallback: .particleField
             ),
             ProjectMDPresetChoice(
-                id: "projectmd.primitive-mesh", displayName: "Primitive Mesh",
-                fallback: .primitiveMesh
+                id: "projectmd.vector-wave", displayName: "Vector Wave",
+                fallback: .vectorWave
             ),
             ProjectMDPresetChoice(
-                id: "projectmd.volumetric-depth", displayName: "Volumetric Depth",
-                fallback: .volumetricDepth
+                id: "projectmd.plasma-field", displayName: "Plasma Field",
+                fallback: .plasmaField
             )
         ]
     }

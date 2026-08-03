@@ -902,8 +902,8 @@ actually integrated.
   different geometry.
 - Manual test rotation rule: keep only the smallest built-in preset set needed
   for the current renderer patch. The full downloaded catalog remains bundled,
-  but the active rotation is currently three distinct 3D-family cases: Depth
-  Tunnel, Primitive Mesh, and Volumetric Depth. Downloaded and equation
+  but the active rotation is currently three distinct family cases: Particle
+  Field, Vector Wave, and Plasma Field. Downloaded, equation, and depth
   presets remain in source but are not loaded unless a feature-specific patch
   needs them.
   The `Latest MilkDrop features` A/B toggle is the single switch for the newest
@@ -950,6 +950,9 @@ actually integrated.
   now scale their native geometry through `Latest MilkDrop features`, retaining
   a restrained family baseline when disabled and visibly strengthening the
   advanced depth/mesh detail when enabled.
+- Particle/vector/plasma A/B gate: Particle Field, Vector Wave, and Plasma
+  Field now scale their native particle, line, and plasma detail through the
+  same switch. These three families are the next focused test rotation.
 - Exact continuation point: manually press Start and confirm the selected image
   is visible on presets 1, 7, 18, and 25, then remove the image and confirm the
   procedural rendering returns. Also test catalog wraparound, scalar/per-frame

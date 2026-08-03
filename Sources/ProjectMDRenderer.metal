@@ -423,6 +423,8 @@ fragment float4 projectmd_plasma_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -448,7 +450,8 @@ fragment float4 projectmd_plasma_fragment(
         0.08 + (1.0 - contour) * 0.40 + mid * 0.20,
         0.22 + field * 0.10 + bass * 0.30);
     float3 feedback = previousFrame.sample(frameSampler, in.uv).rgb * 0.16;
-    return float4(projectmd_apply_effects(min(feedback + plasmaColor * (0.42 + field * 0.08), 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(feedback + plasmaColor
+        * (0.22 + field * 0.04 + familyFeatureStrength * 0.38), 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_vector_fragment(
@@ -462,6 +465,8 @@ fragment float4 projectmd_vector_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -505,7 +510,7 @@ fragment float4 projectmd_vector_fragment(
             * step(abs(centered.y - 0.40), barLevel);
         lines += barMask * float3(0.20 + treble * 0.32, 0.42 + mid * 0.32, 0.58 + bass * 0.3);
     }
-    return float4(projectmd_apply_effects(min(base + lines, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(base + lines * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_primitives_fragment(
@@ -638,6 +643,8 @@ fragment float4 projectmd_particle_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
     float stereoDifference = stereoWaveform.sample(frameSampler, in.uv).r
         - stereoWaveform.sample(frameSampler, in.uv).g;
@@ -674,7 +681,8 @@ fragment float4 projectmd_particle_fragment(
     float core = exp(-dot(centered, centered) / (0.018 + bass * 0.025));
     particles += core * float3(0.22 + treble * 0.3,
         0.15 + mid * 0.25, 0.28 + bass * 0.35);
-    return float4(projectmd_apply_effects(min(trails + particles, 1.0), uniforms), 1.0);
+    return float4(projectmd_apply_effects(min(trails * 0.55
+        + particles * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
 fragment float4 projectmd_kaleidoscope_fragment(
