@@ -980,3 +980,10 @@ actually integrated.
   motion, and MP3/FLAC playback with
   Audio Diagnostic Mode enabled. Keep ProjectMD standalone until this behavior
   is proven; do not modify Resonance as part of this iteration.
+- Latest verified simulator state: commit `05126a9` is installed and relaunched
+  with the focused rotation `milfography designator trough nz+2`, `EVET -
+  Responsive Acid Iris`, and `121`. The user confirmed this rotation works.
+  Renderer checks and the unsigned iOS Simulator build passed before install;
+  the default Holobiont FLAC was restored to simulator app data. The next
+  session should continue by selecting the next three catalog families, keeping
+  the active list at three and preserving the Latest MilkDrop A/B rule.
