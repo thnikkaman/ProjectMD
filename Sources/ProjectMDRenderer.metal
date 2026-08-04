@@ -934,7 +934,9 @@ fragment float4 projectmd_wavecode_feature_fragment(
             float samplePosition = 0.5 + 0.5 * sin(armAngle);
             float sample = waveformSamples.sample(frameSampler, float2(samplePosition, 0.5)).r;
             float spiral = 0.16
-                + 0.12 * sin(armAngle * 1.7 - time * 0.85)
+                // Integer angular harmonics meet exactly at the atan2 seam;
+                // fractional harmonics leave a visible radial discontinuity.
+                + 0.12 * sin(armAngle * 2.0 - time * 0.85)
                 + sample * (0.16 + bass * 0.14);
             float line = smoothstep(0.040 + treble * 0.012, 0.0, abs(radius - spiral));
             color += line * float3(0.08 + bass * 0.32, 0.34 + mid * 0.50, 0.68 + treble * 0.30);

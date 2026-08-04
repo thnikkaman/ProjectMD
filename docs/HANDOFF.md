@@ -1180,6 +1180,9 @@ actually integrated.
 - Dual Wavecode's next visual check exposed a horizontal seam at the polar
   wrap boundary. Its waveform lookup now uses a continuous circular mapping,
   removing the hard texture-coordinate discontinuity.
+- The seam persisted because the spiral itself used a fractional angular
+  harmonic. That harmonic now uses an integer frequency so both sides of the
+  `atan2` boundary meet continuously.
 - `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running
