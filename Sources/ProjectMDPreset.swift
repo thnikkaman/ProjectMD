@@ -1349,6 +1349,26 @@ struct ProjectMDPreset {
         echoZoom: 1.12
     )
 
+    static let liquidRibbon = ProjectMDPreset(
+        identifier: "projectmd.liquid-ribbon",
+        displayName: "Liquid Ribbon",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.14,
+        decay: 0.965,
+        warp: 0.018,
+        ringFrequency: 12.0,
+        ringSpeed: 0.8,
+        orbitFrequency: 4.0,
+        orbitSpeed: -1.2,
+        tint: SIMD4<Float>(0.03, 0.08, 0.16, 1.0),
+        waveAlpha: 0.32,
+        waveScale: 1.18,
+        styleMode: 20.0,
+        echoAlpha: 0.32,
+        echoZoom: 1.03
+    )
+
     static let vortexGeometry = ProjectMDPreset(
         identifier: "projectmd.vortex-geometry",
         displayName: "Vortex Geometry",

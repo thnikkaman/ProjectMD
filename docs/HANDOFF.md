@@ -1195,6 +1195,15 @@ actually integrated.
   must meet continuously at the `atan2` boundary. Use continuous circular
   sampling and integer angular harmonics; do not introduce fractional angular
   harmonics into wrapped polar fields.
+
+## Latest implementation — 2026-08-03 (Liquid Ribbon)
+
+- The next test batch replaces the prior five-item repair picker with one new
+  **Liquid Ribbon** fixture. It uses a dedicated Metal family with seven broad
+  audio-reactive ribbons, moving vortex drift, spectrum shimmer, and feedback
+  trails; it is not a renamed existing Ribbon Field.
+- Only Liquid Ribbon is exposed in this build so its colors, shape flow, and
+  motion can be judged without older approved families mixed in.
 - `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running

@@ -21,11 +21,7 @@ enum ProjectMDPresetCatalog {
 
     static func choices() -> [ProjectMDPresetChoice] {
         let featureFixtures = [
-            ProjectMDPresetChoice(id: "projectmd.wavecode-layer", displayName: "Wavecode Layer", fallback: .wavecodeLayer),
-            ProjectMDPresetChoice(id: "projectmd.dual-wavecode", displayName: "Dual Wavecode", fallback: .dualWavecode),
-            ProjectMDPresetChoice(id: "projectmd.triple-wavecode", displayName: "Triple Wavecode", fallback: .tripleWavecode),
-            ProjectMDPresetChoice(id: "projectmd.equation-motion", displayName: "Equation Motion", fallback: .equationMotion),
-            ProjectMDPresetChoice(id: "projectmd.tunnel-geometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry)
+            ProjectMDPresetChoice(id: "projectmd.liquid-ribbon", displayName: "Liquid Ribbon", fallback: .liquidRibbon)
         ]
         // Keep test builds focused on the features currently under review.
         // The complete bundled human catalog remains parsed/importable through

@@ -893,6 +893,49 @@ fragment float4 projectmd_depth_mesh_fragment(
     return float4(projectmd_apply_effects(min(feedback + color * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
+// A new liquid ribbon family: broad audio-reactive bands flow through the
+// frame, twist around a moving vortex, and leave colored feedback trails.
+fragment float4 projectmd_liquid_ribbon_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> waveformSamples [[texture(1)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 p = (in.uv - 0.5) * float2(1.0, 0.62);
+    float2 vortex = float2(sin(time * 0.23), cos(time * 0.19)) * (0.05 + bass * 0.08);
+    p -= vortex;
+    float radius = length(p);
+    float angle = atan2(p.y, p.x);
+    float3 previous = previousFrame.sample(frameSampler, fract(in.uv + vortex * 0.018)).rgb * 0.46;
+    float3 bands = float3(0.0);
+    for (int ribbon = 0; ribbon < 7; ribbon++) {
+        float index = float(ribbon);
+        float phase = time * (0.42 + index * 0.035) + index * 0.91;
+        float samplePosition = 0.5 + 0.5 * sin(angle * (1.0 + fmod(index, 3.0)) + phase * 0.17);
+        float sample = waveformSamples.sample(frameSampler, float2(samplePosition, 0.5)).r;
+        float wave = sin(p.x * (4.0 + index * 0.8) + phase + sample * 2.4);
+        float targetY = (index - 3.0) * 0.105 + wave * (0.045 + mid * 0.06)
+            + sin(radius * 8.0 - phase * 0.8) * (0.018 + bass * 0.035);
+        float line = smoothstep(0.026 + treble * 0.014, 0.0, abs(p.y - targetY));
+        float glow = smoothstep(0.11, 0.0, abs(p.y - targetY));
+        float3 ribbonColor = float3(
+            0.10 + sin(index + time * 0.3) * 0.10 + treble * 0.34,
+            0.18 + mid * 0.46 + index * 0.018,
+            0.36 + bass * 0.52 + cos(index + time * 0.2) * 0.08);
+        bands += ribbonColor * (line * 0.82 + glow * 0.11);
+    }
+    float liquid = 0.5 + 0.5 * sin(radius * (18.0 + bass * 12.0)
+        - angle * (3.0 + mid * 2.0) - time * (1.1 + treble * 1.8));
+    float spectrum = spectrumSamples.sample(frameSampler, float2(fract(radius * 1.4), 0.5)).r;
+    bands += liquid * (0.035 + spectrum * 0.12) * float3(0.16, 0.28, 0.48);
+    return float4(projectmd_apply_effects(min(previous + bands, 1.0), uniforms), 1.0);
+}
+
 // Dedicated visual treatments for the first wavecode/equation fixtures. These
 // are intentionally not another parameterized ring pass: each mode constructs
 // visible audio-reactive geometry from the waveform texture.
