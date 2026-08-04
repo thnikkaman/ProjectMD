@@ -1259,6 +1259,36 @@ actually integrated.
   distinct geometry and motion, then confirm styles 31–40 remain unchanged and
   working.
 
+## MilkDrop3 archive test batch — 2026-08-03
+
+- `/Users/brian/Downloads/milkdrop3.zip` contains 517 `.milk` presets and
+  dependent resource groups: 127 textures, 80 sprites, 30 shapes, 12 waves,
+  and 8 shader/include data files. The archive also contains `.milk2` files;
+  this first batch intentionally uses ten standard `.milk` files.
+- The simulator test build replaces the built-in fixture picker with ten
+  asset-backed archive presets: Escargot 006f, Sand Rose 3, Sand Rose 7 BLACK,
+  Early Universe Ring5, Glass Bead Game 004, Harmony of Colours rmx3, Space
+  Debris, My Little Forest, Stahlregen Sprite, and R194. The selected preset
+  files and all archive dependency groups are bundled under the local ignored
+  `Resources/Presets/MilkDrop3Test` test resource generated from the zip.
+- `Tools/PrepareMilkDrop3Test.sh` regenerates that local ignored resource folder
+  from the archive before building; the 58 MB extracted assets are deliberately
+  not committed to the repository.
+- The build passed `Tools/RendererChecks.sh` and unsigned Debug simulator
+  compilation, installed in place, and launched on the iPhone 17 Pro
+  simulator. The UI reports `Active: 1 of 10 · Escargot 006f`.
+- Important compatibility boundary: bundling the dependencies preserves them
+  for the test, but the current parser/renderer applies the supported scalar
+  and equation subset only. Custom sprite layers, textured shapes, arbitrary
+  image sampling, and custom `warp`/`comp` shader bodies are not yet rendered
+  automatically. This batch is therefore both a visual test and a direct way
+  to identify the next missing asset/render feature; do not call it full
+  MilkDrop3 compatibility.
+- Exact continuation point: cycle through all ten archive presets in the
+  simulator and record which produce distinct, usable visuals versus scalar
+  fallback, missing asset behavior, or shader/shape omissions. Then implement
+  asset reference resolution and the next renderer feature from that evidence.
+
 ## Follow-up repair — Wave Geometry overexposure — 2026-08-03
 
 - The desktop screenshot of style 4 confirmed that its grid geometry was

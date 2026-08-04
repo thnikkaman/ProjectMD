@@ -111,9 +111,9 @@ rg -q 'fractalPipeline' "$swift_source" && rg -q 'projectmd_fractal_bloom_fragme
   echo "fractal-bloom render-family pipeline contract is missing" >&2
   exit 1
 }
-rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && \
-  rg -q 'return featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
-  echo "focused feature-fixture rotation contract is missing" >&2
+rg -q 'humanFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && \
+  rg -q 'humanFixtures.compactMap' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+  echo "focused human-fixture rotation contract is missing" >&2
   exit 1
 }
 rg -q 'stepIndex < 16' "$metal_source" || {
@@ -156,12 +156,12 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.prism-cascade' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'MilkDrop2077\.034 The Escargot 006f' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "preset-selection contract is missing" >&2
     exit 1
 }
-rg -q 'return featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
-    echo "focused feature fixture catalog contract is missing" >&2
+rg -q 'humanFixtures.compactMap' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'MilkDrop3Test/presets' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
+    echo "focused asset-backed human fixture catalog contract is missing" >&2
     exit 1
 }
 rg -q 'pixelEquationCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'motionVectorCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'importedWaveMode' "$repo_root/Sources/ProjectMDPreset.swift" || {

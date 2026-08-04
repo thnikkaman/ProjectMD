@@ -20,26 +20,36 @@ enum ProjectMDPresetCatalog {
     private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
 
     static func choices() -> [ProjectMDPresetChoice] {
-        let featureFixtures = [
-            ProjectMDPresetChoice(id: "projectmd.concentric-feedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
-            ProjectMDPresetChoice(id: "projectmd.aurora-pulse", displayName: "Aurora Pulse", fallback: .auroraPulse),
-            ProjectMDPresetChoice(id: "projectmd.ember-spiral", displayName: "Ember Spiral", fallback: .emberSpiral),
-            ProjectMDPresetChoice(id: "projectmd.wave-geometry", displayName: "Wave Geometry", fallback: .waveGeometry),
-            ProjectMDPresetChoice(id: "projectmd.prism-cascade", displayName: "Prism Cascade", fallback: .prismCascade),
-            ProjectMDPresetChoice(id: "projectmd.electric-lace", displayName: "Electric Lace", fallback: .electricLace),
-            ProjectMDPresetChoice(id: "projectmd.orbit-garden", displayName: "Orbit Garden", fallback: .orbitGarden),
-            ProjectMDPresetChoice(id: "projectmd.wave-cathedral", displayName: "Wave Cathedral", fallback: .waveCathedral),
-            ProjectMDPresetChoice(id: "projectmd.chromatic-rain", displayName: "Chromatic Rain", fallback: .chromaticRain),
-            ProjectMDPresetChoice(id: "projectmd.fractal-foam", displayName: "Fractal Foam", fallback: .fractalFoam),
-            ProjectMDPresetChoice(id: "projectmd.magnetic-halo", displayName: "Magnetic Halo", fallback: .magneticHalo),
-            ProjectMDPresetChoice(id: "projectmd.velvet-storm", displayName: "Velvet Storm", fallback: .velvetStorm),
-            ProjectMDPresetChoice(id: "projectmd.pixel-nebula", displayName: "Pixel Nebula", fallback: .pixelNebula),
-            ProjectMDPresetChoice(id: "projectmd.solar-tides", displayName: "Solar Tides", fallback: .solarTides)
+        let humanFixtures: [(String, String)] = [
+            ("MilkDrop2077.034 The Escargot 006f", "Escargot 006f · wavecode + shapes"),
+            ("MilkDrop2077.040 Sand Rose 3", "Sand Rose 3 · sprite"),
+            ("MilkDrop2077.040 Sand Rose 7 BLACK", "Sand Rose 7 BLACK · sprite + shader"),
+            ("martin - the early universe - Milkdrop2077 ring5", "Early Universe Ring5 · sprite"),
+            ("MilkDrop2077 + bdrv + flexi - the glass bead game 004", "Glass Bead Game 004 · sprite"),
+            ("martin - harmony of colours MilkDrop2077 rmx3", "Harmony of Colours rmx3 · sprite"),
+            ("martin - space debris", "Space Debris · textured shapes"),
+            ("MilkDrop2077.026 My Little Forest 001 Green", "My Little Forest · textured shapes"),
+            ("MilkDrop2077 vs martin + Stahlregen + Sprite", "Stahlregen Sprite · sprite"),
+            ("MilkDrop2077.R194", "R194 · shape equations")
         ]
-        // Keep test builds focused on the features currently under review.
-        // The complete bundled human catalog remains parsed/importable through
-        // `preset(url:fallback:)`, but must not flood the visual test picker.
-        return featureFixtures
+        // This is a focused, asset-backed review batch generated from
+        // Downloads/milkdrop3.zip. The archive's dependent textures, sprites,
+        // shapes, waves, and data files are bundled beside these presets.
+        return humanFixtures.compactMap { resourceName, displayName in
+            guard let url = Bundle.main.url(
+                forResource: resourceName,
+                withExtension: "milk",
+                subdirectory: "MilkDrop3Test/presets"
+            ) else {
+                return nil
+            }
+            return ProjectMDPresetChoice(
+                id: "projectmd.milkdrop3.\(resourceName)",
+                displayName: displayName,
+                url: url,
+                fallback: .fractalBloom
+            )
+        }
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {

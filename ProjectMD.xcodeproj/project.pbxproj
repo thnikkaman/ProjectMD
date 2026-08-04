@@ -24,6 +24,7 @@
 		AA000000000000000000001E /* projectm-eval.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000033 /* projectm-eval.c */; };
 		AA000000000000000000000B /* 100-square.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* 100-square.milk */; };
 		AA000000000000000000000A /* CreamOfTheCrop in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000026 /* CreamOfTheCrop */; };
+		AA00000000000000000000F0 /* MilkDrop3Test in Resources */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000F1 /* MilkDrop3Test */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +40,7 @@
 		AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPresetCatalog.swift; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
+		AA00000000000000000000F1 /* MilkDrop3Test */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/MilkDrop3Test; sourceTree = "<group>"; };
 		AA0000000000000000000028 /* Compiler.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Compiler.c; sourceTree = "<group>"; };
 		AA0000000000000000000029 /* Scanner.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Scanner.c; sourceTree = "<group>"; };
 		AA000000000000000000002A /* CompileContext.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = CompileContext.c; sourceTree = "<group>"; };
@@ -109,6 +111,7 @@
 				AA0000000000000000000010 /* ProjectMD.app */,
 				AA0000000000000000000027 /* 100-square.milk */,
 				AA0000000000000000000026 /* CreamOfTheCrop */,
+				AA00000000000000000000F1 /* MilkDrop3Test */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -172,6 +175,7 @@
 			files = (
 				AA000000000000000000000B /* 100-square.milk in Resources */,
 				AA000000000000000000000A /* CreamOfTheCrop in Resources */,
+				AA00000000000000000000F0 /* MilkDrop3Test in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
