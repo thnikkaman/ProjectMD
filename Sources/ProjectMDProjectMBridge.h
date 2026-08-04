@@ -15,5 +15,12 @@ void projectmd_projectm_bridge_destroy(ProjectMDProjectMBridge *bridge);
 int projectmd_projectm_bridge_start(ProjectMDProjectMBridge *bridge);
 int projectmd_projectm_bridge_status(const ProjectMDProjectMBridge *bridge);
 const char *projectmd_projectm_bridge_status_message(const ProjectMDProjectMBridge *bridge);
+float projectmd_projectm_bridge_evaluate(
+    ProjectMDProjectMBridge *bridge,
+    float time,
+    float bass,
+    float mid,
+    float treble
+);
 
 #endif

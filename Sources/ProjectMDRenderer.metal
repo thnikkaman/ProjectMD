@@ -177,6 +177,7 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float expressionPulse = clamp(uniforms.textureInput.w, 0.0, 1.0);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float zoom = uniforms.motion.x;
     float rotation = uniforms.motion.y;
@@ -202,12 +203,13 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     centered *= zoom * (1.0 + bass * 0.22);
     centered *= float2(clamp(uniforms.geometry.x, 0.5, 1.5),
         clamp(uniforms.geometry.y, 0.5, 1.5));
-    float angle = rotation * time + sin(time * 1.4) * mid * 0.85;
+    float angle = rotation * time + sin(time * 1.4) * mid * 0.85
+        + expressionPulse * 0.18;
     float2 rotated = float2(
         centered.x * cos(angle) - centered.y * sin(angle),
         centered.x * sin(angle) + centered.y * cos(angle));
     float radius = length(rotated);
-    float bassKick = bass * bass;
+    float bassKick = bass * bass + expressionPulse * 0.08;
     float midPulse = mid * mid;
     float radialAngle = atan2(rotated.y, rotated.x);
     if (styleMode == 1) {

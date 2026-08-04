@@ -1034,12 +1034,11 @@ actually integrated.
   `generic/platform=iOS` without signing or launching a physical device.
   This proves device-target compilation, not physical-device runtime, audio,
   or GPU acceptance.
-- The next implementation boundary is a real upstream projectM compatibility
-  probe/library path. The vendored `v4.1.7` CMake source still rejects
-  `ENABLE_GLES=ON` for iOS and no upstream projectM symbols are linked. A
-  local CMake executable is not installed on this Mac, so do not claim a fresh
-  configure probe or an iOS projectM library build until that dependency is
-  deliberately added.
+- The upstream compatibility boundary is now a C-only `projectM-Eval` slice.
+  The vendored `v4.1.7` CMake source still rejects `ENABLE_GLES=ON` for iOS,
+  so the full OpenGL projectM renderer remains unlinked. A local CMake
+  executable is not installed on this Mac; do not claim an iOS projectM
+  library build from the upstream CMake tree.
 
 ## Latest implementation — 2026-08-03
 
@@ -1047,10 +1046,12 @@ actually integrated.
   the C-only `projectM-Eval` sources from the vendored `v4.1.7` tree compile
   for both simulator and arm64 iPhone targets. The full OpenGL projectM
   renderer remains unlinked.
-- `CProjectMBridge` runs a deterministic setup self-probe by registering
-  `time`, compiling `time * 2 + 1`, and requiring the result `5`. The bridge
-  reports `projectm-eval-ready+metal-milkdrop-subset` when that probe passes;
-  the existing translated Metal renderer remains the active visual path.
+- `CProjectMBridge` registers `time`, `bass`, `mid`, and `treble`, compiles a
+  persistent bounded sine expression, and evaluates it once per renderer
+  frame. The setup probe uses zero inputs and requires the expected midpoint
+  value. The bridge reports `projectm-eval-ready+metal-milkdrop-subset` when
+  that probe passes; the existing translated Metal renderer remains the
+  active visual path with the evaluator signal applied to its motion.
 - Bridge startup diagnostics now record the bridge capability string, keeping
   evaluator readiness distinguishable from the renderer adaptation status.
 - Validation passed: `git diff --check`, `Tools/RendererChecks.sh`, unsigned
@@ -1062,7 +1063,8 @@ actually integrated.
   `projectm-eval.c` at the evaluator root; the actual path is
   `api/projectm-eval.c`. The project reference was corrected and both builds
   then passed. No physical device was installed or launched.
-- The next implementation step is to feed one bounded parsed per-frame value
-  from `projectM-Eval` into the existing typed Metal uniform boundary, with a
-  deterministic fixture and an opt-in fallback. Do not claim arbitrary
-  projectM preset execution or full renderer parity from the evaluator probe.
+- The next implementation step is to replace the bridge-owned evaluator
+  expression with a parsed, bounded equation from a real preset fixture while
+  keeping the typed Metal uniform boundary and fallback. Do not claim
+  arbitrary projectM preset execution or full renderer parity from this
+  evaluator slice.

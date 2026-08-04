@@ -109,6 +109,10 @@ final class ProjectMDAppModel: ObservableObject {
         startProofOfConcept(tone: tone)
     }
 
+    func evaluateProjectMExpression(time: Float, bass: Float, mid: Float, treble: Float) -> Float {
+        visualizerController.evaluateExpression(time: time, bass: bass, mid: mid, treble: treble)
+    }
+
     private func handlePlaybackEnded() {
         guard playbackState == .playing else { return }
         playbackController.stop()
@@ -659,16 +663,19 @@ final class PCMAdapter: PCMLevelProvider {
 protocol VisualizerController {
     var state: RendererState { get }
     func start()
+    func evaluateExpression(time: Float, bass: Float, mid: Float, treble: Float) -> Float
 }
 
 protocol ProjectMBridge {
     var statusMessage: String { get }
     func start() -> Bool
+    func evaluate(time: Float, bass: Float, mid: Float, treble: Float) -> Float
 }
 
 final class UnavailableProjectMBridge: ProjectMBridge {
     let statusMessage = "metal-adaptation-not-linked"
     func start() -> Bool { false }
+    func evaluate(time: Float, bass: Float, mid: Float, treble: Float) -> Float { 0 }
 }
 
 final class CProjectMBridge: ProjectMBridge {
@@ -691,6 +698,10 @@ final class CProjectMBridge: ProjectMBridge {
 
     func start() -> Bool {
         projectmd_projectm_bridge_start(handle) != 0
+    }
+
+    func evaluate(time: Float, bass: Float, mid: Float, treble: Float) -> Float {
+        projectmd_projectm_bridge_evaluate(handle, time, bass, mid, treble)
     }
 }
 
@@ -725,6 +736,10 @@ final class ProjectMVisualizerController: VisualizerController {
             )
             diagnostics.record(event: "renderer.metal.preview.started", fields: ["fps": "60"])
         }
+    }
+
+    func evaluateExpression(time: Float, bass: Float, mid: Float, treble: Float) -> Float {
+        bridge.evaluate(time: time, bass: bass, mid: mid, treble: treble)
     }
 }
 
@@ -897,6 +912,7 @@ struct ContentView: View {
                         textureURL: selectedTextureURL,
                         textureIntensity: Float(textureIntensity),
                         advancedFeaturesEnabled: advancedFeaturesEnabled,
+                        expressionEvaluator: model.evaluateProjectMExpression,
                         renderStats: renderStats
                     )
                     .frame(height: 220)
@@ -914,6 +930,7 @@ struct ContentView: View {
                     textureURL: selectedTextureURL,
                     textureIntensity: Float(textureIntensity),
                     advancedFeaturesEnabled: advancedFeaturesEnabled,
+                    expressionEvaluator: model.evaluateProjectMExpression,
                     renderStats: renderStats
                 )
                     .frame(height: 220)
@@ -1404,6 +1421,7 @@ struct MetalVisualizerView: UIViewRepresentable {
     let textureURL: URL?
     let textureIntensity: Float
     let advancedFeaturesEnabled: Bool
+    let expressionEvaluator: (Float, Float, Float, Float) -> Float
     let renderStats: ProjectMDRenderStats
 
     func makeCoordinator() -> MetalPreviewRenderer {
@@ -1413,6 +1431,7 @@ struct MetalVisualizerView: UIViewRepresentable {
             preset: preset,
             renderStats: renderStats
         )
+        renderer.expressionEvaluator = expressionEvaluator
         renderer.audioOnly = audioOnly
         renderer.frameRate = frameRate.rawValue
         renderer.updateTextureURL(textureURL)
@@ -1463,6 +1482,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private let diagnostics: ProjectMDDiagnostics
     private var preset: ProjectMDPreset
     private let renderStats: ProjectMDRenderStats
+    var expressionEvaluator: (Float, Float, Float, Float) -> Float = { _, _, _, _ in 0 }
     private var commandQueue: MTLCommandQueue?
     private var feedbackPipeline: MTLRenderPipelineState?
     private var milkdropPipeline: MTLRenderPipelineState?
@@ -1737,6 +1757,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let midLevel = min(max(levelProvider.midLevel * bandVisualScale, 0), 1)
         let trebleLevel = min(max(levelProvider.trebleLevel * bandVisualScale, 0), 1)
         let pulse = max(animatedPulse, audioPulse)
+        let expressionPulse = expressionEvaluator(
+            Float(phase), bassLevel, midLevel, trebleLevel
+        )
         let readTexture = feedbackTextures[readTextureIndex]
         let writeTexture = feedbackTextures[1 - readTextureIndex]
         let animatedPreset = advancedFeaturesEnabled
@@ -1769,7 +1792,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         milkdropUniforms.textureInput = SIMD4<Float>(
             userTexture == nil ? 0 : 1,
             min(max(textureIntensity, 0), 1),
-            advancedFeaturesEnabled ? 1 : 0, 0
+            advancedFeaturesEnabled ? 1 : 0,
+            min(max(expressionPulse, 0), 1)
         )
         let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
         let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5

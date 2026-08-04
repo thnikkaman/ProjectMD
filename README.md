@@ -37,11 +37,11 @@ It is rendered through the bridge as an adaptation stage; it must not be
 described as full projectM output or a general-purpose FFT implementation.
 
 The bridge now links the C-only `projectM-Eval` component from the vendored
-projectM `v4.1.7` source and runs a deterministic startup self-probe. This
-proves that upstream MilkDrop expression compilation and execution can cross
-the iOS target boundary. The evaluator is not yet driving arbitrary preset
-rendering; the Metal subset remains the active renderer while the upstream
-OpenGL engine is assessed separately.
+projectM `v4.1.7` source. A persistent evaluator program combines time and
+the three analyzed audio bands, and feeds one bounded expression signal into
+the translated Metal renderer on every frame. This proves a live upstream
+expression-to-Metal data path; arbitrary preset equation blocks and the
+upstream OpenGL engine remain separate future work.
 
 Audio Diagnostic Mode freezes synthetic animation and displays the live PCM
 RMS and three band measurements, making the audio-to-visualizer control path
