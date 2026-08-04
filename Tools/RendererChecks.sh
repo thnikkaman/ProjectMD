@@ -318,6 +318,12 @@ rg -q 'case register\(Int\)' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q
   echo "persistent MilkDrop register and wavecode contract is missing" >&2
   exit 1
 }
+rg -q 'case variable\(String\)' "$repo_root/Sources/ProjectMDPreset.swift" && \
+  rg -q 'frameVariables' "$repo_root/Sources/ProjectMDApp.swift" && \
+  rg -q 'mtime = mtime' "$repo_root/Resources/Presets/CreamOfTheCrop/Reaction/Cloudy/cope - drove through ghosts to get here.milk" || {
+  echo "stateful MilkDrop frame-variable contract is missing" >&2
+  exit 1
+}
 rg -q 'gammaAdjustment' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'fGammaAdj' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'projectmd_apply_effects' "$metal_source" || {
   echo "shared MilkDrop effect-pass contract is missing" >&2
   exit 1

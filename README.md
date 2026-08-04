@@ -84,13 +84,13 @@ dropped-frame count.
 The current adaptation presets are loaded from bundled `.milk`-style metadata
 through a catalog service with safe fallback values. The loader now accepts
 standard MilkDrop scalar aliases such as `fDecay`, `rot`, `wave_r`, `fWaveScale`,
-and `fVideoEchoAlpha`; arbitrary
-MilkDrop equations and shader programs are not yet interpreted. Standard wave
+and `fVideoEchoAlpha`; shader programs are not yet interpreted. Standard wave
 and echo values also derive ring/orbit motion in the translated subset so the
 catalog remains visually varied during this incremental implementation. A
 bounded expression subset now evaluates common `per_frame_*` assignments for
 time/audio-driven zoom, rotation, warp, decay, center/translation, and wave
-color.
+color, including persistent local variables such as `vol` and `mtime` used by
+real MilkDrop presets.
 An external `.milk` file can also be imported; supported scalar fields apply
 immediately, while unsupported equations and shaders safely fall back to the
 translated subset.

@@ -1519,6 +1519,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var textureSize = CGSize.zero
     private var phase = 0.0
     private var frameRegisters = [Float](repeating: 0, count: 8)
+    private var frameVariables = [String: Float]()
     private var frameCount = 0
     var useMilkdropSubset = false
     var audioOnly = false
@@ -1644,6 +1645,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         }
         self.preset = preset
         frameRegisters = Array(repeating: 0, count: 8)
+        frameVariables = [:]
         subsetTransition = 0
         transitionPending = true
         transitionProgress = 0
@@ -1765,7 +1767,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let animatedPreset = advancedFeaturesEnabled
             ? preset.animated(
                 time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel,
-                registers: &frameRegisters
+                registers: &frameRegisters, frameVariables: &frameVariables
             )
             : preset
         var fallbackUniforms = animatedPreset.frameUniforms(

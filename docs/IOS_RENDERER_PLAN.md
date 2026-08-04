@@ -25,8 +25,8 @@ Preset resources now pass through `ProjectMDPresetCatalog`, which loads the
 app-owned `.milk` metadata files and maps a small set of standard MilkDrop
 scalar aliases into `ProjectMDPreset`. Missing or malformed resources fall back
 to the compiled defaults. This is a resource/parser boundary, not yet a full
-MilkDrop interpreter: equations, per-frame and wave code, compositing shaders,
-and texture packs remain unsupported.
+MilkDrop interpreter: compositing shaders and texture packs remain unsupported,
+while a bounded per-frame subset includes persistent local variables.
 
 ## Upstream-to-Metal mapping
 

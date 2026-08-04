@@ -1675,7 +1675,14 @@ struct ProjectMDPreset {
         )
     }
 
-    func animated(time: Float, bass: Float, mid: Float, treble: Float, registers: inout [Float]) -> ProjectMDPreset {
+    func animated(
+        time: Float,
+        bass: Float,
+        mid: Float,
+        treble: Float,
+        registers: inout [Float],
+        frameVariables: inout [String: Float]
+    ) -> ProjectMDPreset {
         guard !frameEquations.isEmpty else { return self }
         var values: [ProjectMDFrameTarget: Float] = [
             .zoom: zoom, .rotation: rotation, .warp: warp, .decay: decay,
@@ -1688,6 +1695,9 @@ struct ProjectMDPreset {
             .orbitFrequency: orbitFrequency, .orbitSpeed: orbitSpeed,
             .echoAlpha: echoAlpha, .echoZoom: echoZoom
         ]
+        for (name, value) in frameVariables {
+            values[.variable(name)] = value
+        }
         for index in 0..<min(registers.count, 8) {
             values[.register(index)] = registers[index]
         }
@@ -1717,6 +1727,11 @@ struct ProjectMDPreset {
         }
         for index in 0..<8 {
             registers[index] = values[.register(index)] ?? registers[index]
+        }
+        for equation in frameEquations {
+            if case .variable(let name) = equation.target {
+                frameVariables[name] = values[equation.target] ?? frameVariables[name] ?? 0
+            }
         }
         var shapeValues: [ProjectMDShapeTarget: Float] = [:]
         func seedShape(_ index: Int, code: SIMD4<Float>, color: SIMD4<Float>, border: SIMD4<Float>) {
@@ -1846,6 +1861,7 @@ enum ProjectMDFrameTarget: Hashable {
     case waveRed, waveGreen, waveBlue, waveAlpha, waveScale, waveX, waveY
     case ringFrequency, ringSpeed, orbitFrequency, orbitSpeed, echoAlpha, echoZoom
     case register(Int)
+    case variable(String)
 
     init?(name: String) {
         switch name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -1878,7 +1894,7 @@ enum ProjectMDFrameTarget: Hashable {
         case "q6": self = .register(5)
         case "q7": self = .register(6)
         case "q8": self = .register(7)
-        default: return nil
+        default: self = .variable(name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         }
     }
 }

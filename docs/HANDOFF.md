@@ -1063,8 +1063,30 @@ actually integrated.
   `projectm-eval.c` at the evaluator root; the actual path is
   `api/projectm-eval.c`. The project reference was corrected and both builds
   then passed. No physical device was installed or launched.
-- The next implementation step is to replace the bridge-owned evaluator
-  expression with a parsed, bounded equation from a real preset fixture while
-  keeping the typed Metal uniform boundary and fallback. Do not claim
-  arbitrary projectM preset execution or full renderer parity from this
-  evaluator slice.
+- The evaluator-to-Metal seam is complete for one bridge-owned bounded
+  expression. The next implementation step is to expose parsed preset
+  capability/state in the UI and add an explicit per-preset equation
+  diagnostics view. Do not claim arbitrary projectM preset execution or full
+  renderer parity from this evaluator slice.
+
+## Latest implementation — 2026-08-03 (stateful MilkDrop frame variables)
+
+- The existing `.milk` equation path now preserves arbitrary local frame
+  variables across render frames, in addition to the existing `q1`–`q8`
+  registers. Real patterns such as `vol=...`, `vol=vol`, `mtime=mtime+...`,
+  and `q1=mtime` now execute in source order instead of silently dropping the
+  local assignments.
+- The new state is reset when the active preset changes, so imported presets
+  cannot inherit equation variables from a previous preset. Values remain
+  bounded at the existing frame-equation boundary before entering Metal.
+- The representative bundled preset
+  `Resources/Presets/CreamOfTheCrop/Reaction/Cloudy/cope - drove through ghosts to get here.milk`
+  exercises the persistent `vol` and `mtime` path through the normal parser.
+- Validation passed: `git diff --check`, `Tools/RendererChecks.sh`, unsigned
+  Debug simulator build, and unsigned Debug arm64 iPhone-target build. The
+  only build warning was the known AppIntents metadata skip; no simulator was
+  relaunched and no physical device was installed or launched for this code
+  change.
+- The next feature boundary is to expose parsed preset capability/state in the
+  UI and add an explicit per-preset equation diagnostics view, rather than
+  repeating canvas startup checks.
