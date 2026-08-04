@@ -930,12 +930,16 @@ fragment float4 projectmd_wavecode_feature_fragment(
             float armAngle = angle + float(arm) * 3.1415926 + time * (0.32 + mid * 0.18);
             float samplePosition = fract(armAngle / 6.2831853 + 0.5);
             float sample = waveformSamples.sample(frameSampler, float2(samplePosition, 0.5)).r;
-            float spiral = 0.12 + sample * (0.26 + bass * 0.17) + armAngle * 0.012;
-            float line = smoothstep(0.022 + treble * 0.01, 0.0, abs(radius - spiral));
-            color += line * float3(0.04 + bass * 0.28, 0.28 + mid * 0.50, 0.52 + treble * 0.42);
+            float spiral = 0.16
+                + 0.12 * sin(armAngle * 1.7 - time * 0.85)
+                + sample * (0.16 + bass * 0.14);
+            float line = smoothstep(0.040 + treble * 0.012, 0.0, abs(radius - spiral));
+            color += line * float3(0.08 + bass * 0.32, 0.34 + mid * 0.50, 0.68 + treble * 0.30);
+            float halo = smoothstep(0.095, 0.0, abs(radius - spiral));
+            color += halo * float3(0.025, 0.12, 0.24);
         }
-        float core = exp(-radius * radius / (0.015 + bass * 0.035));
-        color += core * float3(0.20 + treble * 0.4, 0.30 + mid * 0.4, 0.48 + bass * 0.3);
+        float core = exp(-radius * radius / (0.025 + bass * 0.035));
+        color += core * float3(0.10 + treble * 0.28, 0.16 + mid * 0.32, 0.28 + bass * 0.38);
     } else if (mode == 18) {
         float sectors = 3.0 + floor(treble * 3.0);
         float folded = abs(fract(angle / (6.2831853 / sectors) + 0.5) - 0.5);

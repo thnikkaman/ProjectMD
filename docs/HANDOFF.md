@@ -1173,6 +1173,10 @@ actually integrated.
   waveform overlay.
 - This test build exposes only those five repaired fixtures. Older families
   are not in the picker or auto-cycle for this review.
+- Dual Wavecode's first simulator check showed only a central blue glow when
+  the analyzer bands were zero. Its two-arm path now has a strong
+  audio-independent spiral baseline, with audio expanding the arms instead of
+  being required to make them visible.
 - `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running
