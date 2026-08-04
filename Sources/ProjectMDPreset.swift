@@ -1403,6 +1403,16 @@ struct ProjectMDPreset {
     static let pulseRings = batchStyle(identifier: "projectmd.pulse-rings", displayName: "Pulse Rings", tint: SIMD4<Float>(0.26, 0.10, 0.03, 1), styleMode: 28, waveScale: 1.08, rotation: -0.08)
     static let inkStorm = batchStyle(identifier: "projectmd.ink-storm", displayName: "Ink Storm", tint: SIMD4<Float>(0.03, 0.03, 0.14, 1), styleMode: 29, waveScale: 1.14, rotation: 0.42)
     static let solarFlare = batchStyle(identifier: "projectmd.solar-flare", displayName: "Solar Flare", tint: SIMD4<Float>(0.28, 0.06, 0.01, 1), styleMode: 30, waveScale: 1.30, rotation: -0.36)
+    static let prismCascade = batchStyle(identifier: "projectmd.prism-cascade", displayName: "Prism Cascade", tint: SIMD4<Float>(0.08, 0.12, 0.30, 1), styleMode: 31, waveScale: 1.12, rotation: 0.26)
+    static let electricLace = batchStyle(identifier: "projectmd.electric-lace", displayName: "Electric Lace", tint: SIMD4<Float>(0.02, 0.24, 0.30, 1), styleMode: 32, waveScale: 1.18, rotation: -0.34)
+    static let orbitGarden = batchStyle(identifier: "projectmd.orbit-garden", displayName: "Orbit Garden", tint: SIMD4<Float>(0.12, 0.20, 0.04, 1), styleMode: 33, waveScale: 1.06, rotation: 0.16)
+    static let waveCathedral = batchStyle(identifier: "projectmd.wave-cathedral", displayName: "Wave Cathedral", tint: SIMD4<Float>(0.10, 0.06, 0.24, 1), styleMode: 34, waveScale: 1.24, rotation: -0.18)
+    static let chromaticRain = batchStyle(identifier: "projectmd.chromatic-rain", displayName: "Chromatic Rain", tint: SIMD4<Float>(0.04, 0.16, 0.24, 1), styleMode: 35, waveScale: 1.14, rotation: 0.30)
+    static let fractalFoam = batchStyle(identifier: "projectmd.fractal-foam", displayName: "Fractal Foam", tint: SIMD4<Float>(0.20, 0.10, 0.18, 1), styleMode: 36, waveScale: 1.20, rotation: -0.26)
+    static let magneticHalo = batchStyle(identifier: "projectmd.magnetic-halo", displayName: "Magnetic Halo", tint: SIMD4<Float>(0.24, 0.12, 0.03, 1), styleMode: 37, waveScale: 1.08, rotation: 0.10)
+    static let velvetStorm = batchStyle(identifier: "projectmd.velvet-storm", displayName: "Velvet Storm", tint: SIMD4<Float>(0.14, 0.02, 0.20, 1), styleMode: 38, waveScale: 1.16, rotation: -0.40)
+    static let pixelNebula = batchStyle(identifier: "projectmd.pixel-nebula", displayName: "Pixel Nebula", tint: SIMD4<Float>(0.04, 0.08, 0.22, 1), styleMode: 39, waveScale: 1.10, rotation: 0.36)
+    static let solarTides = batchStyle(identifier: "projectmd.solar-tides", displayName: "Solar Tides", tint: SIMD4<Float>(0.26, 0.08, 0.02, 1), styleMode: 40, waveScale: 1.28, rotation: -0.22)
 
     static let vortexGeometry = ProjectMDPreset(
         identifier: "projectmd.vortex-geometry",
