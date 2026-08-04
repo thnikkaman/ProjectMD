@@ -1112,11 +1112,13 @@ actually integrated.
 
 ## Latest implementation — 2026-08-03 (feature fixtures and human catalog)
 
-- The active preset list now contains feature fixtures for wavecode, equations,
-  shapes, particles, depth, vector, volumetric, plasma, kaleidoscope, ribbon,
-  starfield, depth mesh, and Fractal Bloom, followed by the complete bundled
-  human-made `.milk` catalog. The controls remain proof-of-concept only; the
-  renderer boundary is the deliverable and can later be hosted fullscreen.
+- The active test preset list contains only feature fixtures for wavecode,
+  equations, shapes, particles, depth, vector, volumetric, plasma,
+  kaleidoscope, ribbon, starfield, depth mesh, and Fractal Bloom. The complete
+  bundled human-made `.milk` catalog remains available to the parser for later
+  compatibility work but is excluded from test rotation. The controls remain
+  proof-of-concept only; the renderer boundary is the deliverable and can later
+  be hosted fullscreen.
 
 ## Latest implementation — 2026-08-03 (MilkDrop wavecode batch)
 
@@ -1156,3 +1158,6 @@ actually integrated.
   user to inspect the colors, shapes, and motion. Backend-only checks do not
   replace that visual checkpoint. After the user confirms a feature works,
   proceed to the next new visualization feature and push that build for review.
+- Test builds expose only the fixtures for the current feature batch. The
+  approximately 9,000 bundled human presets remain importable for later
+  compatibility work but are excluded from the test picker and rotation.

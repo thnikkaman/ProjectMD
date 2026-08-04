@@ -112,8 +112,8 @@ rg -q 'fractalPipeline' "$swift_source" && rg -q 'projectmd_fractal_bloom_fragme
   exit 1
 }
 rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && \
-  rg -q 'downloadedChoices' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
-  echo "feature and downloaded preset rotation contract is missing" >&2
+  rg -q 'return featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+  echo "focused feature-fixture rotation contract is missing" >&2
   exit 1
 }
 rg -q 'stepIndex < 16' "$metal_source" || {
@@ -160,8 +160,8 @@ rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift
     echo "preset-selection contract is missing" >&2
     exit 1
 }
-rg -q 'downloadedChoices' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
-    echo "feature fixture and human preset catalog contract is missing" >&2
+rg -q 'return featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
+    echo "focused feature fixture catalog contract is missing" >&2
     exit 1
 }
 rg -q 'pixelEquationCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'motionVectorCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'importedWaveMode' "$repo_root/Sources/ProjectMDPreset.swift" || {

@@ -37,21 +37,10 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "projectmd.depth-mesh", displayName: "Depth Mesh", fallback: .depthMesh),
             ProjectMDPresetChoice(id: "projectmd.fractal-bloom", displayName: "Fractal Bloom", fallback: .fractalBloom)
         ]
-        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil),
-              let enumerator = FileManager.default.enumerator(
-                at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
-              ) else { return featureFixtures }
-        let downloadedChoices: [ProjectMDPresetChoice] = enumerator.compactMap { item -> ProjectMDPresetChoice? in
-            guard let url = item as? URL, url.pathExtension.lowercased() == "milk" else { return nil }
-            let relativePath = url.path.replacingOccurrences(of: root.path + "/", with: "")
-            return ProjectMDPresetChoice(
-                id: "cream-of-the-crop/\(relativePath)",
-                displayName: url.deletingPathExtension().lastPathComponent,
-                url: url,
-                fallback: .concentricFeedback
-            )
-        }.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-        return featureFixtures + downloadedChoices
+        // Keep test builds focused on the features currently under review.
+        // The complete bundled human catalog remains parsed/importable through
+        // `preset(url:fallback:)`, but must not flood the visual test picker.
+        return featureFixtures
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {
