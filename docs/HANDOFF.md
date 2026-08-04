@@ -1025,7 +1025,16 @@ actually integrated.
   The launch screenshot showed the Metal canvas, approximately 60 FPS overlay,
   active preset controls, texture controls, and audio controls. The physical
   device was not launched or updated.
-- The remaining manual check is to change presets once while the renderer is
-  active and confirm the outgoing frame visibly melts into the incoming frame;
-  `simctl` cannot perform that UI interaction, so do not claim the crossfade is
-  runtime-accepted until it is observed manually.
+- The user accepted the crossfade presentation after simulator review. Keep
+  the outgoing-frame capture and incoming-renderer fade as accepted behavior;
+  no more equivalent preset-rotation checks are required.
+- An unsigned Debug `iphoneos` arm64 build also passed for
+  `generic/platform=iOS` without signing or launching a physical device.
+  This proves device-target compilation, not physical-device runtime, audio,
+  or GPU acceptance.
+- The next implementation boundary is a real upstream projectM compatibility
+  probe/library path. The vendored `v4.1.7` CMake source still rejects
+  `ENABLE_GLES=ON` for iOS and no upstream projectM symbols are linked. A
+  local CMake executable is not installed on this Mac, so do not claim a fresh
+  configure probe or an iOS projectM library build until that dependency is
+  deliberately added.
