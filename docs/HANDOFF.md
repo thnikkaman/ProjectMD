@@ -1,6 +1,6 @@
 # ProjectMD development handoff
 
-Last updated: 2026-08-02
+Last updated: 2026-08-03
 
 ## Current state
 
@@ -1183,6 +1183,18 @@ actually integrated.
 - The seam persisted because the spiral itself used a fractional angular
   harmonic. That harmonic now uses an integer frequency so both sides of the
   `atan2` boundary meet continuously.
+
+## ProjectMD visual-development rule — 2026-08-03
+
+- Keep adding genuinely new visualization styles after each accepted batch.
+  Every test build must contain only the styles currently under review, be
+  installed and launched in the simulator, and be judged by visible colors,
+  shapes, motion, and audio response. Backend checks support this loop but do
+  not replace it.
+- Polar visualizations must be seam-safe: angular lookup and harmonic functions
+  must meet continuously at the `atan2` boundary. Use continuous circular
+  sampling and integer angular harmonics; do not introduce fractional angular
+  harmonics into wrapped polar fields.
 - `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running
