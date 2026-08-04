@@ -395,11 +395,30 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     generated += outerShapeEdge * uniforms.outerShapeColor.rgb;
     if (styleMode == 1) {
         float tunnelEdge = smoothstep(0.018, 0.0, abs(radius - (0.18 + bass * 0.12)));
-        generated += tunnelEdge * (0.28 + treble * 0.42);
+        float tunnelBands = pow(max(0.0, 0.5 + 0.5 * sin(1.0 / max(radius, 0.018) * 0.22
+            - time * (1.4 + bass * 2.0))), 7.0);
+        float tunnelSpokes = pow(max(0.0, cos(radialAngle * 12.0 + time * 0.8)), 18.0);
+        generated += tunnelEdge * (0.38 + treble * 0.52)
+            + (tunnelBands * 0.42 + tunnelSpokes * 0.22) * float3(0.12, 0.24, 0.48);
+    } else if (styleMode == 2) {
+        float sectors = max(4.0, floor(orbitFrequency + 3.0));
+        float sectorWidth = 6.2831853 / sectors;
+        float folded = abs(fract(radialAngle / sectorWidth + 0.5) - 0.5) * sectorWidth;
+        float fan = smoothstep(0.075, 0.0, folded) * smoothstep(0.95, 0.08, radius);
+        float fanRipple = 0.5 + 0.5 * sin(radius * 54.0 - time * 2.0 + folded * 18.0);
+        generated += (fan * (0.62 + treble * 0.38) + fanRipple * 0.18)
+            * float3(0.04, 0.48, 0.30);
+    } else if (styleMode == 3) {
+        float spiral = radialAngle * 5.0 + radius * 30.0 - time * (1.2 + mid * 2.0);
+        float spiralLine = pow(max(0.0, 0.5 + 0.5 * cos(spiral)), 12.0);
+        float spiralGlow = smoothstep(0.9, 0.05, radius) * spiralLine;
+        generated += spiralGlow * float3(0.72 + treble * 0.25, 0.16 + mid * 0.28, 0.03);
     } else if (styleMode == 4) {
         float2 grid = abs(fract(in.uv * 12.0) - 0.5);
         float gridLine = smoothstep(0.035, 0.0, min(grid.x, grid.y));
-        generated += gridLine * (0.08 + mid * 0.18);
+        float gridPulse = 0.5 + 0.5 * sin((in.uv.x + in.uv.y) * 38.0 - time * 1.6);
+        generated += gridLine * (0.36 + mid * 0.42)
+            + gridPulse * gridLine * float3(0.10, 0.22, 0.62);
     }
     float invertAmount = clamp(uniforms.effects.x, 0.0, 1.0);
     generated = mix(generated, 1.0 - generated, invertAmount);

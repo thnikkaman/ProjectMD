@@ -571,7 +571,8 @@ struct ProjectMDPreset {
         ringSpeed: 2.2,
         orbitFrequency: 3.0,
         orbitSpeed: 1.3,
-        tint: SIMD4<Float>(0.03, 0.08, 0.18, 1.0)
+        tint: SIMD4<Float>(0.03, 0.08, 0.18, 1.0),
+        styleMode: 1.0
     )
 
     static let auroraPulse = ProjectMDPreset(
@@ -586,7 +587,8 @@ struct ProjectMDPreset {
         ringSpeed: -1.7,
         orbitFrequency: 5.0,
         orbitSpeed: 2.4,
-        tint: SIMD4<Float>(0.02, 0.16, 0.13, 1.0)
+        tint: SIMD4<Float>(0.02, 0.16, 0.13, 1.0),
+        styleMode: 2.0
     )
 
     static let emberSpiral = ProjectMDPreset(
@@ -601,7 +603,8 @@ struct ProjectMDPreset {
         ringSpeed: 1.15,
         orbitFrequency: 2.0,
         orbitSpeed: -1.9,
-        tint: SIMD4<Float>(0.20, 0.045, 0.012, 1.0)
+        tint: SIMD4<Float>(0.20, 0.045, 0.012, 1.0),
+        styleMode: 3.0
     )
 
     static let positionedWave = ProjectMDPreset(
@@ -1031,6 +1034,7 @@ struct ProjectMDPreset {
         scaleX: 0.78,
         scaleY: 1.24,
         warpScale: 1.75,
+        styleMode: 4.0,
         echoAlpha: 0.27,
         echoZoom: 1.05
     )

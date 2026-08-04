@@ -1239,3 +1239,22 @@ actually integrated.
 - Exact continuation point: validate the 14-style simulator build. Compare
   only the four original fixtures and the ten repaired styles; do not rotate
   through the accepted styles unless a regression is reported.
+
+## Latest implementation — 2026-08-03 (distinct geometry for styles 1–4)
+
+- Desktop screenshots confirmed that the first four fixtures shared the same
+  radial/base geometry and differed mainly by tint. They now select four
+  visibly different procedural treatments within the existing base Metal
+  renderer: tunnel bands/spokes, folded radial sectors, spiral contours, and a
+  pulsing lattice/grid. This is a geometry/math correction, not four new Metal
+  pipelines.
+- The focused picker remains limited to the four repaired fixtures plus styles
+  31–40. Renderer checks and the unsigned Debug simulator build passed. The
+  rebuilt app was installed and launched on the iPhone 17 Pro simulator; the
+  first style visibly showed the new spoke/tunnel treatment. The physical
+  device was not touched.
+- The first compile attempt caught and corrected one Swift argument-order error
+  in Wave Geometry (`styleMode` must precede `echoAlpha`); the rerun succeeded.
+- Exact continuation point: manually compare styles 1–4 in the simulator for
+  distinct geometry and motion, then confirm styles 31–40 remain unchanged and
+  working.
