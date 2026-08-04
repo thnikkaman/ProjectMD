@@ -1109,3 +1109,15 @@ actually integrated.
   the existing feedback, downloaded, and depth families while changing bass,
   mid, and treble sources. The expected result is a folded fractal/petal field,
   not another ring or tunnel variation.
+
+## Latest implementation — 2026-08-03 (feature-only preset rotation)
+
+- Removed the three legacy downloaded presets from the active Previous/Next
+  rotation. The bundled downloaded catalog remains available as source data,
+  but the UI now exposes only the current feature preset, **Fractal Bloom**, so
+  old fixtures cannot masquerade as new feature coverage.
+- The stored preset selection now defaults and recovers to Fractal Bloom when
+  an older selection identifier is present.
+- Validation passed `git diff --check`, `Tools/RendererChecks.sh`, and an
+  unsigned Debug simulator build. The latest build is installed on the
+  simulator but was not relaunched; the physical device remains untouched.

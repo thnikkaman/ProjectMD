@@ -765,7 +765,7 @@ struct ContentView: View {
     @State private var presetTransitionProgress = 1.0
     @State private var presetTransitionGeneration = 0
     @State private var loopSelectedFile = false
-    @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = ProjectMDPresetChoice.concentricFeedback.id
+    @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = "projectmd.fractal-bloom"
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
     @AppStorage("projectmd.textureIntensity") private var textureIntensity = 1.0
@@ -777,7 +777,9 @@ struct ContentView: View {
     private let presetCycleTimer = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
     private var selectedPreset: ProjectMDPresetChoice {
-        presetChoices.first(where: { $0.id == selectedPresetRawValue }) ?? .concentricFeedback
+        presetChoices.first(where: { $0.id == selectedPresetRawValue }) ?? ProjectMDPresetChoice(
+            id: "projectmd.fractal-bloom", displayName: "Fractal Bloom", fallback: .fractalBloom
+        )
     }
 
     private var activePreset: ProjectMDPreset {

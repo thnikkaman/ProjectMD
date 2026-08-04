@@ -6,16 +6,6 @@ import simd
 /// `[preset00]` scalar fields; arbitrary equations and shaders remain a future
 /// parser phase. Resource I/O never occurs in the renderer or audio callback.
 enum ProjectMDPresetCatalog {
-    // Focused validation rotation. The complete downloaded library remains in
-    // the app bundle, but only presets that exercise the current renderer
-    // work belong in the manual test rotation. Add the smallest necessary
-    // set for each feature patch; do not grow this into a browsing catalog.
-    private static let focusedRelativePaths: Set<String> = [
-        "Waveform/Wire Rising/14.milk",
-        "Reaction/Automata/never trust bdrv martin or flexi or amandio.milk",
-        "Sparkle/Glimmer Tunnel/$$$ Royal - Mashup (461).milk",
-    ]
-
     private final class PresetBox: NSObject {
         let value: ProjectMDPreset
 
@@ -30,37 +20,11 @@ enum ProjectMDPresetCatalog {
     private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
 
     static func choices() -> [ProjectMDPresetChoice] {
-        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil),
-              let enumerator = FileManager.default.enumerator(
-                at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
-              ) else { return [] }
-        let choices: [ProjectMDPresetChoice] = enumerator.compactMap { item -> ProjectMDPresetChoice? in
-            guard let url = item as? URL, url.pathExtension.lowercased() == "milk" else { return nil }
-            let relativePath = url.path.replacingOccurrences(of: root.path + "/", with: "")
-            return ProjectMDPresetChoice(
-                id: "cream-of-the-crop/\(relativePath)",
-                displayName: url.deletingPathExtension().lastPathComponent,
-                url: url,
-                fallback: .concentricFeedback
-            )
-        }.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-        let focused = choices.filter { choice in
-            let relativePath = choice.id.replacingOccurrences(of: "cream-of-the-crop/", with: "")
-            return focusedRelativePaths.contains(relativePath)
-        }
-        // Keep the manual rotation small while exercising real downloaded
-        // metadata and supported MilkDrop scalar fields. The full catalog
-        // remains bundled for future feature-specific rotations.
-        return focused.count == 3 ? focused + [
-            ProjectMDPresetChoice(
-                id: "projectmd.fractal-bloom", displayName: "Fractal Bloom",
-                fallback: .fractalBloom
-            )
-        ] : [
-            ProjectMDPresetChoice(
-                id: "projectmd.depth-mesh", displayName: "Depth Mesh",
-                fallback: .depthMesh
-            ),
+        // Keep the manual rotation limited to the current feature under
+        // development. The downloaded catalog remains bundled for future
+        // compatibility work, but old downloaded fixtures must not reappear
+        // in the active feature-testing rotation.
+        return [
             ProjectMDPresetChoice(
                 id: "projectmd.fractal-bloom", displayName: "Fractal Bloom",
                 fallback: .fractalBloom

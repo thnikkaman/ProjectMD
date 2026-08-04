@@ -111,6 +111,11 @@ rg -q 'fractalPipeline' "$swift_source" && rg -q 'projectmd_fractal_bloom_fragme
   echo "fractal-bloom render-family pipeline contract is missing" >&2
   exit 1
 }
+rg -q 'active feature-testing rotation' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && \
+  rg -q 'id: "projectmd.fractal-bloom"' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+  echo "feature-only preset rotation contract is missing" >&2
+  exit 1
+}
 rg -q 'stepIndex < 16' "$metal_source" || {
   echo "bounded volumetric ray-march contract is missing" >&2
   exit 1
@@ -151,11 +156,11 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'CreamOfTheCrop' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'FileManager.default.enumerator' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.fractal-bloom' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "preset-selection contract is missing" >&2
     exit 1
 }
-rg -q 'focusedRelativePaths' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'let focused = choices.filter' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" && rg -q 'return focused' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'active feature-testing rotation' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
     echo "focused preset rotation contract is missing" >&2
     exit 1
 }
