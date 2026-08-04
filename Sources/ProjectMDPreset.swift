@@ -1054,6 +1054,7 @@ struct ProjectMDPreset {
         waveCodeEnabled: 1.0,
         waveCodeScaling: 1.35,
         waveCodeSmoothing: 0.42,
+        styleMode: 16.0,
         echoAlpha: 0.24,
         echoZoom: 1.03
     )
@@ -1080,6 +1081,7 @@ struct ProjectMDPreset {
         waveCode1Enabled: 1.0,
         waveCode1Scaling: 0.90,
         waveCode1Smoothing: 0.68,
+        styleMode: 17.0,
         echoAlpha: 0.28,
         echoZoom: 1.04
     )
@@ -1109,6 +1111,7 @@ struct ProjectMDPreset {
         waveCode2Enabled: 1.0,
         waveCode2Scaling: 0.68,
         waveCode2Smoothing: 0.76,
+        styleMode: 18.0,
         echoAlpha: 0.30,
         echoZoom: 1.05
     )
@@ -1300,6 +1303,7 @@ struct ProjectMDPreset {
         tint: SIMD4<Float>(0.06, 0.13, 0.20, 1),
         waveAlpha: 0.30,
         waveScale: 1.0,
+        styleMode: 19.0,
         echoAlpha: 0.30,
         echoZoom: 1.02,
             frameEquations: [
@@ -1340,7 +1344,7 @@ struct ProjectMDPreset {
         waveScale: 0.82,
         compositeMode: 1.0,
         perPixelWarp: 1.0,
-        styleMode: 1.0,
+        styleMode: 5.5,
         echoAlpha: 0.46,
         echoZoom: 1.12
     )

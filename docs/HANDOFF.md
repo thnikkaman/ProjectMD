@@ -1161,3 +1161,19 @@ actually integrated.
 - Test builds expose only the fixtures for the current feature batch. The
   approximately 9,000 bundled human presets remain importable for later
   compatibility work but are excluded from the test picker and rotation.
+
+## Latest implementation — 2026-08-03 (focused visual repair batch)
+
+- Tunnel Geometry now routes to the dedicated tunnel shader; its previous
+  style-1 tag incorrectly sent it through the base renderer and produced a
+  white overexposed field.
+- Wavecode Layer, Dual Wavecode, Triple Wavecode, and Equation Motion now use
+  a dedicated audio-reactive geometry shader with separate layered, opposing
+  spiral, folded-triple, and equation-contour treatments instead of the base
+  waveform overlay.
+- This test build exposes only those five repaired fixtures. Older families
+  are not in the picker or auto-cycle for this review.
+- `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
+  build, unsigned Debug arm64 iPhone-target build, simulator installation,
+  launch, and a launch screenshot passed. The simulator was observed running
+  the focused build; manual per-fixture visual acceptance is pending.

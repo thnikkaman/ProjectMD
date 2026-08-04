@@ -893,6 +893,72 @@ fragment float4 projectmd_depth_mesh_fragment(
     return float4(projectmd_apply_effects(min(feedback + color * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
+// Dedicated visual treatments for the first wavecode/equation fixtures. These
+// are intentionally not another parameterized ring pass: each mode constructs
+// visible audio-reactive geometry from the waveform texture.
+fragment float4 projectmd_wavecode_feature_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> waveformSamples [[texture(1)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    int mode = int(clamp(floor(uniforms.style.x + 0.5), 16.0, 19.0));
+    float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
+    float radius = length(centered);
+    float angle = atan2(centered.y, centered.x);
+    float spectrum = spectrumSamples.sample(frameSampler, float2(fract(radius * 1.8), 0.5)).r;
+    float3 color = previousFrame.sample(frameSampler, fract(in.uv + float2(
+        sin(time * 0.17), cos(time * 0.13)) * 0.006)).rgb * 0.34;
+
+    if (mode == 16) {
+        for (int strand = 0; strand < 5; strand++) {
+            float strandPhase = time * (0.34 + float(strand) * 0.09) + float(strand) * 1.25;
+            float samplePosition = fract(angle / 6.2831853 + 0.5 + strand * 0.13 + time * 0.018);
+            float sample = waveformSamples.sample(frameSampler, float2(samplePosition, 0.5)).r;
+            float targetRadius = 0.10 + float(strand) * 0.105 + sample * (0.07 + bass * 0.16);
+            targetRadius += sin(angle * (3.0 + float(strand)) + strandPhase) * (0.018 + mid * 0.035);
+            float line = smoothstep(0.016 + treble * 0.012, 0.0, abs(radius - targetRadius));
+            color += line * float3(0.34 + treble * 0.42, 0.05 + mid * 0.34, 0.16 + bass * 0.52);
+        }
+    } else if (mode == 17) {
+        for (int arm = 0; arm < 2; arm++) {
+            float armAngle = angle + float(arm) * 3.1415926 + time * (0.32 + mid * 0.18);
+            float samplePosition = fract(armAngle / 6.2831853 + 0.5);
+            float sample = waveformSamples.sample(frameSampler, float2(samplePosition, 0.5)).r;
+            float spiral = 0.12 + sample * (0.26 + bass * 0.17) + armAngle * 0.012;
+            float line = smoothstep(0.022 + treble * 0.01, 0.0, abs(radius - spiral));
+            color += line * float3(0.04 + bass * 0.28, 0.28 + mid * 0.50, 0.52 + treble * 0.42);
+        }
+        float core = exp(-radius * radius / (0.015 + bass * 0.035));
+        color += core * float3(0.20 + treble * 0.4, 0.30 + mid * 0.4, 0.48 + bass * 0.3);
+    } else if (mode == 18) {
+        float sectors = 3.0 + floor(treble * 3.0);
+        float folded = abs(fract(angle / (6.2831853 / sectors) + 0.5) - 0.5);
+        float wave = waveformSamples.sample(frameSampler, float2(fract(folded * sectors + time * 0.025), 0.5)).r;
+        float petals = 0.5 + 0.5 * sin(folded * sectors * 18.0 - time * (1.2 + bass * 2.0));
+        float edge = smoothstep(0.018 + mid * 0.02, 0.0,
+            abs(radius - (0.18 + wave * 0.46 + petals * 0.06)));
+        float lattice = pow(max(0.0, cos(folded * sectors * 9.0 + time)), 12.0);
+        color += edge * float3(0.46 + treble * 0.4, 0.18 + bass * 0.42, 0.04 + mid * 0.45);
+        color += lattice * (0.08 + spectrum * 0.20) * float3(0.34, 0.26, 0.58);
+    } else {
+        float field = sin(centered.x * (11.0 + bass * 8.0) + time * 0.8)
+            + cos(centered.y * (13.0 + treble * 7.0) - time * 0.6);
+        float equation = sin(field * (2.0 + mid * 3.0) + radius * 18.0 - time * 1.7);
+        float contour = smoothstep(0.16, 0.0, abs(equation)) * (0.5 + spectrum * 0.7);
+        float whirl = 0.5 + 0.5 * sin(angle * (5.0 + bass * 4.0) + radius * 24.0 - time * 1.3);
+        color += contour * float3(0.52 + treble * 0.35, 0.08 + mid * 0.45, 0.40 + bass * 0.44);
+        color += whirl * 0.08 * float3(0.18, 0.42, 0.56);
+    }
+    color += (0.025 + bass * 0.07) * float3(0.18, 0.10, 0.24);
+    return float4(projectmd_apply_effects(min(color, 1.0), uniforms), 1.0);
+}
+
 fragment float4 projectmd_waveform_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> renderedFrame [[texture(0)]],

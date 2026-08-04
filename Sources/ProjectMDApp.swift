@@ -1499,6 +1499,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var starfieldPipeline: MTLRenderPipelineState?
     private var fractalPipeline: MTLRenderPipelineState?
     private var depthMeshPipeline: MTLRenderPipelineState?
+    private var wavecodeFeaturePipeline: MTLRenderPipelineState?
     private var waveformPipeline: MTLRenderPipelineState?
     private var presentPipeline: MTLRenderPipelineState?
     private var samplerState: MTLSamplerState?
@@ -1685,11 +1686,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         if commandQueue == nil {
             commandQueue = device.makeCommandQueue()
         }
-        if feedbackPipeline == nil || milkdropPipeline == nil || particlePipeline == nil || tunnelPipeline == nil || primitivePipeline == nil || vectorPipeline == nil || volumetricPipeline == nil || plasmaPipeline == nil || kaleidoscopePipeline == nil || ribbonPipeline == nil || starfieldPipeline == nil || fractalPipeline == nil || depthMeshPipeline == nil || waveformPipeline == nil || presentPipeline == nil || samplerState == nil {
+        if feedbackPipeline == nil || milkdropPipeline == nil || particlePipeline == nil || tunnelPipeline == nil || primitivePipeline == nil || vectorPipeline == nil || volumetricPipeline == nil || plasmaPipeline == nil || kaleidoscopePipeline == nil || ribbonPipeline == nil || starfieldPipeline == nil || fractalPipeline == nil || depthMeshPipeline == nil || wavecodeFeaturePipeline == nil || waveformPipeline == nil || presentPipeline == nil || samplerState == nil {
             makePipelines(device: device, pixelFormat: view.colorPixelFormat)
         }
         makeFeedbackTexturesIfNeeded(device: device, size: view.drawableSize)
-        guard feedbackPipeline != nil, milkdropPipeline != nil, particlePipeline != nil, tunnelPipeline != nil, primitivePipeline != nil, vectorPipeline != nil, volumetricPipeline != nil, plasmaPipeline != nil, kaleidoscopePipeline != nil, ribbonPipeline != nil, starfieldPipeline != nil, depthMeshPipeline != nil, waveformPipeline != nil, presentPipeline != nil, samplerState != nil else {
+        guard feedbackPipeline != nil, milkdropPipeline != nil, particlePipeline != nil, tunnelPipeline != nil, primitivePipeline != nil, vectorPipeline != nil, volumetricPipeline != nil, plasmaPipeline != nil, kaleidoscopePipeline != nil, ribbonPipeline != nil, starfieldPipeline != nil, fractalPipeline != nil, depthMeshPipeline != nil, wavecodeFeaturePipeline != nil, waveformPipeline != nil, presentPipeline != nil, samplerState != nil else {
             diagnostics.record(event: "renderer.metal.pipeline.failed")
             return
         }
@@ -1739,7 +1740,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let kaleidoscopePipeline,
               let ribbonPipeline,
               let starfieldPipeline,
+              let fractalPipeline,
               let depthMeshPipeline,
+              let wavecodeFeaturePipeline,
               let waveformPipeline,
               let presentPipeline,
               let samplerState else {
@@ -1821,10 +1824,13 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             && animatedPreset.styleMode < 15.5
         let usesDepthMeshFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 13.5
             && animatedPreset.styleMode < 14.5
+        let usesWavecodeFeatureFamily = useMilkdropSubset && advancedFeaturesEnabled
+            && animatedPreset.styleMode >= 15.5 && animatedPreset.styleMode < 19.5
         let usesDedicatedFamily = usesParticleFamily || usesTunnelFamily
             || usesPrimitiveFamily || usesVectorFamily || usesVolumetricFamily
             || usesPlasmaFamily || usesKaleidoscopeFamily || usesRibbonFamily
             || usesStarfieldFamily || usesFractalFamily || usesDepthMeshFamily
+            || usesWavecodeFeatureFamily
 
         let feedbackDescriptor = MTLRenderPassDescriptor()
         feedbackDescriptor.colorAttachments[0].texture = writeTexture
@@ -1835,7 +1841,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             return
         }
         let selectedPipeline: MTLRenderPipelineState?
-        if usesDepthMeshFamily {
+        if usesWavecodeFeatureFamily {
+            selectedPipeline = wavecodeFeaturePipeline
+        } else if usesDepthMeshFamily {
             selectedPipeline = depthMeshPipeline
         } else if usesFractalFamily {
             selectedPipeline = fractalPipeline
@@ -2194,6 +2202,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let starfield = library.makeFunction(name: "projectmd_starfield_fragment"),
               let fractal = library.makeFunction(name: "projectmd_fractal_bloom_fragment"),
               let depthMesh = library.makeFunction(name: "projectmd_depth_mesh_fragment"),
+              let wavecodeFeature = library.makeFunction(name: "projectmd_wavecode_feature_fragment"),
               let waveform = library.makeFunction(name: "projectmd_waveform_fragment"),
               let present = library.makeFunction(name: "projectmd_present_fragment") else {
             return
@@ -2276,6 +2285,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         depthMeshDescriptor.fragmentFunction = depthMesh
         depthMeshDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         depthMeshPipeline = try? device.makeRenderPipelineState(descriptor: depthMeshDescriptor)
+
+        let wavecodeFeatureDescriptor = MTLRenderPipelineDescriptor()
+        wavecodeFeatureDescriptor.vertexFunction = vertex
+        wavecodeFeatureDescriptor.fragmentFunction = wavecodeFeature
+        wavecodeFeatureDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        wavecodeFeaturePipeline = try? device.makeRenderPipelineState(descriptor: wavecodeFeatureDescriptor)
 
         let waveformDescriptor = MTLRenderPipelineDescriptor()
         waveformDescriptor.vertexFunction = vertex

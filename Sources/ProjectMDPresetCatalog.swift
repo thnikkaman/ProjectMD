@@ -25,17 +25,7 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "projectmd.dual-wavecode", displayName: "Dual Wavecode", fallback: .dualWavecode),
             ProjectMDPresetChoice(id: "projectmd.triple-wavecode", displayName: "Triple Wavecode", fallback: .tripleWavecode),
             ProjectMDPresetChoice(id: "projectmd.equation-motion", displayName: "Equation Motion", fallback: .equationMotion),
-            ProjectMDPresetChoice(id: "projectmd.tunnel-geometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry),
-            ProjectMDPresetChoice(id: "projectmd.particle-field", displayName: "Particle Field", fallback: .particleField),
-            ProjectMDPresetChoice(id: "projectmd.primitive-mesh", displayName: "Primitive Mesh", fallback: .primitiveMesh),
-            ProjectMDPresetChoice(id: "projectmd.vector-wave", displayName: "Vector Wave", fallback: .vectorWave),
-            ProjectMDPresetChoice(id: "projectmd.volumetric-depth", displayName: "Volumetric Depth", fallback: .volumetricDepth),
-            ProjectMDPresetChoice(id: "projectmd.plasma-field", displayName: "Plasma Field", fallback: .plasmaField),
-            ProjectMDPresetChoice(id: "projectmd.kaleidoscope", displayName: "Kaleidoscope", fallback: .kaleidoscope),
-            ProjectMDPresetChoice(id: "projectmd.ribbon-field", displayName: "Ribbon Field", fallback: .ribbonField),
-            ProjectMDPresetChoice(id: "projectmd.starfield", displayName: "Starfield", fallback: .starfield),
-            ProjectMDPresetChoice(id: "projectmd.depth-mesh", displayName: "Depth Mesh", fallback: .depthMesh),
-            ProjectMDPresetChoice(id: "projectmd.fractal-bloom", displayName: "Fractal Bloom", fallback: .fractalBloom)
+            ProjectMDPresetChoice(id: "projectmd.tunnel-geometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry)
         ]
         // Keep test builds focused on the features currently under review.
         // The complete bundled human catalog remains parsed/importable through

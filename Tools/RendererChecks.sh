@@ -156,7 +156,7 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.fractal-bloom' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.tunnel-geometry' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "preset-selection contract is missing" >&2
     exit 1
 }
@@ -198,6 +198,13 @@ rg -q 'variationHash' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'unifo
 }
 rg -q 'renderFamilyName' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'render_family' "$swift_source" || {
     echo "render-family diagnostics contract is missing" >&2
+    exit 1
+}
+rg -q 'projectmd_wavecode_feature_fragment' "$repo_root/Sources/ProjectMDRenderer.metal" && \
+  rg -q 'wavecodeFeaturePipeline' "$swift_source" && \
+  rg -q 'styleMode: 16.0' "$repo_root/Sources/ProjectMDPreset.swift" && \
+  rg -q 'styleMode: 5.5' "$repo_root/Sources/ProjectMDPreset.swift" || {
+    echo "focused wavecode/tunnel visual routing contract is missing" >&2
     exit 1
 }
 rg -q 'func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'movePreset\(by:' "$swift_source" && rg -q 'Label\("Next"' "$swift_source" && rg -q 'Label\("Previous"' "$swift_source" || {
