@@ -63,7 +63,9 @@ the PCM levels clear, and the completion is recorded diagnostically.
 Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
-The renderer bundles the projectM preset catalog and presents curated
+The renderer bundles the projectM preset catalog, presents feature fixtures
+for engine development, and exposes the full bundled human-made catalog for
+real preset compatibility work. It presents curated
 built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—plus
 incremental feature fixtures, beginning with Offset Wave and the restored
 100 Square projectM parser test. It now also includes Fractal Bloom, a
@@ -92,7 +94,9 @@ catalog remains visually varied during this incremental implementation. A
 bounded expression subset now evaluates common `per_frame_*` assignments for
 time/audio-driven zoom, rotation, warp, decay, center/translation, and wave
 color, including persistent local variables such as `vol` and `mtime` used by
-real MilkDrop presets.
+real MilkDrop presets. Standard `wavecode_0`–`wavecode_2` equation blocks are
+now parsed and applied per waveform sample, alongside the existing per-vertex
+equations.
 An external `.milk` file can also be imported; supported scalar fields apply
 immediately, while unsupported equations and shaders safely fall back to the
 translated subset.

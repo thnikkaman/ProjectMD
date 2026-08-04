@@ -92,6 +92,7 @@ struct ProjectMDPreset {
     var echoAlpha: Float
     var echoZoom: Float
     let frameEquations: [ProjectMDFrameEquation]
+    let waveEquations: [ProjectMDWaveEquation]
     let shapeEquations: [ProjectMDShapeEquation]
     let pixelEquations: [ProjectMDPixelEquation]
     let vertexEquations: [ProjectMDPixelEquation]
@@ -217,6 +218,7 @@ struct ProjectMDPreset {
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
         frameEquations: [ProjectMDFrameEquation] = [],
+        waveEquations: [ProjectMDWaveEquation] = [],
         shapeEquations: [ProjectMDShapeEquation] = [],
         pixelEquations: [ProjectMDPixelEquation] = [],
         vertexEquations: [ProjectMDPixelEquation] = []
@@ -309,6 +311,7 @@ struct ProjectMDPreset {
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
         self.frameEquations = frameEquations
+        self.waveEquations = waveEquations
         self.shapeEquations = shapeEquations
         self.pixelEquations = pixelEquations
         self.vertexEquations = vertexEquations
@@ -533,10 +536,13 @@ struct ProjectMDPreset {
             .filter {
                 let key = $0.key.lowercased()
                 return key.hasPrefix("per_frame_")
-                    || key == "wavecode_0" || key == "wavecode_1" || key == "wavecode_2"
             }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .flatMap { ProjectMDFrameEquation.parseMany(source: $0.value) }
+        waveEquations = values
+            .filter { $0.key.lowercased().hasPrefix("wavecode_") && $0.key.range(of: "_enabled$") == nil && $0.key.range(of: "_samples$") == nil }
+            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+            .flatMap { ProjectMDWaveEquation.parseMany(source: $0.value) }
         pixelEquations = values
             .filter { $0.key.lowercased().hasPrefix("per_pixel_") }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
@@ -1935,6 +1941,25 @@ struct ProjectMDFrameEquation {
     static func parseMany(source: String) -> [ProjectMDFrameEquation] {
         source.split(separator: ";", omittingEmptySubsequences: true)
             .compactMap { ProjectMDFrameEquation(source: String($0)) }
+    }
+}
+
+struct ProjectMDWaveEquation {
+    let target: String
+    let expression: ProjectMDExpression
+
+    init?(source: String) {
+        let parts = source.split(separator: "=", maxSplits: 1).map(String.init)
+        guard parts.count == 2,
+              !parts[0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let expression = ProjectMDExpression(source: parts[1]) else { return nil }
+        target = parts[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        self.expression = expression
+    }
+
+    static func parseMany(source: String) -> [ProjectMDWaveEquation] {
+        source.split(separator: ";", omittingEmptySubsequences: true)
+            .compactMap { ProjectMDWaveEquation(source: String($0)) }
     }
 }
 

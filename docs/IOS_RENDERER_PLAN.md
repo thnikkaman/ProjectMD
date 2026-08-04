@@ -27,6 +27,9 @@ scalar aliases into `ProjectMDPreset`. Missing or malformed resources fall back
 to the compiled defaults. This is a resource/parser boundary, not yet a full
 MilkDrop interpreter: compositing shaders and texture packs remain unsupported,
 while a bounded per-frame subset includes persistent local variables.
+Standard wavecode equation blocks are parsed separately and evaluated in source
+order for every waveform sample; their sample output feeds the Metal waveform
+texture and existing wavecode compositing path.
 
 ## Upstream-to-Metal mapping
 

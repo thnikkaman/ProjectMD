@@ -20,16 +20,38 @@ enum ProjectMDPresetCatalog {
     private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
 
     static func choices() -> [ProjectMDPresetChoice] {
-        // Keep the manual rotation limited to the current feature under
-        // development. The downloaded catalog remains bundled for future
-        // compatibility work, but old downloaded fixtures must not reappear
-        // in the active feature-testing rotation.
-        return [
-            ProjectMDPresetChoice(
-                id: "projectmd.fractal-bloom", displayName: "Fractal Bloom",
-                fallback: .fractalBloom
-            )
+        let featureFixtures = [
+            ProjectMDPresetChoice(id: "projectmd.wavecode-layer", displayName: "Wavecode Layer", fallback: .wavecodeLayer),
+            ProjectMDPresetChoice(id: "projectmd.dual-wavecode", displayName: "Dual Wavecode", fallback: .dualWavecode),
+            ProjectMDPresetChoice(id: "projectmd.triple-wavecode", displayName: "Triple Wavecode", fallback: .tripleWavecode),
+            ProjectMDPresetChoice(id: "projectmd.equation-motion", displayName: "Equation Motion", fallback: .equationMotion),
+            ProjectMDPresetChoice(id: "projectmd.tunnel-geometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry),
+            ProjectMDPresetChoice(id: "projectmd.particle-field", displayName: "Particle Field", fallback: .particleField),
+            ProjectMDPresetChoice(id: "projectmd.primitive-mesh", displayName: "Primitive Mesh", fallback: .primitiveMesh),
+            ProjectMDPresetChoice(id: "projectmd.vector-wave", displayName: "Vector Wave", fallback: .vectorWave),
+            ProjectMDPresetChoice(id: "projectmd.volumetric-depth", displayName: "Volumetric Depth", fallback: .volumetricDepth),
+            ProjectMDPresetChoice(id: "projectmd.plasma-field", displayName: "Plasma Field", fallback: .plasmaField),
+            ProjectMDPresetChoice(id: "projectmd.kaleidoscope", displayName: "Kaleidoscope", fallback: .kaleidoscope),
+            ProjectMDPresetChoice(id: "projectmd.ribbon-field", displayName: "Ribbon Field", fallback: .ribbonField),
+            ProjectMDPresetChoice(id: "projectmd.starfield", displayName: "Starfield", fallback: .starfield),
+            ProjectMDPresetChoice(id: "projectmd.depth-mesh", displayName: "Depth Mesh", fallback: .depthMesh),
+            ProjectMDPresetChoice(id: "projectmd.fractal-bloom", displayName: "Fractal Bloom", fallback: .fractalBloom)
         ]
+        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil),
+              let enumerator = FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
+              ) else { return featureFixtures }
+        let downloadedChoices: [ProjectMDPresetChoice] = enumerator.compactMap { item -> ProjectMDPresetChoice? in
+            guard let url = item as? URL, url.pathExtension.lowercased() == "milk" else { return nil }
+            let relativePath = url.path.replacingOccurrences(of: root.path + "/", with: "")
+            return ProjectMDPresetChoice(
+                id: "cream-of-the-crop/\(relativePath)",
+                displayName: url.deletingPathExtension().lastPathComponent,
+                url: url,
+                fallback: .concentricFeedback
+            )
+        }.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+        return featureFixtures + downloadedChoices
     }
 
     static func preset(named resourceName: String, fallback: ProjectMDPreset) -> ProjectMDPreset {
@@ -221,6 +243,7 @@ struct ProjectMDPresetChoice: Identifiable {
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             frameEquations: parsed.frameEquations,
+            waveEquations: parsed.waveEquations,
             shapeEquations: parsed.shapeEquations,
             pixelEquations: parsed.pixelEquations,
             vertexEquations: parsed.vertexEquations

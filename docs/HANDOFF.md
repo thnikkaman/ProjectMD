@@ -1110,14 +1110,24 @@ actually integrated.
   mid, and treble sources. The expected result is a folded fractal/petal field,
   not another ring or tunnel variation.
 
-## Latest implementation — 2026-08-03 (feature-only preset rotation)
+## Latest implementation — 2026-08-03 (feature fixtures and human catalog)
 
-- Removed the three legacy downloaded presets from the active Previous/Next
-  rotation. The bundled downloaded catalog remains available as source data,
-  but the UI now exposes only the current feature preset, **Fractal Bloom**, so
-  old fixtures cannot masquerade as new feature coverage.
-- The stored preset selection now defaults and recovers to Fractal Bloom when
-  an older selection identifier is present.
-- Validation passed `git diff --check`, `Tools/RendererChecks.sh`, and an
-  unsigned Debug simulator build. The latest build is installed on the
-  simulator but was not relaunched; the physical device remains untouched.
+- The active preset list now contains feature fixtures for wavecode, equations,
+  shapes, particles, depth, vector, volumetric, plasma, kaleidoscope, ribbon,
+  starfield, depth mesh, and Fractal Bloom, followed by the complete bundled
+  human-made `.milk` catalog. The controls remain proof-of-concept only; the
+  renderer boundary is the deliverable and can later be hosted fullscreen.
+
+## Latest implementation — 2026-08-03 (MilkDrop wavecode batch)
+
+- Added a separate `ProjectMDWaveEquation` parser for standard
+  `wavecode_0`–`wavecode_2` blocks. Wavecode assignments now execute in source
+  order for every waveform sample, with local values such as `sample`, `x`,
+  `r`, `ang`, and `time` available to the equation program. The result feeds
+  the existing Metal waveform texture and preserves per-vertex overlays.
+- Validation passed `git diff --check`, `Tools/RendererChecks.sh`, and unsigned
+  Debug simulator compilation. The known AppIntents metadata-skip warning
+  remains non-blocking. No UI runtime test was repeated.
+- Next implementation batch: broaden the MilkDrop equation environment and
+  complete warp/compositing shader translation so imported human presets use
+  their source behavior rather than the current procedural fallback.

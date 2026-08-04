@@ -2066,12 +2066,21 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 "n": Float(sampleCount), "sample": samples[index],
                 "phase": phase, "ang": phase, "r": abs(x), "d": abs(x)
             ]
+            var waveVariables = variables
+            if advancedFeaturesEnabled {
+                for equation in preset.waveEquations {
+                    waveVariables[equation.target] = equation.expression.evaluate(
+                        variables: waveVariables, fields: [:]
+                    )
+                }
+            }
+            let waveSample = waveVariables["sample"] ?? samples[index]
             let equationValue = advancedFeaturesEnabled
                 ? preset.vertexEquations.reduce(Float(0)) {
-                    $0 + $1.expression.evaluate(variables: variables, fields: [:])
+                    $0 + $1.expression.evaluate(variables: waveVariables, fields: [:])
                 }
                 : 0
-            values[index] = min(max(samples[index] * 3.0 + equationValue, -1), 1)
+            values[index] = min(max(waveSample * 3.0 + equationValue, -1), 1)
         }
         waveformSamplesTexture?.replace(
             region: MTLRegionMake2D(0, 0, sampleCount, 1), mipmapLevel: 0,

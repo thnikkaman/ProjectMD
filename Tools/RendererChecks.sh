@@ -111,9 +111,9 @@ rg -q 'fractalPipeline' "$swift_source" && rg -q 'projectmd_fractal_bloom_fragme
   echo "fractal-bloom render-family pipeline contract is missing" >&2
   exit 1
 }
-rg -q 'active feature-testing rotation' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && \
-  rg -q 'id: "projectmd.fractal-bloom"' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
-  echo "feature-only preset rotation contract is missing" >&2
+rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && \
+  rg -q 'downloadedChoices' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+  echo "feature and downloaded preset rotation contract is missing" >&2
   exit 1
 }
 rg -q 'stepIndex < 16' "$metal_source" || {
@@ -160,8 +160,8 @@ rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift
     echo "preset-selection contract is missing" >&2
     exit 1
 }
-rg -q 'active feature-testing rotation' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
-    echo "focused preset rotation contract is missing" >&2
+rg -q 'downloadedChoices' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'featureFixtures' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'Latest MilkDrop features' "$swift_source" || {
+    echo "feature fixture and human preset catalog contract is missing" >&2
     exit 1
 }
 rg -q 'pixelEquationCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'motionVectorCount' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'importedWaveMode' "$repo_root/Sources/ProjectMDPreset.swift" || {
@@ -323,7 +323,7 @@ rg -q 'parseLogicalOr' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'case
   echo "MilkDrop logical equation compatibility contract is missing" >&2
   exit 1
 }
-rg -q 'case register\(Int\)' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'frameRegisters' "$repo_root/Sources/ProjectMDApp.swift" && rg -q 'registers0' "$metal_source" && rg -q 'wavecode_0"' "$repo_root/Sources/ProjectMDPreset.swift" || {
+rg -q 'case register\(Int\)' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'frameRegisters' "$repo_root/Sources/ProjectMDApp.swift" && rg -q 'registers0' "$metal_source" && rg -q 'wavecode_0_' "$repo_root/Sources/ProjectMDPreset.swift" || {
   echo "persistent MilkDrop register and wavecode contract is missing" >&2
   exit 1
 }
@@ -331,6 +331,12 @@ rg -q 'case variable\(String\)' "$repo_root/Sources/ProjectMDPreset.swift" && \
   rg -q 'frameVariables' "$repo_root/Sources/ProjectMDApp.swift" && \
   rg -q 'mtime = mtime' "$repo_root/Resources/Presets/CreamOfTheCrop/Reaction/Cloudy/cope - drove through ghosts to get here.milk" || {
   echo "stateful MilkDrop frame-variable contract is missing" >&2
+  exit 1
+}
+rg -q 'ProjectMDWaveEquation' "$repo_root/Sources/ProjectMDPreset.swift" && \
+  rg -q 'waveEquations' "$repo_root/Sources/ProjectMDApp.swift" && \
+  rg -q 'wavecode_0' "$repo_root/Sources/ProjectMDPreset.swift" || {
+  echo "MilkDrop wavecode equation contract is missing" >&2
   exit 1
 }
 rg -q 'gammaAdjustment' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'fGammaAdj' "$repo_root/Sources/ProjectMDPreset.swift" && rg -q 'projectmd_apply_effects' "$metal_source" || {
