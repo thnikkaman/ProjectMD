@@ -1369,6 +1369,41 @@ struct ProjectMDPreset {
         echoZoom: 1.03
     )
 
+    private static func batchStyle(identifier: String, displayName: String,
+                                   tint: SIMD4<Float>, styleMode: Float,
+                                   waveScale: Float, rotation: Float) -> ProjectMDPreset {
+        ProjectMDPreset(
+            identifier: identifier,
+            displayName: displayName,
+            version: 1,
+            zoom: 1.0,
+            rotation: rotation,
+            decay: 0.962,
+            warp: 0.016,
+            ringFrequency: 14.0 + styleMode,
+            ringSpeed: 0.7 + styleMode * 0.03,
+            orbitFrequency: 3.0 + styleMode * 0.1,
+            orbitSpeed: -1.0 - styleMode * 0.04,
+            tint: tint,
+            waveAlpha: 0.30,
+            waveScale: waveScale,
+            styleMode: styleMode,
+            echoAlpha: 0.30,
+            echoZoom: 1.02
+        )
+    }
+
+    static let orbitalBloom = batchStyle(identifier: "projectmd.orbital-bloom", displayName: "Orbital Bloom", tint: SIMD4<Float>(0.18, 0.04, 0.28, 1), styleMode: 21, waveScale: 1.10, rotation: 0.18)
+    static let neonHelix = batchStyle(identifier: "projectmd.neon-helix", displayName: "Neon Helix", tint: SIMD4<Float>(0.02, 0.16, 0.30, 1), styleMode: 22, waveScale: 1.18, rotation: -0.28)
+    static let liquidGrid = batchStyle(identifier: "projectmd.liquid-grid", displayName: "Liquid Grid", tint: SIMD4<Float>(0.04, 0.22, 0.16, 1), styleMode: 23, waveScale: 1.04, rotation: 0.12)
+    static let spectrumComet = batchStyle(identifier: "projectmd.spectrum-comet", displayName: "Spectrum Comet", tint: SIMD4<Float>(0.24, 0.08, 0.02, 1), styleMode: 24, waveScale: 1.26, rotation: -0.20)
+    static let vortexPetals = batchStyle(identifier: "projectmd.vortex-petals", displayName: "Vortex Petals", tint: SIMD4<Float>(0.20, 0.02, 0.16, 1), styleMode: 25, waveScale: 1.12, rotation: 0.34)
+    static let crystalShards = batchStyle(identifier: "projectmd.crystal-shards", displayName: "Crystal Shards", tint: SIMD4<Float>(0.04, 0.14, 0.24, 1), styleMode: 26, waveScale: 0.94, rotation: -0.16)
+    static let auroraThreads = batchStyle(identifier: "projectmd.aurora-threads", displayName: "Aurora Threads", tint: SIMD4<Float>(0.02, 0.20, 0.12, 1), styleMode: 27, waveScale: 1.20, rotation: 0.22)
+    static let pulseRings = batchStyle(identifier: "projectmd.pulse-rings", displayName: "Pulse Rings", tint: SIMD4<Float>(0.26, 0.10, 0.03, 1), styleMode: 28, waveScale: 1.08, rotation: -0.08)
+    static let inkStorm = batchStyle(identifier: "projectmd.ink-storm", displayName: "Ink Storm", tint: SIMD4<Float>(0.03, 0.03, 0.14, 1), styleMode: 29, waveScale: 1.14, rotation: 0.42)
+    static let solarFlare = batchStyle(identifier: "projectmd.solar-flare", displayName: "Solar Flare", tint: SIMD4<Float>(0.28, 0.06, 0.01, 1), styleMode: 30, waveScale: 1.30, rotation: -0.36)
+
     static let vortexGeometry = ProjectMDPreset(
         identifier: "projectmd.vortex-geometry",
         displayName: "Vortex Geometry",

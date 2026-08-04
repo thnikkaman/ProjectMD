@@ -893,6 +893,85 @@ fragment float4 projectmd_depth_mesh_fragment(
     return float4(projectmd_apply_effects(min(feedback + color * familyFeatureStrength, 1.0), uniforms), 1.0);
 }
 
+// Ten new visual styles share a bounded procedural family so the test build
+// can review ten genuinely different color/shape treatments without pulling
+// the full human preset catalog into the picker.
+fragment float4 projectmd_batch_styles_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> waveformSamples [[texture(1)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    int mode = int(clamp(floor(uniforms.style.x + 0.5), 21.0, 30.0));
+    float2 p = (in.uv - 0.5) * float2(1.0, 0.62);
+    float radius = length(p);
+    float angle = atan2(p.y, p.x);
+    float sample = 0.5 + 0.5 * sin(angle * 2.0 + time * 0.12);
+    sample = waveformSamples.sample(frameSampler, float2(sample, 0.5)).r;
+    float spectrum = spectrumSamples.sample(frameSampler, float2(fract(radius * 1.7), 0.5)).r;
+    float3 previous = previousFrame.sample(frameSampler, fract(in.uv + float2(0.004 * sin(time), 0.003 * cos(time)))).rgb * 0.38;
+    float3 color = float3(0.0);
+
+    if (mode == 21) {
+        float petals = 7.0 + floor(treble * 4.0);
+        float folded = abs(fract(angle / (6.2831853 / petals) + 0.5) - 0.5);
+        float bloom = 0.5 + 0.5 * sin(folded * petals * 18.0 + radius * 24.0 - time * 1.4);
+        float edge = smoothstep(0.045, 0.0, abs(radius - (0.20 + sample * 0.30 + bloom * 0.05)));
+        color = float3(0.35 + treble * 0.35, 0.08 + mid * 0.40, 0.48 + bass * 0.45) * (edge + bloom * 0.10);
+    } else if (mode == 22) {
+        float helix = sin(angle * 3.0 + radius * 35.0 - time * (2.0 + mid * 2.0));
+        float line = smoothstep(0.18, 0.0, abs(helix)) * smoothstep(0.95, 0.04, radius);
+        color = line * float3(0.04 + bass * 0.22, 0.30 + mid * 0.46, 0.65 + treble * 0.30);
+    } else if (mode == 23) {
+        float2 grid = abs(fract(p * (8.0 + bass * 5.0) + time * 0.04) - 0.5);
+        float lines = smoothstep(0.055, 0.0, min(grid.x, grid.y));
+        float flow = 0.5 + 0.5 * sin(radius * 25.0 - angle * 4.0 - time);
+        color = lines * (0.22 + flow * 0.35) * float3(0.05 + bass * 0.24, 0.42 + mid * 0.34, 0.22 + treble * 0.40);
+    } else if (mode == 24) {
+        float cometAngle = time * 0.45 + bass * 0.5;
+        float2 comet = float2(cos(cometAngle), sin(cometAngle)) * (0.22 + bass * 0.12);
+        float glow = exp(-dot(p - comet, p - comet) / (0.006 + treble * 0.012));
+        float tail = exp(-abs(cross(float3(p, 0), float3(comet, 0)).z) / 0.035) * smoothstep(0.8, 0.05, dot(p, comet));
+        color = (glow + tail * 0.55) * float3(0.80 + treble * 0.18, 0.18 + mid * 0.38, 0.03 + bass * 0.25);
+    } else if (mode == 25) {
+        float petal = 0.5 + 0.5 * sin(angle * 9.0 + time * 0.8 + radius * 16.0);
+        float ring = smoothstep(0.04, 0.0, abs(radius - (0.16 + petal * (0.25 + bass * 0.12))));
+        color = ring * float3(0.62 + treble * 0.25, 0.06 + mid * 0.35, 0.36 + bass * 0.48);
+    } else if (mode == 26) {
+        float shard = abs(sin(p.x * 18.0 + p.y * 7.0 + time)) + abs(cos(p.y * 21.0 - p.x * 5.0 - time * 0.7));
+        float facets = smoothstep(0.55, 0.0, abs(shard - (0.8 + sample * 0.8)));
+        color = facets * float3(0.10 + treble * 0.22, 0.36 + mid * 0.42, 0.70 + bass * 0.25);
+    } else if (mode == 27) {
+        for (int threadIndex = 0; threadIndex < 5; threadIndex++) {
+            float t = float(threadIndex);
+            float curve = (t - 2.0) * 0.13 + sin(p.x * (5.0 + t) + time * (0.6 + t * 0.1)) * (0.07 + mid * 0.05);
+            float line = smoothstep(0.028 + treble * 0.01, 0.0, abs(p.y - curve));
+            color += line * float3(0.06 + bass * 0.20 + t * 0.03, 0.38 + mid * 0.36, 0.22 + treble * 0.48);
+        }
+    } else if (mode == 28) {
+        float rings = 0.5 + 0.5 * sin(radius * (32.0 + bass * 18.0) - time * (2.0 + treble * 2.0));
+        float edge = smoothstep(0.18, 0.0, abs(rings - 0.5));
+        color = edge * float3(0.76 + treble * 0.18, 0.22 + mid * 0.34, 0.04 + bass * 0.32);
+    } else if (mode == 29) {
+        float ink = sin(p.x * 8.0 + sin(p.y * 10.0 + time) * 3.0 - time)
+            + cos(p.y * 11.0 + sin(p.x * 7.0 - time * 0.8) * 2.0);
+        float plume = smoothstep(0.55, 0.0, abs(ink * 0.5));
+        color = plume * float3(0.08 + bass * 0.25, 0.10 + mid * 0.25, 0.46 + treble * 0.38);
+    } else {
+        float flare = exp(-radius * radius / (0.02 + bass * 0.05));
+        float rays = pow(max(0.0, cos(angle * 8.0 + time * 0.7)), 18.0) * (0.3 + treble);
+        float corona = smoothstep(0.72, 0.05, radius) * (0.5 + 0.5 * sin(radius * 30.0 - time * 2.0));
+        color = (flare + rays * 0.55 + corona * 0.18) * float3(0.95, 0.28 + mid * 0.4, 0.03 + bass * 0.32);
+    }
+    color += spectrum * (0.04 + bass * 0.08) * float3(0.20, 0.28, 0.48);
+    return float4(projectmd_apply_effects(min(previous + color, 1.0), uniforms), 1.0);
+}
+
 // A new liquid ribbon family: broad audio-reactive bands flow through the
 // frame, twist around a moving vortex, and leave colored feedback trails.
 fragment float4 projectmd_liquid_ribbon_fragment(

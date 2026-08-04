@@ -156,7 +156,7 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.liquid-ribbon' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.solar-flare' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "preset-selection contract is missing" >&2
     exit 1
 }
@@ -207,6 +207,12 @@ rg -q 'projectmd_wavecode_feature_fragment' "$repo_root/Sources/ProjectMDRendere
   rg -q 'liquidRibbonPipeline' "$swift_source" && \
   rg -q 'styleMode: 20.0' "$repo_root/Sources/ProjectMDPreset.swift" || {
     echo "focused wavecode/liquid-ribbon visual routing contract is missing" >&2
+    exit 1
+}
+rg -q 'projectmd_batch_styles_fragment' "$repo_root/Sources/ProjectMDRenderer.metal" && \
+  rg -q 'batchStylesPipeline' "$swift_source" && \
+  rg -q 'styleMode: 30' "$repo_root/Sources/ProjectMDPreset.swift" || {
+    echo "ten-style batch visual routing contract is missing" >&2
     exit 1
 }
 rg -q 'func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'movePreset\(by:' "$swift_source" && rg -q 'Label\("Next"' "$swift_source" && rg -q 'Label\("Previous"' "$swift_source" || {

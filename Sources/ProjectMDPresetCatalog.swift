@@ -21,7 +21,16 @@ enum ProjectMDPresetCatalog {
 
     static func choices() -> [ProjectMDPresetChoice] {
         let featureFixtures = [
-            ProjectMDPresetChoice(id: "projectmd.liquid-ribbon", displayName: "Liquid Ribbon", fallback: .liquidRibbon)
+            ProjectMDPresetChoice(id: "projectmd.orbital-bloom", displayName: "Orbital Bloom", fallback: .orbitalBloom),
+            ProjectMDPresetChoice(id: "projectmd.neon-helix", displayName: "Neon Helix", fallback: .neonHelix),
+            ProjectMDPresetChoice(id: "projectmd.liquid-grid", displayName: "Liquid Grid", fallback: .liquidGrid),
+            ProjectMDPresetChoice(id: "projectmd.spectrum-comet", displayName: "Spectrum Comet", fallback: .spectrumComet),
+            ProjectMDPresetChoice(id: "projectmd.vortex-petals", displayName: "Vortex Petals", fallback: .vortexPetals),
+            ProjectMDPresetChoice(id: "projectmd.crystal-shards", displayName: "Crystal Shards", fallback: .crystalShards),
+            ProjectMDPresetChoice(id: "projectmd.aurora-threads", displayName: "Aurora Threads", fallback: .auroraThreads),
+            ProjectMDPresetChoice(id: "projectmd.pulse-rings", displayName: "Pulse Rings", fallback: .pulseRings),
+            ProjectMDPresetChoice(id: "projectmd.ink-storm", displayName: "Ink Storm", fallback: .inkStorm),
+            ProjectMDPresetChoice(id: "projectmd.solar-flare", displayName: "Solar Flare", fallback: .solarFlare)
         ]
         // Keep test builds focused on the features currently under review.
         // The complete bundled human catalog remains parsed/importable through

@@ -1204,6 +1204,15 @@ actually integrated.
   trails; it is not a renamed existing Ribbon Field.
 - Only Liquid Ribbon is exposed in this build so its colors, shape flow, and
   motion can be judged without older approved families mixed in.
+
+## Latest implementation — 2026-08-03 (ten-style visual batch)
+
+- The next simulator batch contains exactly ten new styles: Orbital Bloom,
+  Neon Helix, Liquid Grid, Spectrum Comet, Vortex Petals, Crystal Shards,
+  Aurora Threads, Pulse Rings, Ink Storm, and Solar Flare.
+- They use a dedicated bounded Metal family with separate procedural geometry
+  branches, audio-band response, spectrum shimmer, and feedback. Older
+  fixtures and the human catalog are excluded from this test picker.
 - `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running
