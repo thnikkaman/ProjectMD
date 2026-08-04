@@ -108,6 +108,7 @@ struct ProjectMDPreset {
         case 11.5..<12.5: return "ribbon-field"
         case 12.5..<13.5: return "starfield"
         case 13.5..<14.5: return "depth-mesh"
+        case 14.5..<15.5: return "fractal-bloom"
         default: return "milkdrop-subset"
         }
     }
@@ -1583,6 +1584,26 @@ struct ProjectMDPreset {
         styleMode: 14.0,
         echoAlpha: 0.35,
         echoZoom: 1.02
+    )
+
+    static let fractalBloom = ProjectMDPreset(
+        identifier: "projectmd.fractal-bloom",
+        displayName: "Fractal Bloom",
+        version: 1,
+        zoom: 1.0,
+        rotation: 0.12,
+        decay: 0.90,
+        warp: 0.01,
+        ringFrequency: 8.0,
+        ringSpeed: 0.4,
+        orbitFrequency: 5.0,
+        orbitSpeed: -0.8,
+        tint: SIMD4<Float>(0.12, 0.025, 0.20, 1),
+        waveAlpha: 0.28,
+        waveScale: 1.4,
+        styleMode: 15.0,
+        echoAlpha: 0.24,
+        echoZoom: 1.01
     )
 
     func frameUniforms(time: Float, pulse: Float, aspect: Float) -> ProjectMDFrameUniforms {

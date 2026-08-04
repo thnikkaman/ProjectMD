@@ -50,6 +50,10 @@ adds a separate procedural waveform overlay pass. The PCM adapter supplies
 bounded Goertzel measurements for three fixed frequency bands; this is a
 real-time-friendly first analysis stage, not a general-purpose FFT waveform.
 
+Fractal Bloom is a separate Metal family rather than another parameter variant:
+it folds the complex plane into audio-reactive petals, iterates a bounded
+escape field, and mixes the result with feedback and spectrum energy.
+
 This slice deliberately does not parse arbitrary MilkDrop preset equation
 blocks, and it does not translate arbitrary GLSL shaders,
 transitions, noise textures, or projectM's C++ preset engine.

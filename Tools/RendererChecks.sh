@@ -107,6 +107,10 @@ rg -q 'depthMeshPipeline' "$swift_source" && rg -q 'usesDepthMeshFamily' "$swift
   echo "depth-mesh render-family pipeline contract is missing" >&2
   exit 1
 }
+rg -q 'fractalPipeline' "$swift_source" && rg -q 'projectmd_fractal_bloom_fragment' "$metal_source" && rg -q 'styleMode: 15' "$repo_root/Sources/ProjectMDPreset.swift" || {
+  echo "fractal-bloom render-family pipeline contract is missing" >&2
+  exit 1
+}
 rg -q 'stepIndex < 16' "$metal_source" || {
   echo "bounded volumetric ray-march contract is missing" >&2
   exit 1
@@ -279,7 +283,7 @@ rg -q 'func pauseProofOfConcept' "$swift_source" && rg -q 'func resumeProofOfCon
   echo "audio pause/resume contract is missing" >&2
   exit 1
 }
-rg -q 'useMilkdropSubset \? milkdropPipeline : feedbackPipeline' "$swift_source" || {
+rg -q 'selectedPipeline = milkdropPipeline' "$swift_source" && rg -q 'selectedPipeline = feedbackPipeline' "$swift_source" || {
     echo "Metal subset fallback selection contract is missing" >&2
     exit 1
 }

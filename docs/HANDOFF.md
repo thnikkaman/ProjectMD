@@ -1090,3 +1090,22 @@ actually integrated.
 - The next feature boundary is to expose parsed preset capability/state in the
   UI and add an explicit per-preset equation diagnostics view, rather than
   repeating canvas startup checks.
+
+## Latest implementation — 2026-08-03 (Fractal Bloom family)
+
+- Added a genuinely separate visualization family, **Fractal Bloom**. It uses
+  a dedicated Metal fragment pipeline with folded complex-plane iteration,
+  audio-reactive iteration depth, petal count, feedback, and spectrum color.
+  It is selected as style family 15 and is exposed as a built-in preset choice
+  alongside the three focused downloaded presets.
+- This is a new renderer path, not another scalar variation of the existing
+  MilkDrop subset. The pipeline is guarded and falls back through the existing
+  renderer selection if unavailable.
+- `git diff --check`, `Tools/RendererChecks.sh`, and the clean unsigned Debug
+  simulator build passed. Xcode retained only the known AppIntents metadata
+  skip warning. The arm64 device-target build still needs to be rerun after
+  this family addition; no physical device was installed or launched.
+- Focused manual test: choose **Fractal Bloom**, then compare it directly with
+  the existing feedback, downloaded, and depth families while changing bass,
+  mid, and treble sources. The expected result is a folded fractal/petal field,
+  not another ring or tunnel variation.

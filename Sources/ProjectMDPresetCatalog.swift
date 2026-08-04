@@ -51,10 +51,19 @@ enum ProjectMDPresetCatalog {
         // Keep the manual rotation small while exercising real downloaded
         // metadata and supported MilkDrop scalar fields. The full catalog
         // remains bundled for future feature-specific rotations.
-        return focused.count == 3 ? focused : [
+        return focused.count == 3 ? focused + [
+            ProjectMDPresetChoice(
+                id: "projectmd.fractal-bloom", displayName: "Fractal Bloom",
+                fallback: .fractalBloom
+            )
+        ] : [
             ProjectMDPresetChoice(
                 id: "projectmd.depth-mesh", displayName: "Depth Mesh",
                 fallback: .depthMesh
+            ),
+            ProjectMDPresetChoice(
+                id: "projectmd.fractal-bloom", displayName: "Fractal Bloom",
+                fallback: .fractalBloom
             )
         ]
     }

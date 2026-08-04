@@ -91,6 +91,61 @@ inline float3 projectmd_apply_effects(
     return clamp(processed, 0.0, 1.0);
 }
 
+// A distinct procedural family: a folded complex-plane bloom rather than the
+// ring/feedback field used by the base MilkDrop subset. The iteration count,
+// lobe rotation, and color temperature respond independently to the three
+// analyzer bands so this is visibly different even without an imported texture.
+fragment float4 projectmd_fractal_bloom_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> previousFrame [[texture(0)]],
+    texture2d<float> spectrumSamples [[texture(2)]],
+    sampler frameSampler [[sampler(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
+    float time = uniforms.timeAudio.x;
+    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
+    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
+    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float2 p = (in.uv - uniforms.center.xy) * 2.2;
+    p.x *= 1.0;
+    float radius = length(p);
+    float angle = atan2(p.y, p.x) + time * 0.16 + bass * 0.45;
+    float petals = max(3.0, uniforms.pattern.y + mid * 7.0);
+    float folded = abs(fract(angle / (6.2831853 / petals) + 0.5) - 0.5);
+    angle = folded * (6.2831853 / petals);
+    p = float2(cos(angle), sin(angle)) * radius;
+    float2 z = p;
+    float2 c = float2(-0.72 + sin(time * 0.21) * 0.08 + mid * 0.05,
+                      0.16 + cos(time * 0.17) * 0.08 + treble * 0.08);
+    float distanceField = 0.0;
+    float escape = 0.0;
+    int iterations = 8 + int(treble * 14.0);
+    for (int index = 0; index < 24; ++index) {
+        if (index >= iterations) { break; }
+        float2 squared = float2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y);
+        z = squared + c + float2(sin(time * 0.13 + float(index)) * bass * 0.012,
+                                 cos(time * 0.11 + float(index)) * mid * 0.012);
+        float magnitude = length(z);
+        distanceField += exp(-abs(magnitude - (0.72 + bass * 0.22)) * 9.0);
+        if (magnitude > 3.0) { escape = 1.0; break; }
+    }
+    float bloom = clamp(distanceField / max(float(iterations), 1.0), 0.0, 1.0);
+    float edge = smoothstep(1.08, 0.08, radius);
+    float spectrum = spectrumSamples.sample(frameSampler,
+        float2(clamp(0.12 + treble * 0.62, 0.0, 1.0), 0.5)).r;
+    float3 palette = float3(
+        0.18 + bloom * 0.76 + treble * 0.20,
+        0.025 + bloom * 0.20 + mid * 0.46,
+        0.24 + bloom * 0.70 + bass * 0.34);
+    palette += float3(sin(time * 0.7) * 0.05, cos(time * 0.5) * 0.04,
+                      sin(time * 0.4 + 2.0) * 0.06);
+    float3 prior = previousFrame.sample(frameSampler, fract(in.uv + p * 0.025)).rgb;
+    float3 color = mix(prior * 0.42, palette, clamp(0.42 + bloom * 0.72
+        + spectrum * 0.24 + bass * 0.18, 0.0, 1.0));
+    color *= edge * (0.74 + bloom * 0.70);
+    color += (1.0 - escape) * bloom * float3(0.22, 0.06, 0.34);
+    return float4(projectmd_apply_effects(color, uniforms), 1.0);
+}
+
 vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
     constexpr float2 positions[4] = {
         float2(-1.0, -1.0), float2(1.0, -1.0),
