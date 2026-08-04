@@ -13,6 +13,15 @@
 		AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* ProjectMDRenderer.metal */; };
 		AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* ProjectMDPreset.swift */; };
 		AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */; };
+		AA000000000000000000000C /* Compiler.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000028 /* Compiler.c */; };
+		AA000000000000000000000D /* Scanner.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000029 /* Scanner.c */; };
+		AA000000000000000000000E /* CompileContext.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002A /* CompileContext.c */; };
+		AA000000000000000000000F /* CompilerFunctions.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002B /* CompilerFunctions.c */; };
+		AA000000000000000000001A /* ExpressionTree.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002C /* ExpressionTree.c */; };
+		AA000000000000000000001B /* MemoryBuffer.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002D /* MemoryBuffer.c */; };
+		AA000000000000000000001C /* TreeFunctions.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002E /* TreeFunctions.c */; };
+		AA000000000000000000001D /* TreeVariables.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002F /* TreeVariables.c */; };
+		AA000000000000000000001E /* projectm-eval.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000033 /* projectm-eval.c */; };
 		AA000000000000000000000B /* 100-square.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* 100-square.milk */; };
 		AA000000000000000000000A /* CreamOfTheCrop in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000026 /* CreamOfTheCrop */; };
 /* End PBXBuildFile section */
@@ -30,6 +39,15 @@
 		AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPresetCatalog.swift; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
+		AA0000000000000000000028 /* Compiler.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Compiler.c; sourceTree = "<group>"; };
+		AA0000000000000000000029 /* Scanner.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Scanner.c; sourceTree = "<group>"; };
+		AA000000000000000000002A /* CompileContext.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = CompileContext.c; sourceTree = "<group>"; };
+		AA000000000000000000002B /* CompilerFunctions.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = CompilerFunctions.c; sourceTree = "<group>"; };
+		AA000000000000000000002C /* ExpressionTree.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ExpressionTree.c; sourceTree = "<group>"; };
+		AA000000000000000000002D /* MemoryBuffer.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = MemoryBuffer.c; sourceTree = "<group>"; };
+		AA000000000000000000002E /* TreeFunctions.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = TreeFunctions.c; sourceTree = "<group>"; };
+		AA000000000000000000002F /* TreeVariables.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = TreeVariables.c; sourceTree = "<group>"; };
+		AA0000000000000000000033 /* projectm-eval.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = api/projectm-eval.c; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -47,9 +65,27 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000031 /* Sources */,
+				AA0000000000000000000034 /* Upstream projectM-Eval */,
 				AA0000000000000000000012 /* Info.plist */,
 				AA0000000000000000000032 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000034 /* Upstream projectM-Eval */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000028 /* Compiler.c */,
+				AA0000000000000000000029 /* Scanner.c */,
+				AA000000000000000000002A /* CompileContext.c */,
+				AA000000000000000000002B /* CompilerFunctions.c */,
+				AA000000000000000000002C /* ExpressionTree.c */,
+				AA000000000000000000002D /* MemoryBuffer.c */,
+				AA000000000000000000002E /* TreeFunctions.c */,
+				AA000000000000000000002F /* TreeVariables.c */,
+				AA0000000000000000000033 /* projectm-eval.c */,
+			);
+			name = "Upstream projectM-Eval";
+			path = vendor/projectm/libprojectM-4.1.7/vendor/projectm-eval/projectm-eval;
 			sourceTree = "<group>";
 		};
 		AA0000000000000000000031 /* Sources */ = {
@@ -152,6 +188,15 @@
 				AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */,
 				AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */,
 				AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */,
+				AA000000000000000000000C /* Compiler.c in Sources */,
+				AA000000000000000000000D /* Scanner.c in Sources */,
+				AA000000000000000000000E /* CompileContext.c in Sources */,
+				AA000000000000000000000F /* CompilerFunctions.c in Sources */,
+				AA000000000000000000001A /* ExpressionTree.c in Sources */,
+				AA000000000000000000001B /* MemoryBuffer.c in Sources */,
+				AA000000000000000000001C /* TreeFunctions.c in Sources */,
+				AA000000000000000000001D /* TreeVariables.c in Sources */,
+				AA000000000000000000001E /* projectm-eval.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,6 +208,10 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/vendor/projectm-eval",
+				);
 				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
@@ -181,6 +230,10 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/vendor/projectm-eval",
+				);
 				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;

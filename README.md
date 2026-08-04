@@ -12,9 +12,10 @@ visualizer can later be embedded in a full music-player experience.
 
 ## Current status
 
-The repository now contains a buildable SwiftUI iOS shell and the first
-translated Metal MilkDrop subset. It does not yet include the upstream
-projectM engine or physical-device acceptance. See
+The repository now contains a buildable SwiftUI iOS shell, a real upstream
+projectM-Eval expression component, and the first translated Metal MilkDrop
+subset. It does not yet include the upstream OpenGL projectM renderer or
+physical-device runtime acceptance. See
 [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
 [docs/HANDOFF.md](docs/HANDOFF.md) for the authoritative continuation point.
 
@@ -34,6 +35,13 @@ It now eases into the translated stage and adds a procedural waveform overlay
 driven by bounded three-band PCM analysis.
 It is rendered through the bridge as an adaptation stage; it must not be
 described as full projectM output or a general-purpose FFT implementation.
+
+The bridge now links the C-only `projectM-Eval` component from the vendored
+projectM `v4.1.7` source and runs a deterministic startup self-probe. This
+proves that upstream MilkDrop expression compilation and execution can cross
+the iOS target boundary. The evaluator is not yet driving arbitrary preset
+rendering; the Metal subset remains the active renderer while the upstream
+OpenGL engine is assessed separately.
 
 Audio Diagnostic Mode freezes synthetic animation and displays the live PCM
 RMS and three band measurements, making the audio-to-visualizer control path

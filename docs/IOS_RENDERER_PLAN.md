@@ -5,10 +5,12 @@ rejects OpenGL ES when the platform is iOS. The app therefore keeps two
 separate boundaries:
 
 1. `ProjectMBridge` owns the future C-compatible projectM calls and PCM feed.
-   The current `CProjectMBridge` crosses the Swift/C boundary and exposes a
-   small translated Metal MilkDrop subset. It reports
-   `metal-milkdrop-subset-ready`; this is an adaptation stage, not the upstream
-   projectM engine.
+   The current `CProjectMBridge` crosses the Swift/C boundary, links the
+   upstream C-only `projectM-Eval` component, and exposes a small translated
+   Metal MilkDrop subset. A deterministic bridge self-probe compiles and
+   executes `time * 2 + 1` during setup. It reports
+   `projectm-eval-ready+metal-milkdrop-subset` when that probe succeeds; this
+   is an expression-engine slice, not the upstream projectM renderer.
 2. `MetalPreviewRenderer` currently validates the iOS display surface and
    owns a first Metal-backed feedback slice: two rotating RGBA render
    textures, a fullscreen warp fragment, and a final present pass. It can run
@@ -47,8 +49,9 @@ adds a separate procedural waveform overlay pass. The PCM adapter supplies
 bounded Goertzel measurements for three fixed frequency bands; this is a
 real-time-friendly first analysis stage, not a general-purpose FFT waveform.
 
-This slice deliberately does not translate arbitrary MilkDrop expressions,
-GLSL shaders, transitions, noise textures, or projectM's C++ preset engine.
+This slice deliberately does not use arbitrary MilkDrop expressions to drive
+the active renderer yet, and it does not translate arbitrary GLSL shaders,
+transitions, noise textures, or projectM's C++ preset engine.
 Those remain the next adaptation layers, and the current generated pattern
 must not be described as full projectM output.
 

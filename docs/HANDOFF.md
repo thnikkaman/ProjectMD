@@ -43,8 +43,10 @@ Last updated: 2026-08-02
   `vendor/projectm/PROJECTM-4.1.7.md`. Upstream CMake currently rejects iOS
   OpenGL ES builds, so no projectM binary is claimed yet.
 - Bridge status: `CProjectMBridge` is wired through the bridging header and
-  reports `metal-milkdrop-subset-ready`. It enables the translated Metal stage
-  after the proof-of-concept action; no upstream projectM symbols are linked.
+  links the upstream C-only projectM-Eval component. It reports
+  `projectm-eval-ready+metal-milkdrop-subset` after the deterministic
+  expression probe, then enables the translated Metal stage; the upstream
+  OpenGL projectM renderer is not linked.
 - Renderer: a first Metal-backed feedback preview now runs at a preferred
   60 FPS without audio. It owns two rotating RGBA render textures, a
   fullscreen warp/feedback fragment, a translated MilkDrop subset fragment, a
@@ -1038,3 +1040,29 @@ actually integrated.
   local CMake executable is not installed on this Mac, so do not claim a fresh
   configure probe or an iOS projectM library build until that dependency is
   deliberately added.
+
+## Latest implementation — 2026-08-03
+
+- The first upstream compatibility slice is now linked into the app target:
+  the C-only `projectM-Eval` sources from the vendored `v4.1.7` tree compile
+  for both simulator and arm64 iPhone targets. The full OpenGL projectM
+  renderer remains unlinked.
+- `CProjectMBridge` runs a deterministic setup self-probe by registering
+  `time`, compiling `time * 2 + 1`, and requiring the result `5`. The bridge
+  reports `projectm-eval-ready+metal-milkdrop-subset` when that probe passes;
+  the existing translated Metal renderer remains the active visual path.
+- Bridge startup diagnostics now record the bridge capability string, keeping
+  evaluator readiness distinguishable from the renderer adaptation status.
+- Validation passed: `git diff --check`, `Tools/RendererChecks.sh`, unsigned
+  Debug simulator build, and unsigned Debug arm64 iPhone-target build.
+  Xcode's only remaining warning is the known AppIntents metadata skip because
+  the target has no AppIntents dependency. `Tools/RegressionChecks.sh` is not
+  present in this repository and was not run.
+- An initial integrated build failed because the API source was referenced as
+  `projectm-eval.c` at the evaluator root; the actual path is
+  `api/projectm-eval.c`. The project reference was corrected and both builds
+  then passed. No physical device was installed or launched.
+- The next implementation step is to feed one bounded parsed per-frame value
+  from `projectM-Eval` into the existing typed Metal uniform boundary, with a
+  deterministic fixture and an opt-in fallback. Do not claim arbitrary
+  projectM preset execution or full renderer parity from the evaluator probe.

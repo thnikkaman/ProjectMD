@@ -662,12 +662,12 @@ protocol VisualizerController {
 }
 
 protocol ProjectMBridge {
-    var failureReason: String { get }
+    var statusMessage: String { get }
     func start() -> Bool
 }
 
 final class UnavailableProjectMBridge: ProjectMBridge {
-    let failureReason = "metal-adaptation-not-linked"
+    let statusMessage = "metal-adaptation-not-linked"
     func start() -> Bool { false }
 }
 
@@ -685,7 +685,7 @@ final class CProjectMBridge: ProjectMBridge {
         projectmd_projectm_bridge_destroy(handle)
     }
 
-    var failureReason: String {
+    var statusMessage: String {
         String(cString: projectmd_projectm_bridge_status_message(handle))
     }
 
@@ -713,12 +713,15 @@ final class ProjectMVisualizerController: VisualizerController {
     func start() {
         if bridge.start() {
             state = .metalMilkdropSubset
-            diagnostics.record(event: "renderer.backend.ready", fields: ["backend": "metal-milkdrop-subset"])
+            diagnostics.record(event: "renderer.backend.ready", fields: [
+                "backend": "metal-milkdrop-subset",
+                "bridge": bridge.statusMessage
+            ])
         } else {
             state = .metalPreview
             diagnostics.record(
                 event: "renderer.backend.unavailable",
-                fields: ["backend": "projectm", "reason": bridge.failureReason]
+                fields: ["backend": "projectm", "reason": bridge.statusMessage]
             )
             diagnostics.record(event: "renderer.metal.preview.started", fields: ["fps": "60"])
         }
