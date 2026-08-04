@@ -1800,26 +1800,27 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             advancedFeaturesEnabled ? 1 : 0,
             min(max(expressionPulse, 0), 1)
         )
-        let usesParticleFamily = useMilkdropSubset && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
-        let usesTunnelFamily = useMilkdropSubset && animatedPreset.styleMode >= 5.5
+        let usesParticleFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 4.5 && animatedPreset.styleMode < 5.5
+        let usesTunnelFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 5.5
             && animatedPreset.styleMode < 6.5
-        let usesPrimitiveFamily = useMilkdropSubset && animatedPreset.styleMode >= 6.5
+        let usesPrimitiveFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 6.5
             && animatedPreset.styleMode < 7.5
-        let usesVectorFamily = useMilkdropSubset && animatedPreset.styleMode >= 7.5
+        let usesVectorFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 7.5
             && animatedPreset.styleMode < 8.5
-        let usesVolumetricFamily = useMilkdropSubset && animatedPreset.styleMode >= 8.5
+        let usesVolumetricFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 8.5
             && animatedPreset.styleMode < 9.5
-        let usesPlasmaFamily = useMilkdropSubset && animatedPreset.styleMode >= 9.5
+        let usesPlasmaFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 9.5
             && animatedPreset.styleMode < 10.5
-        let usesKaleidoscopeFamily = useMilkdropSubset && animatedPreset.styleMode >= 10.5
+        let usesKaleidoscopeFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 10.5
             && animatedPreset.styleMode < 11.5
-        let usesRibbonFamily = useMilkdropSubset && animatedPreset.styleMode >= 11.5
+        let usesRibbonFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 11.5
             && animatedPreset.styleMode < 12.5
-        let usesStarfieldFamily = useMilkdropSubset && animatedPreset.styleMode >= 12.5
+        let usesStarfieldFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 12.5
             && animatedPreset.styleMode < 13.5
-        let usesFractalFamily = useMilkdropSubset && animatedPreset.styleMode >= 14.5
+        let usesFractalFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 14.5
             && animatedPreset.styleMode < 15.5
-        let usesDepthMeshFamily = useMilkdropSubset && animatedPreset.styleMode >= 15.5
+        let usesDepthMeshFamily = useMilkdropSubset && advancedFeaturesEnabled && animatedPreset.styleMode >= 13.5
+            && animatedPreset.styleMode < 14.5
         let usesDedicatedFamily = usesParticleFamily || usesTunnelFamily
             || usesPrimitiveFamily || usesVectorFamily || usesVolumetricFamily
             || usesPlasmaFamily || usesKaleidoscopeFamily || usesRibbonFamily

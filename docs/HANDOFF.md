@@ -1131,3 +1131,20 @@ actually integrated.
 - Next implementation batch: broaden the MilkDrop equation environment and
   complete warp/compositing shader translation so imported human presets use
   their source behavior rather than the current procedural fallback.
+
+## Latest implementation — 2026-08-03 (meaningful A/B baseline)
+
+- The `Latest MilkDrop features` toggle now controls visualization-family
+  routing, not only input/equation features. Off forces the base translated
+  MilkDrop subset pipeline; on enables the specialized particle, tunnel,
+  primitive, vector, volumetric, plasma, kaleidoscope, ribbon, starfield,
+  depth-mesh, and Fractal Bloom families.
+- This fixes the reported A/B regression where both modes could select the
+  same dedicated family and therefore look identical. The full human preset
+  catalog remains available; this change affects only the feature comparison
+  gate.
+- Validation passed `git diff --check`, `Tools/RendererChecks.sh`, unsigned
+  Debug simulator compilation, and unsigned Debug arm64 iPhone-target
+  compilation. No UI runtime test was repeated and no physical device was
+  installed or launched. The known AppIntents metadata-skip warning remains
+  non-blocking.
