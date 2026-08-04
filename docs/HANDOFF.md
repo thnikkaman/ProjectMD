@@ -1258,3 +1258,13 @@ actually integrated.
 - Exact continuation point: manually compare styles 1–4 in the simulator for
   distinct geometry and motion, then confirm styles 31–40 remain unchanged and
   working.
+
+## Follow-up repair — Wave Geometry overexposure — 2026-08-03
+
+- The desktop screenshot of style 4 confirmed that its grid geometry was
+  present but overpowered the entire frame with near-white lines. The grid was
+  reduced in density and brightness, given audio-responsive strength, and
+  blended with a blue field so the underlying motion remains visible.
+- Exact continuation point: rebuild and visually check style 4 for a readable
+  animated lattice without the washed-out white overlay; styles 1–3 and 31–40
+  are unchanged.

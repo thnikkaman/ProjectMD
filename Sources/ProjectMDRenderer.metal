@@ -414,11 +414,12 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         float spiralGlow = smoothstep(0.9, 0.05, radius) * spiralLine;
         generated += spiralGlow * float3(0.72 + treble * 0.25, 0.16 + mid * 0.28, 0.03);
     } else if (styleMode == 4) {
-        float2 grid = abs(fract(in.uv * 12.0) - 0.5);
-        float gridLine = smoothstep(0.035, 0.0, min(grid.x, grid.y));
-        float gridPulse = 0.5 + 0.5 * sin((in.uv.x + in.uv.y) * 38.0 - time * 1.6);
-        generated += gridLine * (0.36 + mid * 0.42)
-            + gridPulse * gridLine * float3(0.10, 0.22, 0.62);
+        float2 grid = abs(fract(in.uv * (9.0 + bass * 2.0)) - 0.5);
+        float gridLine = smoothstep(0.024, 0.0, min(grid.x, grid.y));
+        float gridPulse = 0.5 + 0.5 * sin((in.uv.x + in.uv.y) * 30.0 - time * 1.6);
+        float gridStrength = 0.10 + mid * 0.16 + treble * 0.10;
+        generated += gridLine * gridStrength * (0.60 + gridPulse * 0.40)
+            * float3(0.14 + bass * 0.08, 0.28 + mid * 0.18, 0.62 + treble * 0.20);
     }
     float invertAmount = clamp(uniforms.effects.x, 0.0, 1.0);
     generated = mix(generated, 1.0 - generated, invertAmount);
