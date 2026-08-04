@@ -1217,3 +1217,10 @@ actually integrated.
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running
   the focused build; manual per-fixture visual acceptance is pending.
+
+## Latest implementation — 2026-08-03 (all built-in fixture review)
+
+- At the user's request, the test picker now exposes all built-in renderer
+  fixtures together—approximately 40 named styles—so remaining implemented
+  families can be reviewed in one simulator build. The roughly 9,800 human
+  presets remain excluded from this focused review list.

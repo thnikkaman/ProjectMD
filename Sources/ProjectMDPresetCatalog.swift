@@ -21,6 +21,26 @@ enum ProjectMDPresetCatalog {
 
     static func choices() -> [ProjectMDPresetChoice] {
         let featureFixtures = [
+            ProjectMDPresetChoice(id: "projectmd.concentric-feedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
+            ProjectMDPresetChoice(id: "projectmd.aurora-pulse", displayName: "Aurora Pulse", fallback: .auroraPulse),
+            ProjectMDPresetChoice(id: "projectmd.ember-spiral", displayName: "Ember Spiral", fallback: .emberSpiral),
+            ProjectMDPresetChoice(id: "projectmd.wave-geometry", displayName: "Wave Geometry", fallback: .waveGeometry),
+            ProjectMDPresetChoice(id: "projectmd.wavecode-layer", displayName: "Wavecode Layer", fallback: .wavecodeLayer),
+            ProjectMDPresetChoice(id: "projectmd.dual-wavecode", displayName: "Dual Wavecode", fallback: .dualWavecode),
+            ProjectMDPresetChoice(id: "projectmd.triple-wavecode", displayName: "Triple Wavecode", fallback: .tripleWavecode),
+            ProjectMDPresetChoice(id: "projectmd.equation-motion", displayName: "Equation Motion", fallback: .equationMotion),
+            ProjectMDPresetChoice(id: "projectmd.tunnel-geometry", displayName: "Tunnel Geometry", fallback: .tunnelGeometry),
+            ProjectMDPresetChoice(id: "projectmd.liquid-ribbon", displayName: "Liquid Ribbon", fallback: .liquidRibbon),
+            ProjectMDPresetChoice(id: "projectmd.particle-field", displayName: "Particle Field", fallback: .particleField),
+            ProjectMDPresetChoice(id: "projectmd.primitive-mesh", displayName: "Primitive Mesh", fallback: .primitiveMesh),
+            ProjectMDPresetChoice(id: "projectmd.vector-wave", displayName: "Vector Wave", fallback: .vectorWave),
+            ProjectMDPresetChoice(id: "projectmd.volumetric-depth", displayName: "Volumetric Depth", fallback: .volumetricDepth),
+            ProjectMDPresetChoice(id: "projectmd.plasma-field", displayName: "Plasma Field", fallback: .plasmaField),
+            ProjectMDPresetChoice(id: "projectmd.kaleidoscope", displayName: "Kaleidoscope", fallback: .kaleidoscope),
+            ProjectMDPresetChoice(id: "projectmd.ribbon-field", displayName: "Ribbon Field", fallback: .ribbonField),
+            ProjectMDPresetChoice(id: "projectmd.starfield", displayName: "Starfield", fallback: .starfield),
+            ProjectMDPresetChoice(id: "projectmd.depth-mesh", displayName: "Depth Mesh", fallback: .depthMesh),
+            ProjectMDPresetChoice(id: "projectmd.fractal-bloom", displayName: "Fractal Bloom", fallback: .fractalBloom),
             ProjectMDPresetChoice(id: "projectmd.orbital-bloom", displayName: "Orbital Bloom", fallback: .orbitalBloom),
             ProjectMDPresetChoice(id: "projectmd.neon-helix", displayName: "Neon Helix", fallback: .neonHelix),
             ProjectMDPresetChoice(id: "projectmd.liquid-grid", displayName: "Liquid Grid", fallback: .liquidGrid),
@@ -30,7 +50,17 @@ enum ProjectMDPresetCatalog {
             ProjectMDPresetChoice(id: "projectmd.aurora-threads", displayName: "Aurora Threads", fallback: .auroraThreads),
             ProjectMDPresetChoice(id: "projectmd.pulse-rings", displayName: "Pulse Rings", fallback: .pulseRings),
             ProjectMDPresetChoice(id: "projectmd.ink-storm", displayName: "Ink Storm", fallback: .inkStorm),
-            ProjectMDPresetChoice(id: "projectmd.solar-flare", displayName: "Solar Flare", fallback: .solarFlare)
+            ProjectMDPresetChoice(id: "projectmd.solar-flare", displayName: "Solar Flare", fallback: .solarFlare),
+            ProjectMDPresetChoice(id: "projectmd.prism-cascade", displayName: "Prism Cascade", fallback: .prismCascade),
+            ProjectMDPresetChoice(id: "projectmd.electric-lace", displayName: "Electric Lace", fallback: .electricLace),
+            ProjectMDPresetChoice(id: "projectmd.orbit-garden", displayName: "Orbit Garden", fallback: .orbitGarden),
+            ProjectMDPresetChoice(id: "projectmd.wave-cathedral", displayName: "Wave Cathedral", fallback: .waveCathedral),
+            ProjectMDPresetChoice(id: "projectmd.chromatic-rain", displayName: "Chromatic Rain", fallback: .chromaticRain),
+            ProjectMDPresetChoice(id: "projectmd.fractal-foam", displayName: "Fractal Foam", fallback: .fractalFoam),
+            ProjectMDPresetChoice(id: "projectmd.magnetic-halo", displayName: "Magnetic Halo", fallback: .magneticHalo),
+            ProjectMDPresetChoice(id: "projectmd.velvet-storm", displayName: "Velvet Storm", fallback: .velvetStorm),
+            ProjectMDPresetChoice(id: "projectmd.pixel-nebula", displayName: "Pixel Nebula", fallback: .pixelNebula),
+            ProjectMDPresetChoice(id: "projectmd.solar-tides", displayName: "Solar Tides", fallback: .solarTides)
         ]
         // Keep test builds focused on the features currently under review.
         // The complete bundled human catalog remains parsed/importable through
