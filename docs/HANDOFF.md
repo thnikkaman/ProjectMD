@@ -1012,3 +1012,20 @@ actually integrated.
   outgoing preset renderer alive underneath the incoming renderer and fades
   the incoming view up over approximately 1.2 seconds. This is the only
   behavior needing manual confirmation in the next test.
+
+## Latest checkpoint — 2026-08-03
+
+- `git diff --check` passed and `Tools/RendererChecks.sh` passed.
+- An unsigned Debug `iphonesimulator` build passed with Xcode 26.6. Xcode
+  retained the known non-blocking empty supported-platforms destination
+  warning; AppIntents metadata extraction was skipped because the target has
+  no AppIntents dependency.
+- The resulting `com.thnikkaman.ProjectMD` build 2 installed and launched on
+  the configured iPhone 17 Pro simulator (`75BAB492-8B4C-4496-889C-020C7E746243`).
+  The launch screenshot showed the Metal canvas, approximately 60 FPS overlay,
+  active preset controls, texture controls, and audio controls. The physical
+  device was not launched or updated.
+- The remaining manual check is to change presets once while the renderer is
+  active and confirm the outgoing frame visibly melts into the incoming frame;
+  `simctl` cannot perform that UI interaction, so do not claim the crossfade is
+  runtime-accepted until it is observed manually.
