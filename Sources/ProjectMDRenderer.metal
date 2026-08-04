@@ -907,7 +907,7 @@ fragment float4 projectmd_batch_styles_fragment(
     float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
     float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
     float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
-    int mode = int(clamp(floor(uniforms.style.x + 0.5), 21.0, 30.0));
+    int mode = int(clamp(floor(uniforms.style.x + 0.5), 21.0, 40.0));
     float2 p = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(p);
     float angle = atan2(p.y, p.x);
@@ -962,11 +962,61 @@ fragment float4 projectmd_batch_styles_fragment(
             + cos(p.y * 11.0 + sin(p.x * 7.0 - time * 0.8) * 2.0);
         float plume = smoothstep(0.55, 0.0, abs(ink * 0.5));
         color = plume * float3(0.08 + bass * 0.25, 0.10 + mid * 0.25, 0.46 + treble * 0.38);
-    } else {
+    } else if (mode == 30) {
         float flare = exp(-radius * radius / (0.02 + bass * 0.05));
         float rays = pow(max(0.0, cos(angle * 8.0 + time * 0.7)), 18.0) * (0.3 + treble);
         float corona = smoothstep(0.72, 0.05, radius) * (0.5 + 0.5 * sin(radius * 30.0 - time * 2.0));
         color = (flare + rays * 0.55 + corona * 0.18) * float3(0.95, 0.28 + mid * 0.4, 0.03 + bass * 0.32);
+    } else if (mode == 31) {
+        float prism = abs(sin((p.x + p.y) * 15.0 - time * 1.4)) + abs(cos((p.x - p.y) * 12.0 + time));
+        float facets = smoothstep(0.45, 0.0, abs(prism - (0.8 + sample * 0.8)));
+        color = facets * float3(0.24 + treble * 0.42, 0.20 + mid * 0.35, 0.72 + bass * 0.22);
+    } else if (mode == 32) {
+        float laceA = sin(p.x * 24.0 + sin(p.y * 8.0 + time) * 4.0);
+        float laceB = cos(p.y * 22.0 + cos(p.x * 7.0 - time * 0.8) * 4.0);
+        float lace = smoothstep(0.20, 0.0, abs(laceA * laceB));
+        color = lace * float3(0.04 + bass * 0.22, 0.62 + mid * 0.28, 0.70 + treble * 0.26);
+    } else if (mode == 33) {
+        for (int orbit = 0; orbit < 6; orbit++) {
+            float o = float(orbit);
+            float orbitAngle = time * (0.3 + o * 0.07) + o * 1.047;
+            float orbitRadius = 0.10 + o * 0.055 + sample * 0.10;
+            float2 point = float2(cos(orbitAngle), sin(orbitAngle)) * orbitRadius;
+            float flower = exp(-dot(p - point, p - point) / (0.0015 + bass * 0.004));
+            color += flower * float3(0.12 + o * 0.04, 0.42 + mid * 0.30, 0.16 + treble * 0.32);
+        }
+    } else if (mode == 34) {
+        float arches = abs(sin(p.x * 10.0 + time * 0.35)) * (0.5 + 0.5 * cos(p.y * 8.0 - time));
+        float pillars = smoothstep(0.18, 0.0, abs(arches - (0.42 + sample * 0.35)));
+        float dome = smoothstep(0.03, 0.0, abs(radius - (0.35 + sin(angle * 6.0 + time) * 0.06)));
+        color = (pillars + dome) * float3(0.30 + treble * 0.32, 0.12 + mid * 0.40, 0.58 + bass * 0.28);
+    } else if (mode == 35) {
+        float rain = 0.5 + 0.5 * sin(p.x * 42.0 + sin(p.y * 6.0 + time) * 2.0 - time * 2.0);
+        float drops = smoothstep(0.28, 0.0, abs(rain - 0.5)) * smoothstep(0.9, 0.0, abs(p.y + 0.2 * sin(p.x * 8.0 + time)));
+        color = drops * float3(0.10 + bass * 0.22, 0.30 + mid * 0.42, 0.72 + treble * 0.25);
+    } else if (mode == 36) {
+        float foam = sin(p.x * 13.0 + time) * sin(p.y * 14.0 - time * 0.7);
+        float bubbles = smoothstep(0.20, 0.0, abs(foam - sample * 0.8));
+        color = bubbles * float3(0.58 + treble * 0.24, 0.16 + mid * 0.42, 0.42 + bass * 0.36);
+    } else if (mode == 37) {
+        float field = sin(radius * 28.0 - angle * 4.0 - time * 1.3 + sample * 3.0);
+        float halo = smoothstep(0.22, 0.0, abs(field)) * smoothstep(0.9, 0.05, radius);
+        color = halo * float3(0.82 + treble * 0.16, 0.34 + mid * 0.38, 0.06 + bass * 0.28);
+    } else if (mode == 38) {
+        float storm = sin(p.x * 7.0 + sin(p.y * 9.0 + time) * 4.0)
+            + cos(p.y * 8.0 + sin(p.x * 6.0 - time * 0.8) * 3.0);
+        float velvet = smoothstep(0.50, 0.0, abs(storm * 0.25));
+        color = velvet * float3(0.38 + treble * 0.38, 0.04 + mid * 0.30, 0.48 + bass * 0.40);
+    } else if (mode == 39) {
+        float2 cell = fract((p + 0.5) * (18.0 + bass * 8.0)) - 0.5;
+        float pixel = smoothstep(0.42, 0.10, max(abs(cell.x), abs(cell.y)));
+        float nebula = 0.5 + 0.5 * sin(radius * 20.0 - time + angle * 5.0);
+        color = pixel * nebula * float3(0.16 + treble * 0.38, 0.22 + mid * 0.32, 0.62 + bass * 0.30);
+    } else {
+        float tide = sin(p.y * 14.0 + sin(p.x * 5.0 + time) * 3.0 - time * 1.2);
+        float crest = smoothstep(0.16, 0.0, abs(tide)) * (0.5 + bass * 0.8);
+        float sun = exp(-dot(p - float2(0.22 * cos(time * 0.3), 0.18 * sin(time * 0.4)), p - float2(0.22 * cos(time * 0.3), 0.18 * sin(time * 0.4))) / 0.025);
+        color = (crest + sun) * float3(0.92 + treble * 0.08, 0.28 + mid * 0.42, 0.03 + bass * 0.30);
     }
     color += spectrum * (0.04 + bass * 0.08) * float3(0.20, 0.28, 0.48);
     return float4(projectmd_apply_effects(min(previous + color, 1.0), uniforms), 1.0);

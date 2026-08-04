@@ -1224,3 +1224,18 @@ actually integrated.
   fixtures together—approximately 40 named styles—so remaining implemented
   families can be reviewed in one simulator build. The roughly 9,800 human
   presets remain excluded from this focused review list.
+
+## Focused visual review batch — 2026-08-03
+
+- The test picker is now limited to 14 styles: the four original fixtures that
+  still appeared visually identical (Concentric Feedback, Aurora Pulse, Ember
+  Spiral, and Wave Geometry), plus styles 31–40 (Prism Cascade through Solar
+  Tides). Previously accepted styles remain implemented but are not included
+  in this review build.
+- Styles 31–40 had been falling through to the base renderer. The Swift
+  pipeline selector now covers the full batch family through style 40, and the
+  Metal shader clamps modes through 40 with an explicit Solar Flare mode 30
+  branch, so each of the ten new styles reaches its own procedural branch.
+- Exact continuation point: validate the 14-style simulator build. Compare
+  only the four original fixtures and the ten repaired styles; do not rotate
+  through the accepted styles unless a regression is reported.

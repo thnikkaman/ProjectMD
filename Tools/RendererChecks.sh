@@ -156,7 +156,7 @@ rg -q 'ProgressView\(value: progress\)' "$swift_source" && rg -q 'currentFilePro
   echo "audio-file progress contract is missing" >&2
   exit 1
 }
-rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.solar-flare' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
+rg -q 'static func choices\(\)' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'ProjectMDPresetChoice' "$repo_root/Sources/ProjectMDPresetCatalog.swift" && rg -q 'projectmd.prism-cascade' "$repo_root/Sources/ProjectMDPresetCatalog.swift" || {
     echo "preset-selection contract is missing" >&2
     exit 1
 }

@@ -1833,7 +1833,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let usesLiquidRibbonFamily = useMilkdropSubset && advancedFeaturesEnabled
             && animatedPreset.styleMode >= 19.5 && animatedPreset.styleMode < 20.5
         let usesBatchStylesFamily = useMilkdropSubset && advancedFeaturesEnabled
-            && animatedPreset.styleMode >= 20.5 && animatedPreset.styleMode < 30.5
+            && animatedPreset.styleMode >= 20.5 && animatedPreset.styleMode < 40.5
         let usesDedicatedFamily = usesParticleFamily || usesTunnelFamily
             || usesPrimitiveFamily || usesVectorFamily || usesVolumetricFamily
             || usesPlasmaFamily || usesKaleidoscopeFamily || usesRibbonFamily
