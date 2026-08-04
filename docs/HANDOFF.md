@@ -1177,6 +1177,9 @@ actually integrated.
   the analyzer bands were zero. Its two-arm path now has a strong
   audio-independent spiral baseline, with audio expanding the arms instead of
   being required to make them visible.
+- Dual Wavecode's next visual check exposed a horizontal seam at the polar
+  wrap boundary. Its waveform lookup now uses a continuous circular mapping,
+  removing the hard texture-coordinate discontinuity.
 - `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug simulator
   build, unsigned Debug arm64 iPhone-target build, simulator installation,
   launch, and a launch screenshot passed. The simulator was observed running

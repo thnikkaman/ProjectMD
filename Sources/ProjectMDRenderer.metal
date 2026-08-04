@@ -928,7 +928,10 @@ fragment float4 projectmd_wavecode_feature_fragment(
     } else if (mode == 17) {
         for (int arm = 0; arm < 2; arm++) {
             float armAngle = angle + float(arm) * 3.1415926 + time * (0.32 + mid * 0.18);
-            float samplePosition = fract(armAngle / 6.2831853 + 0.5);
+            // Map the circular arm to a continuous sample coordinate. A raw
+            // fract(angle) wrap creates a visible horizontal seam where the
+            // left edge meets the center-facing polar boundary.
+            float samplePosition = 0.5 + 0.5 * sin(armAngle);
             float sample = waveformSamples.sample(frameSampler, float2(samplePosition, 0.5)).r;
             float spiral = 0.16
                 + 0.12 * sin(armAngle * 1.7 - time * 0.85)
