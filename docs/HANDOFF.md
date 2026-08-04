@@ -1148,3 +1148,11 @@ actually integrated.
   compilation. No UI runtime test was repeated and no physical device was
   installed or launched. The known AppIntents metadata-skip warning remains
   non-blocking.
+
+## Project operating rule — 2026-08-03
+
+- The acceptance loop is visual first: each new renderer feature or meaningful
+  visualization batch must be installed and launched in the simulator for the
+  user to inspect the colors, shapes, and motion. Backend-only checks do not
+  replace that visual checkpoint. After the user confirms a feature works,
+  proceed to the next new visualization feature and push that build for review.
