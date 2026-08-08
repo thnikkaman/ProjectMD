@@ -171,6 +171,12 @@ void projectm_opengl_render_frame(projectm_handle instance)
     projectMInstance->RenderFrame();
 }
 
+void projectm_opengl_set_target_framebuffer(projectm_handle instance, unsigned int framebuffer)
+{
+    auto projectMInstance = handle_to_instance(instance);
+    projectMInstance->SetTargetFramebuffer(framebuffer);
+}
+
 void projectm_set_beat_sensitivity(projectm_handle instance, float sensitivity)
 {
     auto projectMInstance = handle_to_instance(instance);

@@ -390,9 +390,8 @@ void Framebuffer::RemoveAttachment(int framebufferIndex, GLenum attachmentType)
     glBindFramebuffer(GL_FRAMEBUFFER, m_framebufferIds.at(framebufferIndex));
 
     glFramebufferTexture2D(GL_FRAMEBUFFER, attachmentType, GL_TEXTURE_2D, 0, 0);
-    UpdateDrawBuffers(framebufferIndex);
-
     m_attachments.at(framebufferIndex).erase(attachmentType);
+    UpdateDrawBuffers(framebufferIndex);
 
     // Reset to previous read/draw buffers
     glBindFramebuffer(GL_READ_FRAMEBUFFER, m_framebufferIds.at(m_readFramebuffer));

@@ -39,6 +39,13 @@ auto PresetTransition::IsDone() const -> bool
     return m_durationSeconds <= 0.0 || secondsSinceStart >= m_durationSeconds;
 }
 
+void PresetTransition::Restart()
+{
+    m_transitionStartTime = std::chrono::system_clock::now();
+    m_lastFrameTime = m_transitionStartTime;
+    m_hasRenderedFirstFrame = false;
+}
+
 void PresetTransition::Draw(const Preset& oldPreset,
                             const Preset& newPreset,
                             const RenderContext& context,
@@ -66,6 +73,17 @@ void PresetTransition::Draw(const Preset& oldPreset,
         linearProgress = secondsSinceStart / m_durationSeconds;
         cosineProgress = (-std::cos(linearProgress * PI) + 1.0) * 0.5;
         bicubicProgress = linearProgress < 0.5 ? 4.0 * linearProgress * linearProgress * linearProgress : 1.0 - pow(-2.0 * linearProgress + 2.0, 3.0) / 2.0;
+    }
+
+    // Loading a preset and drawing its first frame are separate operations.
+    // Keep the first compositor sample explicitly at the outgoing image so
+    // the new preset cannot flash for one frame before the blend begins.
+    if (!m_hasRenderedFirstFrame)
+    {
+        linearProgress = 0.0;
+        cosineProgress = 0.0;
+        bicubicProgress = 0.0;
+        m_hasRenderedFirstFrame = true;
     }
 
     m_transitionShader->Bind();

@@ -1298,3 +1298,1235 @@ actually integrated.
 - Exact continuation point: rebuild and visually check style 4 for a readable
   animated lattice without the washed-out white overlay; styles 1–3 and 31–40
   are unchanged.
+
+## Escargot Windows comparison — 2026-08-03
+
+- The user's Windows reference is `/Users/brian/Downloads/milkdrop.png`. The
+  iOS comparison captures are `/Users/brian/Desktop/Simulator Screenshot - iPhone 17 Pro - 2026-08-03 at 20.23.51.png`
+  and `/Users/brian/Desktop/ProjectMD-Escargot-shape-instances-3.png`.
+- The first iOS result was conclusively a scalar/procedural fallback: pale
+  radial color with no repeated shapes, sprites, or custom shader structure.
+  Bundling the ten presets and 257 dependent resources did not make them
+  execute.
+- The follow-up pass parses Escargot's `shapecode_0_num_inst=444` and
+  `shapecode_1_num_inst=1`, resolves `SpriteName=sprites\\lazer2.jpg`, and
+  renders a bounded procedural approximation. Simulator evidence now shows
+  `lazer2.jpg` loaded and a ring-texture field, but it still does not resemble
+  the Windows reference. This is not accepted as MilkDrop compatibility.
+- Confirmed boundary: the Escargot look depends on `shape_0_init`/
+  `shape_0_per_frame` megabuf execution and custom `warp_1`/`comp_1` shader
+  bodies. Scalar parsing plus cosmetic instance math cannot reproduce it. The
+  next real phase must add a MilkDrop equation/megabuf execution layer and
+  translate relevant warp/comp operations to Metal, or adopt a separately
+  validated native projectM-compatible runtime. Do not move to the other nine
+  human presets until this exact comparison materially improves.
+- Latest checks: `git diff --check`, `Tools/RendererChecks.sh`, unsigned Debug
+  simulator build, install, clean relaunch, and screenshot capture passed. The
+  physical device was not launched or updated.
+- End-of-session repository state: the asset-reference resolver, shape-instance
+  uniform, procedural instance approximation, automatic preset texture wiring,
+  and this handoff update are intentional uncommitted changes in
+  `Sources/ProjectMDApp.swift`, `Sources/ProjectMDPreset.swift`,
+  `Sources/ProjectMDPresetCatalog.swift`, and `Sources/ProjectMDRenderer.metal`.
+- Tomorrow's first action: inspect this diff, preserve or revise the current
+  asset/instance work, then implement the real equation/megabuf execution
+  boundary for Escargot before adding more preset-specific visual tests.
+
+## Latest implementation — 2026-08-04 (bounded megabuf execution)
+
+- The existing bounded MilkDrop equation interpreter now owns persistent
+  local and global memory windows for `megabuf(index)` and `gmegabuf(index)`.
+  Frame and shape equation assignments such as `megabuf(0)=value` execute in
+  source order, and reads see values written by earlier frames. Memory is
+  clamped to 4,096 slots per window and values are bounded to the existing
+  equation range, so malformed presets cannot allocate unbounded state.
+- Equation memory resets whenever the active preset changes. This keeps an
+  imported preset from inheriting state from a previous preset while allowing
+  Escargot-style shape initialization and per-frame code to share state.
+- Validation passed `git diff --check`, `Tools/RendererChecks.sh`, and an
+  unsigned Debug simulator build. The build emitted the known empty
+  supported-platforms destination warning, the harmless AppIntents
+  metadata-skip warning, and existing vendored projectM-Eval documentation
+  warnings; none blocked compilation.
+- Build `com.thnikkaman.ProjectMD` version `0.2.0`, build `2` was installed
+  and launched on simulator `75BAB492-8B4C-4496-889C-020C7E746243`. A fresh
+  screenshot confirmed the Metal canvas and Escargot asset texture render,
+  but the horizontal seam and procedural ring approximation remain visible;
+  this is not yet accepted as a match for `/Users/brian/Downloads/milkdrop.png`.
+- Exact continuation point: use the new persistent memory path to implement
+  the Escargot `shape_0_init`/`shape_0_per_frame` behavior and translate the
+  relevant `warp_1`/`comp_1` operations. Keep the visual checkpoint focused on
+  Escargot and do not move to the other nine archive presets until the seam and
+  major Windows-reference structure improve.
+
+## Latest investigation — 2026-08-04 (Escargot Eval boundary and GPU handoff)
+
+- Upstream research confirms that the reference projectM implementation treats
+  instanced custom shapes, persistent shape init/per-frame variable pools,
+  textured shapes, and comp/warp shader parsing as separate compatibility
+  requirements. MilkDrop authoring documentation specifies up to 1,024 shape
+  instances and persistent shape variables; projectM's release notes call out
+  instanced shapes, textured-shape coordinates, comp/warp parsing, and
+  `megabuf`/`loop` support as compatibility fixes.
+- The first projectM-Eval bridge failed because the preset parser removed each
+  numbered value's terminal semicolon, then the source assembler concatenated
+  fragments directly. CRLF normalization alone was insufficient. The source
+  assembler now restores semicolons between statements while preserving
+  continuation fragments ending in commas; shape 0's loop/if blocks and shape
+  1's per-frame program both compile.
+- Fresh simulator diagnostics now report Escargot shape 0 as
+  `init=present per_frame=present ready=true` and shape 1 as
+  `init=absent per_frame=present ready=true`. The CPU evaluator returns bounded
+  instance data; a 256-instance upload reports approximately 52 in-frame
+  coordinates while maintaining approximately 60 FPS.
+- The renderer now uploads up to 256 evaluated instances using an exact
+  `rgba32Float` texel-read path, and presets with active shape programs are
+  routed through the shape-compositing decision. These changes are diagnostic
+  progress only: the captured iOS image still does not materially resemble
+  `/Users/brian/Downloads/milkdrop.png`.
+- A controlled GPU probe showed that the displayed image did not change even
+  when the shape compositor was forced to a centered/high-alpha marker or when
+  its output was forced red. Therefore the remaining blocker is the actual
+  Metal command/output handoff (or a different presentation path), not the
+  projectM-Eval parser or shape coordinates. All temporary probes were removed.
+- Validation after this investigation: `git diff --check`,
+  `Tools/RendererChecks.sh`, repeated unsigned Debug simulator builds,
+  simulator installs, clean relaunches, diagnostics review, and screenshot
+  capture passed. The physical device was not launched or updated. Known
+  non-blocking Xcode warnings remain the empty supported-platforms destination
+  warning and AppIntents metadata extraction being skipped because the target
+  has no AppIntents dependency.
+- Exact continuation point: trace the Metal command encoder and presentation
+  path for the Escargot shape-compositing pass, proving which texture reaches
+  `presentEncoder` before changing shape math again. Then restore a real
+  instance-data draw path, implement the relevant `warp_1`/`comp_1` operations,
+  and compare a fresh screenshot against the Windows reference. Keep all
+  changes focused on Escargot; do not move to the other nine archive presets.
+
+## Latest repair — 2026-08-04 (simulator lockup during audio start)
+
+- Simulator diagnostics showed the renderer holding approximately 5–7 ms
+  frame time at 60 FPS while idle, then degrading to approximately 50 ms and
+  18–20 FPS immediately after the proof-of-concept audio path started. The
+  audio path recorded `audio.engine.started`; no ProjectMD crash, Metal/GPU
+  fault, watchdog, jetsam, or exception was reported. The simulator was later
+  manually shut down after becoming unresponsive.
+- Root cause identified in `PCMAdapter.receive`: every 512-frame audio tap
+  callback performed a 64-bin DFT with `sin`/`cos`, alongside callback-time
+  array allocation and locking. This competed with the Metal renderer and
+  made audio start the trigger for the apparent host lockup.
+- The repair replaces the callback DFT with a bounded 64-bin time-domain
+  energy envelope. Atomic RMS/bass/mid/treble publication remains unchanged;
+  the envelope only preserves the renderer's spectrum texture contract.
+- The Escargot fragment approximation is also capped at 96 evaluated/rendered
+  instances instead of 256, and the unavailable `photo.badge.minus`/`photo.badge.xmark`
+  symbols were replaced with the available `trash` symbol.
+- `Tools/RendererChecks.sh`, `git diff --check`, and unsigned Debug simulator
+  compilation passed. The repaired build was installed in place and launched
+  on simulator `75BAB492-8B4C-4496-889C-020C7E746243`; its idle diagnostics
+  remained near 60 FPS with approximately 5.5–6.8 ms frame times and no recent
+  ProjectMD fault log entries.
+- Exact continuation point: manually press **Start proof of concept** on the
+  newly installed build and observe audio-start frame time, host responsiveness,
+  and the PCM meters. Confirm that generated tone and the selected file path
+  both remain usable. If audio still causes a stall, isolate the next suspect
+  from the measured start-time trace before changing renderer math again.
+
+## Latest repair — 2026-08-05 (generated-audio render-thread stall)
+
+- Manual simulator validation of the previous build reproduced the reported
+  failure: the Metal visualization was visible, but starting audio locked the
+  simulator almost immediately and required closing it. Diagnostics recorded
+  `audio.engine.started` and continued renderer frame events, with no
+  ProjectMD crash, Metal fault, or exception evidence. The existing callback
+  repair had removed the 64-bin DFT, but generated tones still used an
+  `AVAudioSourceNode` that performed per-sample `sin`, pulse, sweep, and phase
+  work on the real-time audio render thread.
+- The generated tone path now precomputes a one-second PCM loop for fixed tones
+  or an eight-second PCM sweep, then schedules it on `AVAudioPlayerNode` with
+  looping. File playback and the mixer PCM tap remain unchanged; stopping
+  still detaches and clears the player node. This moves transcendental math
+  out of the real-time render callback while preserving the test-tone and
+  sweep behavior.
+- `git diff --check`, `Tools/RendererChecks.sh`, and unsigned Debug simulator
+  compilation passed. The known empty supported-platforms destination warning
+  and harmless AppIntents metadata-skip warning remain non-blocking. The
+  repaired build was installed in place and launched on simulator
+  `75BAB492-8B4C-4496-889C-020C7E746243`; audio was not started automatically.
+- Exact continuation point: manually press **Start proof of concept** on the
+  newly installed build. Observe whether the simulator remains responsive,
+  whether the renderer stays near its target cadence, and whether the PCM
+  meters respond. Then test **Stop and reset audio**, the other generated tone
+  selections, and the selected-file path. Do not touch a physical device.
+
+## Latest repair — 2026-08-05 (selected-file mixer-tap stall)
+
+- The generated-buffer repair did not affect the user's reproduced failure:
+  the simulator diagnostics identified the active source as
+  `app-owned-audio-file` for the selected FLAC. Renderer frames continued
+  after `audio.engine.started`, but the simulator became unresponsive. The
+  failing path was therefore the mixer tap, not the generated-tone source.
+- `PCMAdapter.receive` no longer allocates waveform, stereo, or spectrum
+  arrays, takes locks, sorts values, or performs logarithmic frequency math in
+  the 512-frame tap callback. It now performs one allocation-free scalar pass
+  for RMS and a bounded transient envelope, then publishes the three reactive
+  levels through the existing C atomic adapter. Detailed waveform/spectrum
+  analysis remains deferred until it can run away from the audio callback.
+- `Tools/RendererChecks.sh` was updated to validate the new allocation-free
+  analyzer contract. `git diff --check`, the renderer checks, and the unsigned
+  Debug simulator build passed. The build was installed in place and launched
+  on simulator `75BAB492-8B4C-4496-889C-020C7E746243`; no physical device was
+  used.
+- Exact continuation point: with the selected FLAC still available, manually
+  press **Start proof of concept** and observe simulator responsiveness,
+  renderer cadence, and PCM meters. If stable, test Stop/reset and generated
+  tones afterward. Do not touch a physical device.
+
+## Latest isolation — 2026-08-05 (selected-file AVAudioPlayer path)
+
+- Removing the selected-file mixer tap did not resolve the simulator stall, so
+  the remaining selected-file `AVAudioEngine` path was isolated as the next
+  suspect. Selected files now use `AVAudioPlayer` directly with a prepared
+  player, optional looping, pause/resume, stop cleanup, and delegate-backed
+  completion. They do not attach an engine node, start the engine, or install
+  a mixer tap. Generated tones retain the AVAudioEngine path for separate
+  testing.
+- `git diff --check`, `Tools/RendererChecks.sh`, and unsigned Debug simulator
+  compilation passed. The AVAudioPlayer isolation build was installed in place
+  and launched on simulator `75BAB492-8B4C-4496-889C-020C7E746243`; no
+  physical device was used.
+- Exact continuation point: with the selected FLAC, manually press **Start
+  proof of concept**. If the simulator remains responsive, test pause/resume,
+  stop/reset, looping, and natural completion. If it still stalls, the likely
+  boundary is the simulator's audio session/decoder service or an interaction
+  outside the ProjectMD engine/tap implementation. Do not touch a physical
+  device.
+
+## Latest isolation — 2026-08-05 (advanced renderer transition)
+
+- Selected-file playback through `AVAudioPlayer` still reproduced the stall,
+  eliminating the selected-file AVAudioEngine, mixer tap, and engine-node
+  paths. Diagnostics showed idle Metal frames near 6 ms, followed after the
+  proof-of-concept action by `renderer.backend.ready` and approximately
+  12–24 ms frames. The shared transition was `visualizerController.start()`,
+  which activates the projectM evaluator and advanced waveform/shape path.
+- The current isolation build leaves the base Metal preview active when
+  **Start proof of concept** is pressed and records
+  `renderer.start.deferred`; playback still starts. This is diagnostic and
+  temporary, not an accepted final renderer behavior.
+- `git diff --check`, `Tools/RendererChecks.sh`, and unsigned Debug simulator
+  compilation passed. The build was installed in place and launched on
+  simulator `75BAB492-8B4C-4496-889C-020C7E746243`; no physical device was
+  used.
+- Exact continuation point: manually press **Start proof of concept** with
+  the selected FLAC. If the simulator remains stable, profile and reduce the
+  projectM/advanced renderer path, especially per-frame shape evaluation and
+  equation texture generation, before re-enabling it. If it still stalls,
+  inspect the simulator's audio service independently.
+
+## Latest repair — 2026-08-05 (bounded advanced shape workload)
+
+- The base-renderer isolation was stable but removed the projectM
+  visualization, confirming that the advanced renderer transition was the
+  failing workload. The advanced renderer is re-enabled.
+- Escargot's shape compositor now uses a 16-instance budget instead of 96.
+  This bounds both CPU shape evaluation and the fragment shader's per-pixel
+  instance loop while retaining visible repeated-shape structure. The
+  selected-file path remains on `AVAudioPlayer` during this checkpoint.
+- `git diff --check`, `Tools/RendererChecks.sh`, and unsigned Debug simulator
+  compilation passed. The build was installed in place and launched on
+  simulator `75BAB492-8B4C-4496-889C-020C7E746243`; no physical device was
+  used.
+- Exact continuation point: manually press **Start proof of concept** with
+  the selected FLAC. Confirm that the visualization remains visible and the
+  simulator stays responsive. Observe the renderer metrics; if stable, test
+  a larger shape budget incrementally rather than restoring 96 at once.
+
+## Latest implementation — 2026-08-05 (geometry-based authored shape rendering)
+
+- The fullscreen `projectmd_waveform_fragment` instance loop was removed. It
+  previously tested every shape against every output pixel and could read past
+  the temporary 16-record texture when the preset still advertised 444
+  instances. Custom shapes now execute their per-instance equations on the CPU,
+  generate triangle geometry, and render through separate alpha and additive
+  Metal pipelines over the waveform/composite target.
+- The geometry path accepts authored counts through the existing parser limit
+  of 4,096 instances, supports both parsed custom-shape slots, raises polygon
+  sides to the upstream-compatible 100 maximum, and preserves the existing
+  projectM-Eval megabuf/per-frame execution boundary. This is a stable shape
+  rendering path, not yet a complete projectM compatibility implementation:
+  dynamic per-instance colors, borders/thick outlines, textured-shape UV
+  parameters, and exact custom warp/comp shader semantics remain future work.
+- Simulator validation used the configured iPhone 17 Pro, build compiled with
+  Xcode and installed in place, and Escargot 006f was started with the selected
+  FLAC. The process remained alive for approximately 20 seconds at roughly
+  60 FPS; recorded frame time held between 9.3 and 9.9 ms after playback
+  started. A screenshot at
+  `/Users/brian/ProjectMD/projectmd-geometry-running.png` showed the active
+  visualization. No physical device was used.
+- `Tools/RendererChecks.sh` and `git diff --check` passed. The simulator build
+  passed after correcting one Swift protocol signature and one Metal reserved
+  identifier. Xcode retained the known empty-supported-platforms warning and
+  harmless AppIntents metadata-skip warning; neither blocked the build.
+- The selected-file diagnostic run still uses the temporary `AVAudioPlayer`
+  isolation path and reports zero PCM bands. Generated-tone playback retains
+  the mixer-tap PCM path. The next audio task is to restore a safe same-file
+  PCM path after the geometry workload is accepted; do not claim audio-reactive
+  FLAC acceptance from this run.
+- Exact continuation point: manually repeat the Escargot run on the simulator
+  with generated low/mid/high tones and verify the PCM meters respond while
+  geometry remains at the stable cadence. Then test the selected FLAC through a
+  non-blocking PCM analysis path, compare the repeated-shape structure against
+  `/Users/brian/Downloads/milkdrop.png`, and only afterward add complete
+  border/color/texture semantics and custom warp/comp translation. Do not
+  launch or update a physical device automatically.
+
+## Cross-project requirement — Resonance audio processing boundary
+
+- ProjectMD is a visualizer validation harness for the future Resonance audio
+  path. Its accepted final playback architecture must feed the visualizer from
+  the same safe, app-owned PCM processing boundary used by Resonance, with no
+  player-only path that leaves visualizer PCM empty.
+- The current selected-file `AVAudioPlayer` route is retained only as a stall
+  isolation diagnostic. It must not become the integration design. The next
+  audio implementation must restore file playback plus non-blocking PCM
+  delivery to the visualizer and preserve Resonance's callback-safety rules.
+
+## Latest implementation — 2026-08-05 (selected-file PCM restoration)
+
+- Selected files now use `AVAudioFile` plus `AVAudioPlayerNode` attached to
+  `AVAudioEngine.mainMixerNode`. The same mixer tap used by generated tones is
+  installed for both sources, so selected-file PCM reaches `PCMAdapter` and
+  therefore the visualizer's atomic audio-level boundary.
+- The tap remains callback-safe: it performs one scalar RMS/transient pass and
+  publishes bounded Bass/Mid/Treble values without allocating waveform or
+  spectrum arrays, locking, sorting, or running a DFT on the audio callback.
+  File pause/resume, looping schedule, progress timing, completion, and cleanup
+  remain on the engine/player-node path.
+- The simulator build passed `git diff --check`, `Tools/RendererChecks.sh`,
+  and Xcode simulator compilation. After installation on the configured iPhone
+  17 Pro simulator, the selected FLAC started through the restored engine path;
+  the screenshot showed nonzero PCM meters (`Bass 0.187`, `Mid 0.256`,
+  `Treble 0.018`) and the active visualization. Diagnostics then held roughly
+  60 FPS with 9.3–10.0 ms frame times for an extended run. No physical device
+  was used.
+- Xcode retained the known empty-supported-platforms destination warning and
+  harmless AppIntents metadata-skip warning; neither blocked the build.
+- Exact continuation point: manually test selected-file pause/resume, stop and
+  reset, looping, and natural completion while watching PCM meters and
+  renderer cadence. Then compare the same PCM boundary with Resonance's actual
+  audio-processing adapter and preserve the callback-safety contract during
+  integration. Do not launch or update a physical device automatically.
+
+## Latest implementation — 2026-08-06 (authored MilkDrop routing repair)
+
+- The Escargot preset was being classified as the generic volumetric-depth
+  family and routed through the procedural ray-marched fallback, which caused
+  the rendered result to collapse into a large blue/teal blur even though the
+  selected-file PCM path was healthy. Authored `projectmd.milkdrop3.*` presets
+  now use the MilkDrop compositing pipeline while retaining the CPU-generated
+  custom-shape geometry pass.
+- The rebuilt simulator run displayed Escargot's authored-looking radial
+  beams, colored structures, and star field rather than the prior uniform
+  volumetric blur. Selected-file PCM remained nonzero (`Bass 0.195`, `Mid
+  0.268`, `Treble 0.022`), and diagnostics held approximately 60 FPS at
+  9.3–10.0 ms/frame. Screenshot:
+  `/Users/brian/ProjectMD/projectmd-authored-route.png`. No physical device was
+  used.
+- The preset metadata still records its source style as `volumetric-depth`;
+  that describes the imported preset classification, while the new route is
+  the rendering decision for authored MilkDrop3 content. Complete projectM
+  custom warp/comp semantics and exact texture/shape compatibility remain
+  future work.
+- Exact continuation point: compare the repaired Escargot output against the
+  supplied reference image, then test additional authored MilkDrop3 presets
+  for recognizable structure and stability before expanding compatibility.
+
+## Latest implementation — 2026-08-06 (warp texture and instance boundary)
+
+- Escargot's bundled `warp_1` sampler is now resolved as the preset background
+  texture (`Pattern_045.jpg`) instead of reusing its `SpriteName` laser image
+  for the entire frame. The simulator canvas now shows the same spiral/fractal
+  material family as the supplied Windows reference, while selected-file PCM
+  remains active.
+- Evaluated custom-shape instances outside normalized view coordinates are
+  discarded rather than clamped to the frame edge. This removes the invalid
+  edge-streak amplification caused by expired depth particles.
+- The simulator build passed `git diff --check`, `Tools/RendererChecks.sh`,
+  and unsigned Debug compilation. The installed run held approximately 60 FPS
+  at 9.5–9.8 ms/frame with nonzero PCM levels. Screenshot:
+  `/Users/brian/ProjectMD/projectmd-warp-texture.png`. No physical device was
+  used.
+- This is an intermediate fidelity improvement, not acceptance against
+  `/Users/brian/Downloads/milkdrop.png`. The remaining mismatch is the native
+  instanced-shape depth distribution and the `warp_1`/`comp_1` shader behavior;
+  the next continuation point is to correct those evaluator/render-state
+  semantics before testing other presets.
+
+## Follow-up — 2026-08-06 (UV regression rollback)
+
+- A trial that explicitly clamped authored warp UVs produced a tiled/green
+  frame and was rejected. That change was reverted. The verified current
+  path retains the resolved `Pattern_045.jpg` background, the authored
+  per-pixel rotational warp approximation, and the evaluated-shape boundary
+  filtering.
+- After rollback, `git diff --check`, `Tools/RendererChecks.sh`, and unsigned
+  simulator compilation passed. The simulator again showed the prior warped
+  fractal composition at approximately 60 FPS and 9.5 ms/frame with active
+  PCM levels. Screenshot:
+  `/Users/brian/ProjectMD/projectmd-reverted-uv.png`.
+- Exact continuation point: keep the sampler addressing behavior unchanged
+  while implementing a separate native-style warp texture sampler or a
+  dedicated Metal texture path; do not reintroduce the rejected global UV
+  clamp.
+
+## Latest implementation — 2026-08-06 (authored ellipse geometry)
+
+- Escargot's evaluated shape-0 instances now preserve the landscape aspect
+  correction as flattened horizontal ellipses, while the single shape-1
+  center remains circular. This makes the depth-particle layer visibly closer
+  to the Windows reference without changing the stable PCM or texture path.
+- The simulator build passed `git diff --check`,
+  `Tools/RendererChecks.sh`, and unsigned Debug compilation. The installed
+  run showed the ellipse layer, active PCM levels, and approximately 60 FPS at
+  9.7–9.8 ms/frame. Screenshot:
+  `/Users/brian/ProjectMD/projectmd-ellipse-pass.png`.
+- The geometry summary recorded 445 evaluated instances and 89 valid
+  normalized in-frame positions. This confirms the evaluator state is being
+  transferred to the renderer; remaining differences are authored density,
+  depth scaling, textured-shape compositing, and full `warp_1`/`comp_1`
+  semantics. No physical device was used.
+
+## Direction correction — 2026-08-06 (shared renderer behavior only)
+
+- Preset-specific Escargot center-light behavior was withdrawn. The renderer
+  must not use visualization-name conditionals to decide shape appearance;
+  shape rendering belongs in the shared native-compatible preset semantics.
+- Future work is constrained to common infrastructure: native libprojectM
+  renderer integration, untouched `.milk` parsing/loading, referenced asset
+  resolution, equation/megabuf execution, warp/comp shader handling,
+  transitions, and the shared safe PCM input boundary.
+- After removing the special-case point-light branch,
+  `git diff --check`, `Tools/RendererChecks.sh`, and unsigned simulator
+  compilation passed. No physical device was used.
+
+## Latest implementation — 2026-08-06 (single-renderer preset transitions)
+
+- Preset changes no longer create two concurrent `MetalVisualizerView`
+  instances and fade them in SwiftUI. That duplicated the full renderer,
+  audio/PCM observation, feedback textures, and transition state, so the
+  outgoing and incoming visualizations could invalidate or obscure each
+  other.
+- The app now keeps one renderer alive. `MetalVisualizerRenderer.updatePreset`
+  captures the current feedback frame into its transition texture, resets the
+  shared evaluator state, and crossfades that frame into the new preset over
+  approximately 1.5 seconds. The transition is generic and does not inspect
+  preset names. The artificial fade-through-black was removed so adjacent
+  visualizations transition continuously.
+- Diagnostics now record `renderer.transition.begin` and
+  `renderer.transition.complete`. A simulator run confirmed preset changes
+  remained responsive, maintained approximately 60 FPS, and produced visible
+  incoming frames after Next/Previous changes. No physical device was used.
+- `git diff --check`, `Tools/RendererChecks.sh`, and unsigned Debug simulator
+  compilation passed. The exact next validation is to exercise several
+  untouched presets in sequence, including rapid Next/Previous changes, and
+  confirm every transition completes without a black frame or duplicate
+  renderer diagnostics.
+
+## Latest implementation — 2026-08-06 (preset-identity independence)
+
+- Removed the remaining renderer decisions keyed to the `projectmd.milkdrop3`
+  identifier. Pipeline selection now follows the shared renderer family and
+  parsed shape state; authored custom-shape geometry is marked from non-empty
+  evaluated shape programs, and texture wrapping uses the preset's parsed
+  `bTexWrap` value for every preset.
+- The Metal shader and C evaluator bridge comments and branches now describe
+  generic MilkDrop semantics rather than Escargot-specific behavior. The
+  catalog still names the archive fixtures only as test inputs; the renderer
+  does not inspect those names.
+- `git diff --check`, `Tools/RendererChecks.sh`, and unsigned Debug simulator
+  compilation passed. The installed simulator run showed both Sand Rose and
+  Stahlregen-family archive presets rendering while the renderer remained
+  responsive. A rapid preset sequence produced approximately 60 FPS for
+  normal frames, with heavier presets measured separately rather than causing
+  a lockup. No physical device was used.
+- Exact continuation point: add the native projectM OpenGL ES backend build
+  boundary. The current app still uses the Metal compatibility backend; the
+  vendored upstream renderer remains unlinked because its CMake port rejects
+  iOS and its OpenGL context cannot draw directly into the MTKView drawable.
+
+## Native framework preparation — 2026-08-06
+
+- The vendored upstream platform boundary now recognizes iOS as an OpenGL ES
+  3 target. `projectM-opengl.h` selects the iOS `OpenGLES/ES3` headers instead
+  of desktop `OpenGL/gl3.h`, and the upstream CMake GLES branch now exposes an
+  iOS `OpenGL::GLES3` interface target linked to the OpenGLES framework.
+- A temporary arm64 iPhone-simulator compile probe reached upstream
+  `Renderer/Shader.cpp` successfully after this change. The probe emitted no
+  compile errors; it was not committed as a build artifact and did not link
+  the app.
+- This is framework preparation, not native-renderer acceptance. The next
+  implementation step is to build the complete upstream static library with
+  generated shader resources, then host it in a dedicated OpenGL ES view and
+  keep the existing Metal view as an explicit fallback until the native path
+  has independent runtime evidence.
+
+## Latest implementation — 2026-08-05 (native projectM renderer boundary)
+
+- `Tools/BuildProjectMNativeIOS.sh` now builds the vendored projectM 4.1.7
+  OpenGL ES sources, generated MilkDrop/transition shader resources, and SOIL2
+  into an app-local arm64 static archive during the Xcode build. The script
+  excludes projectm-eval because that C component is already compiled by the
+  app target.
+- `ProjectMDNativeProjectMBridge.mm` wraps projectM creation, window sizing,
+  preset-file loading, smooth transitions, stereo PCM submission, and frame
+  rendering. `ProjectMDNativeVisualizerView.swift` hosts it in an OpenGL ES 3
+  `GLKView` with a display-link cadence.
+- The active SwiftUI visualizer now instantiates the native projectM view, and
+  preset catalog entries retain their source URLs so transitions are performed
+  by projectM rather than by compatibility-family selection.
+- `Sources/ProjectMDRenderer.metal` and its Xcode build-phase reference are
+  removed. `Tools/RendererChecks.sh` now verifies native bridge contracts and
+  fails if the legacy shader source returns.
+- Simulator compilation passed after linking the native archive. The build
+  still emits the known empty supported-platforms destination warning and
+  duplicate `-lc++` linker warning; neither prevented compilation. Runtime
+  smoke evidence now records `renderer.native.ready`, native preset loading,
+  and `renderer.native.frame.begin/end` while the SwiftUI shell remains
+  responsive. The first visible native frame is magenta, indicating the next
+  issue is projectM shader/texture-resource setup rather than the old Metal
+  path. The raw PCM ring is not yet wired into projectM's audio API, and no
+  physical device was launched.
+
+## Exact continuation point
+
+1. Install and launch the current simulator build manually; confirm the
+   native view creates an OpenGL ES projectM instance and loads the first
+   bundled `.milk` file without a black or stale Metal frame.
+2. Add a bounded, non-blocking stereo PCM handoff from the AVAudioEngine tap to
+   `projectmd_native_projectm_add_stereo_pcm`, then verify generated tones and
+   user-selected audio drive native projectM.
+3. Exercise Next/Previous across multiple untouched MilkDrop3 presets and
+   verify projectM-owned smooth transitions, textures, shapes, and shader
+   behavior. Only after this runtime evidence should the dormant Metal
+   coordinator code in `ProjectMDApp.swift` be deleted.
+
+## Latest implementation — 2026-08-06 (native framebuffer and texture fix)
+
+- Corrected the generated shader-resource contract so `.inc` fragments use
+  `DECLARE_SHADER_ACCESSOR_NO_HEADER`, matching upstream projectM generation.
+- The native view now supplies the selected texture directory plus bundled
+  MilkDrop3 textures to projectM. Preset-load failures are captured through
+  the projectM callback and written to diagnostics.
+- Added the missing embedding boundary for projectM 4.1.7: the host supplies
+  the `GLKView` drawable framebuffer, and projectM composites into that target
+  instead of hardcoding framebuffer 0. GLES draw-buffer selection now matches
+  the target type.
+- `Tools/RendererChecks.sh`, `git diff --check`, and unsigned simulator build
+  passed. A fresh iPhone 17 Pro simulator run displayed a real native
+  projectM textured MilkDrop frame rather than the solid magenta frame. The
+  run remained responsive and recorded `renderer.native.ready` plus native
+  frame begin/end diagnostics. The physical device was not launched.
+
+## Exact continuation point
+
+1. Wire the bounded stereo PCM handoff from the audio engine into
+   `projectmd_native_projectm_add_stereo_pcm`, then verify generated tones and
+   user-selected audio drive the native projectM frame.
+2. Exercise Next/Previous across multiple untouched MilkDrop3 presets and
+   verify projectM-owned smooth transitions, textures, shapes, and shader
+   behavior. Watch for any preset whose dependent assets are not bundled.
+3. Only after those runtime checks should the dormant Metal coordinator code
+   in `ProjectMDApp.swift` be deleted.
+
+## Latest implementation — 2026-08-06 (native PCM transport)
+
+- The existing AVAudioEngine main-mixer tap now feeds a bounded single-producer/
+  single-consumer stereo PCM ring in `ProjectMDPCMLevel.c`. The native projectM
+  view drains at most its 480-frame waveform window per render and submits it
+  through `projectmd_native_projectm_add_stereo_pcm`; the audio callback does
+  not allocate or lock.
+- Renderer contracts, `git diff --check`, and unsigned simulator Debug and
+  generic iPhoneOS Release compilation passed. The simulator still shows a
+  responsive native projectM frame with the textured first visualization.
+- A signed physical-device build could not be produced because
+  `com.thnikkaman.ProjectMD` is not registered to development team
+  `98CWMFS26R` and no matching provisioning profile exists. The target
+  `SaiyanDenwa` was also unavailable; no physical app was installed or
+  launched.
+- The visible first-preset output still contains a horizontal mid-frame seam
+  in simulator evidence. It is now isolated to native projectM output rather
+  than the removed Metal path; physical-device comparison is still required
+  before deciding whether it is preset-authored or a remaining shared GL
+  state/feedback issue.
+
+## Exact continuation point
+
+1. Resolve the bundle-ID/team provisioning choice, then produce an in-place
+   signed device build for manual visualization coverage without launching it.
+2. Compare the seam on the physical phone across the first preset and several
+   untouched presets. If it reproduces broadly, inspect projectM feedback FBO
+   state and texture coordinates; if only the first preset shows it, preserve
+   native semantics and treat it as preset-authored until confirmed otherwise.
+3. Verify that generated tones and selected audio alter native projectM after
+   the phone build, then test projectM-owned transitions before deleting the
+   dormant Metal coordinator.
+
+## Tomorrow’s continuation — 2026-08-06
+
+Current state:
+
+- Native projectM 4.1.7 OpenGL ES rendering is active in the SwiftUI
+  visualizer. The old Metal shader source is removed from the target.
+- The native framebuffer handoff is fixed: projectM composites into the
+  `GLKView` drawable instead of framebuffer 0. Bundled and selected texture
+  directories are supplied to projectM.
+- The existing AVAudioEngine mixer tap now feeds native projectM through a
+  bounded lock-free stereo PCM ring. The simulator visualizer remains
+  responsive and renders a real textured MilkDrop frame.
+- `Tools/RendererChecks.sh`, `git diff --check`, unsigned simulator Debug,
+  and unsigned generic iPhoneOS Release compilation passed.
+- The first visible preset still shows a horizontal seam near the center in
+  simulator screenshots. Do not apply a preset-specific workaround until the
+  same preset and several others are compared on a physical phone.
+- No physical app was installed or launched. The target `SaiyanDenwa` was
+  unavailable, and the signed build is blocked because bundle identifier
+  `com.thnikkaman.ProjectMD` is not registered to development team
+  `98CWMFS26R` and has no matching provisioning profile.
+
+Tomorrow’s exact sequence:
+
+1. Recheck the active Apple team and provisioning choice. Use the project’s
+   correct registered bundle identifier/profile, or explicitly decide that
+   the ProjectMD bundle identifier should be registered to team `98CWMFS26R`.
+   Do not silently change the identifier.
+2. Run the signed generic iPhoneOS Release build and verify its signature.
+   Install in place only after a physical target becomes available; do not
+   launch the phone app automatically.
+3. On the phone, test the first visualization and at least three additional
+   untouched presets. Record whether the seam is universal, preset-specific,
+   or absent on device. Test Next/Previous transitions and confirm the app
+   stays responsive.
+4. Start generated audio and a selected audio file. Confirm the visualization
+   reacts to the same audio path used by the PCM adapter, then stop playback
+   and confirm rendering remains stable.
+5. If the seam reproduces across presets, inspect shared projectM feedback
+   framebuffer state, viewport/scissor state, and texture-coordinate handling.
+   If it appears only in the first preset, preserve native preset semantics
+   and document it as preset behavior pending further evidence.
+6. Do not delete the dormant Metal coordinator until physical native
+   rendering, PCM response, and projectM-owned transitions have passed.
+
+Useful validation commands:
+
+```sh
+cd /Users/brian/ProjectMD
+Tools/RendererChecks.sh
+git diff --check
+xcodebuild -project ProjectMD.xcodeproj -scheme ProjectMD -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath .deriveddata-device \
+  DEVELOPMENT_TEAM=98CWMFS26R \
+  -configuration Release build
+xcrun devicectl list devices
+```
+
+## Push retry — 2026-08-05
+
+- A physical-device push retry was attempted from the current dirty checkout
+  without changing source files. `SaiyanDenwa` remained paired but unavailable;
+  `devicectl` reported `tunnelState: unavailable`, so no install or launch was
+  attempted.
+- The signed Debug build with `DEVELOPMENT_TEAM=98CWMFS26R` failed during
+  provisioning input collection because no iOS development profile matches
+  `com.thnikkaman.ProjectMD`.
+- A second attempt with `CODE_SIGN_STYLE=Automatic` and
+  `-allowProvisioningUpdates` failed because the bundle identifier is not
+  available to team `98CWMFS26R`; Xcode could not register it or create a
+  matching profile. The only local profile is for
+  `com.chaseatron.Resonance` under another team.
+- Exact next continuation point: decide the registered ProjectMD bundle ID and
+  Apple development team/profile, then wait for `SaiyanDenwa` to report an
+  available tunnel before running a signed build and in-place install. Do not
+  silently change the identifier or launch the phone app automatically.
+
+## Tailscale push retry — 2026-08-05
+
+- The Mac's Tailscale client is active and sees the phone as `iphone181` at
+  `100.91.140.96`; ICMP and `tailscale ping` both succeeded. This proves IP
+  reachability only, not Apple developer-device transport.
+- `xcrun devicectl manage pair --device 100.91.140.96` could not find the
+  device, and `devicectl` continued to report the paired `SaiyanDenwa` device
+  with an unavailable tunnel. A direct install by the known device identifier
+  failed with CoreDevice error 1011 because CoreDevice could not locate it.
+- The original bundle ID remains unavailable to team `98CWMFS26R`. A build-time
+  override using the unique bundle ID `com.thnikkaman.ProjectMD.dev`, team
+  `98CWMFS26R`, automatic signing, and `-allowProvisioningUpdates` succeeded.
+  The resulting app was signed by the Brian development certificate and its
+  embedded profile identified team `98CWMFS26R`; the source project was not
+  changed.
+- Exact next continuation point: establish an Apple-supported CoreDevice
+  connection to `SaiyanDenwa` (USB or Xcode-supported local network pairing),
+  then install the already proven unique-bundle Debug build or repeat the
+  signed build. Tailscale alone is insufficient for `devicectl` discovery and
+  device installation. Do not launch automatically.
+
+## Physical push — 2026-08-07
+
+- The connected phone already contained ProjectMD as
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `2`.
+- The current local checkout built successfully as a signed arm64 Release
+  artifact using that installed bundle ID and development team `98CWMFS26R`.
+  Deep strict code-signature verification passed.
+- The signed app installed in place on `SaiyanDenawa` without uninstalling or
+  launching. `devicectl` verified version `0.2.0`, build `2`, and bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`.
+- The known non-blocking Xcode empty-supported-platforms warning and vendored
+  hlslparser deprecation/format warnings remained. Physical runtime,
+  visualization, audio, and seam acceptance remain manual follow-up tests.
+
+## Native renderer scrolling fix — 2026-08-07
+
+- The physical-device report showed the on-screen `0.0 FPS` counter was stale:
+  the active native projectM view did not publish the old Metal renderer's
+  `ProjectMDRenderStats`. The native view now publishes measured frame rate,
+  frame time, and estimated misses from its actual render callback.
+- The native `CADisplayLink` is now scheduled in the default run-loop mode,
+  allowing UIKit/SwiftUI scroll tracking to take priority instead of running
+  the expensive OpenGL ES frame synchronously during scroll gestures. The
+  native view also skips frames when its surface is off-screen. New installs
+  default to 30 FPS; the existing 30/60 FPS preference remains available.
+- `Tools/RendererChecks.sh`, `git diff --check`, signed arm64 Release build,
+  strict deep code-signature verification, and in-place installation passed.
+  The repaired app remains `com.briangarcia.ProjectMD.saiyandenwa`, version
+  `0.2.0`, build `2`; it was not launched.
+- Exact next continuation point: manually launch ProjectMD on SaiyanDenwa,
+  verify the native counter reports nonzero measured FPS, scroll through the
+  complete interface while audio/rendering is active, and compare 30 FPS and
+  60 FPS settings. Confirm that the visualizer resumes after scrolling and
+  that phone-wide responsiveness is restored. If 60 FPS remains expensive,
+  profile the native projectM callback on the physical device before changing
+  its rendering quality or moving the GL surface to a dedicated render path.
+
+## Native renderer Release optimization — 2026-08-07
+
+- The previous physical result was not an inherent iPhone-versus-S25
+  limitation. The custom `Tools/BuildProjectMNativeIOS.sh` script compiled the
+  vendored projectM C/C++ renderer directly with clang but supplied no
+  configuration-specific optimization flags, so its Release objects were
+  effectively unoptimized. This explains the 4–18 FPS native render timings
+  despite no audio workload.
+- Release native projectM builds now use `-O3 -DNDEBUG`; non-Release builds
+  retain `-O0 -g` for debugging. The app target remains its normal optimized
+  Release build. The native FPS counter now measures wall-clock display
+  cadence separately from average render-call duration, so a 30 FPS target is
+  not confused with a 30 ms render cost.
+- The native display link target is restored to 60 FPS by default and remains
+  in common run-loop modes so scrolling and continuous visualization can
+  coexist after the renderer is optimized. Off-screen rendering is still
+  skipped. ProjectMD build 3 (`0.2.0`) passed renderer checks, signed arm64
+  Release compilation, strict deep code-signature verification, and in-place
+  installation on `SaiyanDenwa` as
+  `com.briangarcia.ProjectMD.saiyandenwa`. The app was not launched.
+- Exact next continuation point: manually launch build 3, select 60 FPS if an
+  older saved 30 FPS preference remains, and compare simple and demanding
+  presets with and without audio. Verify measured FPS, visual quality,
+  scrolling, phone-wide responsiveness, and thermal behavior. Runtime FPS
+  improvement is not yet device-confirmed by Codex.
+
+## Heavy custom-shape optimization — 2026-08-07
+
+- The physical preset comparison confirmed that the remaining slow group is
+  workload-specific: presets 1, 5, 6, 7, 8, and 9 use large warp/composite
+  shaders, high motion-vector meshes, hundreds to over 1,500 custom-shape
+  instances, or combinations of those features. Presets 2, 3, 4, and 10 use
+  substantially smaller workloads.
+- `CustomShape::Draw` no longer allocates a `TexturedPoint` vector and border
+  vector for every instance. Each custom shape now reuses bounded storage
+  across instances and frames, and redundant VAO unbinds inside the instance
+  loop were removed. Rendering semantics, shape geometry, blending, and
+  texture behavior are unchanged.
+- Build 4 (`0.2.0`) passed `Tools/RendererChecks.sh`, `git diff --check`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenwa` as
+  `com.briangarcia.ProjectMD.saiyandenwa`. The app was not launched.
+- Exact next continuation point: manually compare presets 1–10 at 60 FPS,
+  with special attention to 1, 5, 6, 7, 8, and 9. Confirm that the visuals
+  are unchanged, the FPS counter reports wall-clock cadence, scrolling stays
+  responsive, and phone temperature/overall responsiveness remain normal.
+  If the heavy group still misses 60 FPS, the next optimization is draw-call
+  batching/instancing for compatible custom shapes; do not add `.milk`
+  complexity limits before that measurement.
+
+## Custom-shape fill batching — 2026-08-07
+
+- Build 5 extends the heavy-preset optimization by batching compatible
+  borderless, untextured custom-shape fills into a reusable triangle buffer.
+  The batch flushes at blend-mode changes, textured shapes, and bordered
+  shapes, preserving original instance order and compositing behavior while
+  replacing repeated per-instance fill uploads/draw calls with a small number
+  of batched draws.
+- Build 5 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa` as
+  `com.briangarcia.ProjectMD.saiyandenwa`. The app was not launched.
+- Exact next continuation point: manually compare presets 1–10 at 60 FPS,
+  especially 1, 5, 6, 7, 8, and 9. Verify visual identity, FPS, scrolling,
+  and device thermals. If the remaining lag is concentrated in presets 6–9,
+  profile their multi-sample warp/composite shaders and high-resolution
+  motion-vector meshes next; do not lower `.milk` complexity globally.
+
+## GL state cleanup after batching — 2026-08-07
+
+- After the fill-batching change, the user reported that visualization 9 did
+  not work and that returning from visualization 2 to visualization 1 could
+  break the visualization. The source review found that the new batched path
+  left reusable batch/state data and VAO bindings live across draw boundaries.
+- `CustomShape::Draw` now clears the per-frame fill batch at entry, unbinds the
+  VAO after batched triangle draws, and restores the prior unbind behavior after
+  direct textured and untextured fan draws. This is a state-isolation repair;
+  it does not change `.milk` complexity or intentionally reduce visual quality.
+- Build 6 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, and strict deep
+  code-signature verification. It was installed in place on `SaiyanDenwa` and
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version `0.2.0`,
+  build `6`. The app was not launched.
+- Exact next continuation point: manually launch build 6 and test the
+  2 → 1 transition repeatedly, then test visualization 9 from a cold launch
+  and after visiting several other presets. Record whether 9 is blank,
+  frozen, or rejected, and whether any native preset-load error is shown.
+  Compare presets 1–10 at 60 FPS and verify scrolling/phone responsiveness.
+  If 2 → 1 remains broken, isolate smooth-transition rendering from the
+  batching path before changing transition behavior. If 9 still fails,
+  capture the native shader/load error before altering the preset or imposing
+  `.milk` complexity limits.
+
+## Preset 9 load failure and texture-root repair — 2026-08-07
+
+- Device diagnostics from build 6 confirmed that visualization 9 is rejected
+  during native projectM preset creation. The callback reported the preset
+  path followed by only `std::exception`; projectM's `ShaderException` stored
+  its useful message in a custom accessor but did not override `what()`, so
+  the iOS diagnostic lost the shader compiler error and the prior preset
+  remained on screen.
+- `Renderer::ShaderException::what()` now returns its stored message. The
+  native bridge clears stale errors, returns an explicit preset-load success
+  value, and records a transition only after a successful load.
+- Preset changes were also rebuilding projectM's texture manager with a
+  preset-specific folder pair. That discarded cached texture objects between
+  changes and explained the user's 2 → 1 transition losing most textures.
+  Bundled MilkDrop presets now use stable `textures` and `sprites` search
+  roots; external texture folders remain supported as an additional primary
+  search path.
+- Build 7 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa`.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version
+  `0.2.0`, build `7`. The app was not launched.
+- Exact next continuation point: manually launch build 7. Confirm that
+  2 → 1 preserves the textured content during and after transition. Select
+  visualization 9 and retrieve the new diagnostics log if it still fails;
+  the log should now contain the actual shader translation or OpenGL compile
+  message. Do not lower `.milk` complexity until that message is reviewed.
+
+## Native exception diagnostics — 2026-08-07
+
+- Build 7 still reported only `std::exception` for the failed Stahlregen
+  Sprite load. The vendored projectM code has three additional custom
+  exception classes that also lacked `what()`: `PresetFactoryException`,
+  `MilkdropPresetLoadException`, and `MilkdropCompileException`.
+- Build 8 adds `what()` overrides to those classes and makes the bridge return
+  failure whenever either the native callback or the cleared error string
+  indicates a failed load. This keeps failed preset requests from being
+  mislabeled as successful transitions and should expose the precise shader
+  translation/compile or preset-load message.
+- Build 8 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa`.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version
+  `0.2.0`, build `8`. The app was not launched.
+- Known non-blocking warnings remain the empty supported-platform destination,
+  deprecated OpenGLES/GLKit APIs, vendored hlslparser documentation and
+  `sprintf` warnings, duplicate `-lc++`, and AppIntents metadata being skipped
+  because the target has no AppIntents dependency.
+- Exact next continuation point: manually launch build 8, select
+  visualization 9 once, then retrieve `Documents/ProjectMD-Diagnostics.log`.
+  Use the new `renderer.native.preset.failed` message to implement the actual
+  Stahlregen compatibility fix. Confirm 2 → 1 remains intact before changing
+  any transition or texture code.
+
+## Stahlregen Sprite preset-data repair — 2026-08-07
+
+- Build 8 diagnostics exposed the actual failure: `Could not compile per-frame
+  code`. The bundled preset split one equation across two numbered entries:
+  `per_frame_22=k1 = is_` and `per_frame_23=beat*equal(index%2,0);`.
+  projectM therefore received invalid per-frame source and rejected preset 9,
+  leaving the previous visualization visible from either direction.
+- The preset now contains the complete equation on `per_frame_22` and an
+  empty `per_frame_23`. This preserves the original intended logic and does
+  not reduce motion-vector, shader, shape, or sample complexity.
+- Build 9 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa`.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version
+  `0.2.0`, build `9`. The app was not launched.
+- Exact next continuation point: manually launch build 9 and select 9 from
+  both 8 and 10. Verify it renders the Stahlregen Sprite preset, then verify
+  2 → 1 texture preservation and compare 9's frame rate/thermals with the
+  other demanding presets. If it still fails, retrieve a fresh diagnostics
+  log; the malformed per-frame source is now repaired.
+
+## Transition shader fallback hardening — 2026-08-07
+
+- The transferred iPhone screenshot showed a transition compositor defect:
+  the new visualization appeared in slanted/horizontal clipped bands while
+  the transition was active, then arrived fully when the transition ended.
+  This is distinct from the repaired preset-9 load failure.
+- `TransitionShaderManager` previously kept failed built-in shader compilations
+  as null entries in its random-selection array. A random transition could
+  therefore select an unusable shader, leaving the transition compositor with
+  no valid draw path. The manager now filters failed shaders and retains a
+  valid fallback shader whenever one compiled successfully.
+- Build 10 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa`.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version
+  `0.2.0`, build `10`. The app was not launched.
+- Exact next continuation point: manually exercise many transitions on build
+  10, including 8 → 9, 9 → 10, and repeated transitions with textured
+  presets. Confirm no clipped/slanted bands, no full-frame pop at transition
+  completion, and stable 60 FPS. If corruption remains with a valid shader,
+  capture the next frame and inspect GL state around `PresetTransition::Draw`.
+
+## Preset 9 repair confirmed — 2026-08-07
+
+- The user confirmed that visualization 9 renders correctly and transitions
+  into preset 9 now work properly. The malformed per-frame equation repair is
+  therefore accepted as complete.
+- The intermittent clipped/slanted transition-compositor artifact remains a
+  separate open issue. Do not reopen preset-9 parsing or texture-root work
+  unless new evidence specifically implicates those paths.
+
+## Transition telemetry — 2026-08-07
+
+- Build 11 adds bounded, opt-in transition diagnostics to the native OpenGL ES
+  view. For the first 180 frames after each smooth preset request, the log
+  records the transition request and sampled transition frames.
+- Each sampled frame records the target/current framebuffer, VAO, viewport,
+  blend and scissor enable state before and after native projectM rendering,
+  and `glGetError()` values before and after rendering. Samples are written
+  every 10 frames, with immediate records whenever a GL error is observed.
+  The telemetry ends with the number of captured frames and contains no
+  credentials, URLs, paths, audio data, or user content.
+- Build 11 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa`.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version
+  `0.2.0`, build `11`. The app was not launched.
+- Exact next continuation point: manually enable diagnostics, reproduce the
+  intermittent clipped transition, then retrieve
+  `Documents/ProjectMD-Diagnostics.log`. Correlate the transition request,
+  sampled state, GL errors, and telemetry end event with the screenshot.
+
+## Transition framebuffer repair — 2026-08-07
+
+- Build-11 telemetry reproduced `GL_INVALID_FRAMEBUFFER_OPERATION` (`1286`)
+  on the first frame of repeated transitions. Framebuffer/viewport/VAO,
+  blend, and scissor state remained stable, ruling out the suspected external
+  GLKView state leak.
+- The native source review found the internal cause in
+  `Renderer::Framebuffer::RemoveAttachment`: it detached an attachment,
+  called `UpdateDrawBuffers` while the internal attachment map still listed
+  the detached target, and only then erased the map entry. The resulting draw
+  buffer list referenced an invalid attachment and could corrupt the first
+  transition composite.
+- `RemoveAttachment` now erases the attachment from the map before rebuilding
+  the draw-buffer list. This preserves the intended framebuffer attachments
+  and removes the invalid draw-buffer reference.
+- Build 12 (`0.2.0`) passed `git diff --check`,
+  `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict deep
+  code-signature verification, and in-place installation on `SaiyanDenwa`.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa` version
+  `0.2.0`, build `12`. The app was not launched.
+- Exact next continuation point: manually enable diagnostics and exercise
+  repeated transitions, including textured presets and 8 → 9 → 10. Confirm
+  the clipped/slanted artifact is gone, transitions do not pop at completion,
+  and build-12 telemetry no longer reports `gl_error_after=1286`.
+
+## Startup and first-frame transition recovery — 2026-08-07
+
+- The build-12 diagnostics confirmed the user's launch report: the app logged
+  a placeholder launch, loaded the native default preset, rendered one frame,
+  and immediately requested a smooth transition to the persisted selection.
+  The coordinator now hard-cuts the first SwiftUI preset synchronization after
+  native attach, so the default visualization is not shown as an unintended
+  transition source at launch. Normal later user-selected changes remain
+  smooth transitions.
+- Build 13 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `13`.
+  The app was not launched.
+- Build-12 telemetry also showed `GL_INVALID_FRAMEBUFFER_OPERATION` (`1286`)
+  on the first frame of ordinary transitions, including transitions unrelated
+  to preset 9. The prior `Framebuffer::RemoveAttachment` ordering repair did
+  not eliminate that error and is not considered the complete fix.
+- Build 14 adds a GLES transition safety path in native `ProjectM::RenderFrame`:
+  if a transition frame leaves a GL error, the compositor discards that blend
+  and copies the already-rendered new preset to the target for that frame,
+  preventing a slanted/partial image from reaching the screen. The transition
+  can resume on the following frame. This is a behavior-preserving recovery
+  for faulty frames, not a preset-complexity limit.
+- Build 14 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `14`.
+  The app was not launched; physical runtime acceptance remains pending.
+- Exact next continuation point: manually launch build 14. Confirm startup
+  opens directly on the persisted visualization without a glimpse of preset 1.
+  Repeat 8 → 7, 8 → 9, 8 → 10, and several textured transitions. Confirm no
+  slanted region or completion pop, preset 9 remains visible, and normal
+  transitions retain their visual quality. If diagnostics remain enabled,
+  retrieve the log and confirm the first transition frame no longer exposes
+  `gl_error_after=1286`. Do not uninstall first, and Codex must not launch the
+  physical app automatically.
+
+## Deterministic iOS transition compositor — 2026-08-07
+
+- The build-14 device log showed the GLES error recovery was working, but the
+  intermittent visual artifact could still occur with clean sampled GL state.
+  This separates the remaining issue from framebuffer errors: a randomized
+  built-in transition shader can produce the slanted/partial composite without
+  raising a GL error.
+- On GLES/iOS, `TransitionShaderManager::RandomTransition()` now selects the
+  deterministic built-in simple crossfade. The full native MilkDrop preset
+  renderer, textures, motion vectors, shapes, waveforms, and output quality
+  remain unchanged; only the unreliable randomized transition effects are
+  excluded from the iOS compositor.
+- Build 15 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `15`.
+  The app was not launched.
+- Exact next continuation point: manually launch build 15 and repeatedly test
+  startup plus 8 → 7, 8 → 9, 8 → 10, 10 → 1, and rapid consecutive changes.
+  Confirm every transition is a clean, full-frame crossfade with no slanted
+  region, stale prior visualization, or completion pop. If this passes, the
+  random transition shader path can be treated as the confirmed cause and
+  remains disabled for iOS. Do not uninstall first, and Codex must not launch
+  the physical app automatically.
+
+## Transition first-sample clamp — 2026-08-07
+
+- After the randomized effects were disabled, the user reported one remaining
+  frame of the incoming visualization at transition start. `PresetTransition`
+  now forces its first compositor sample to exactly 0% progress, ensuring the
+  outgoing visualization is displayed for the first transition sample before
+  the crossfade advances.
+- Build 16 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `16`.
+  The app was not launched.
+- Exact next continuation point: manually test startup and repeated 8 → 7,
+  8 → 9, 8 → 10, and 10 → 1 changes. Confirm the first visible transition
+  frame is the outgoing visualization, followed by a clean crossfade, with no
+  incoming-frame flash or completion pop. Do not uninstall first, and Codex
+  must not launch the physical app automatically.
+
+## Render-target first-frame hold — 2026-08-07
+
+- Build 16's shader-level first-sample clamp did not change the user's device
+  behavior, proving the flash occurs before or outside the transition shader.
+- Build 17 moves the guard to `ProjectM::RenderFrame`: after a smooth preset
+  load, the first display frame copies the active/outgoing preset directly to
+  the target. The incoming preset is not rendered or sampled for that frame;
+  the crossfade begins on the following frame. The previous GLES recovery,
+  deterministic iOS crossfade, and shader clamp remain in place.
+- Build 17 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `17`.
+  The app was not launched.
+- Exact next continuation point: manually test a single transition while
+  watching the first frame closely, then repeat 8 → 7, 8 → 9, and 10 → 1.
+  Confirm the outgoing image remains visible for one frame and the incoming
+  image first appears only as the crossfade begins. Do not uninstall first,
+  and Codex must not launch the physical app automatically.
+
+## Single-owner GLKView presentation — 2026-08-07
+
+- The transferred recording `/Users/brian/Downloads/ScreenRecording_08-07-2026 20-01-40_1.MP4`
+  changed the diagnosis. During the intermittent transition artifact, the
+  visualizer and controls below it were both sliced and horizontally displaced
+  in bands. That is whole-screen presentation corruption, not only a malformed
+  projectM transition frame.
+- The native visualizer was manually driven by a `CADisplayLink` while its
+  `GLKView` still had `enableSetNeedsDisplay = true`. Because the view is
+  embedded inside the SwiftUI scrolling interface, UIKit/SwiftUI could schedule
+  a competing display/presentation during a preset change. Build 18 sets
+  `enableSetNeedsDisplay = false`, making the existing display link the sole
+  display owner. No preset complexity, render quality, or audio path was changed.
+- Build 18 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `18`.
+  The app was not launched.
+- Exact next continuation point: manually launch build 18 and reproduce the
+  recorded sequence, including startup on a non-default preset and rapid
+  transitions. Verify that the visualizer, controls, and scrollable content
+  remain whole and aligned during every transition. Repeat 8 → 7, 8 → 9,
+  10 → 1, and a transition while scrolling. If the banding persists, capture
+  another short recording and correlate it with the existing transition
+  telemetry before changing projectM rendering again. Do not uninstall first,
+  and Codex must not launch the physical app automatically.
+
+## Offscreen transition composite — 2026-08-07
+
+- Build 18 telemetry showed clean framebuffer bindings and no GL errors while
+  the recorded artifact still occurred. The native renderer was therefore
+  changed at the presentation boundary: projectM now renders the complete
+  active/transition frame into an app-owned color framebuffer, then performs
+  one full-frame copy into the `GLKView` drawable. Preset rendering, transition
+  duration, visual quality, and audio input are unchanged. The existing first
+  frame hold and single-owner display link remain in place.
+- Build 19 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `19`.
+  The app was not launched.
+- Exact next continuation point: manually launch build 19 and reproduce the
+  original recording sequence. Test startup on a non-default preset, rapid
+  transitions, 8 → 7, 8 → 9, 10 → 1, and a transition while scrolling. Verify
+  that the visualization and all controls below it remain whole and aligned.
+  If the artifact persists, retrieve the build-19 diagnostics and capture a
+  new short recording; do not make another renderer change until those are
+  correlated. Do not uninstall first, and Codex must not launch the physical
+  app automatically.
+
+## Build 19 device result — 2026-08-07
+
+- The user reports that startup is now clean, scrolling works, and the
+  controls remain visible. The offscreen composite therefore repaired the
+  whole-screen/presentation corruption identified in the recording.
+- The remaining issue is specifically a brief incoming-visualization flash at
+  the beginning of transitions. Button disappearance is not part of the
+  remaining problem and should not drive further changes.
+- The next diagnosis must focus on the first transition-visible frame and the
+  lifetime/order of the outgoing texture, incoming preset initialization, and
+  first compositor draw. Do not change scrolling or UI presentation code.
+
+## Deferred transition clock — 2026-08-07
+
+- Build 19 removed the screen-wide corruption but the user still saw an
+  incoming-preset flash at transition start. Build 20 keeps the outgoing frame
+  in the offscreen composite, then resets the `PresetTransition` clock only
+  after that complete frame has been rendered. This prevents preset-load time
+  and SwiftUI button-update time from consuming the first transition interval.
+  The compositor's first sample is reset to outgoing at the same boundary.
+- Build 20 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `20`.
+  The app was not launched.
+- Exact next continuation point: manually test build 20 for startup, 8 → 7,
+  8 → 9, 10 → 1, rapid transitions, and a transition while scrolling. The
+  expected result is no incoming-preset flash before the outgoing frame begins
+  the crossfade. Buttons and scrolling are already accepted from build 19 and
+  should not be changed. Do not uninstall first, and Codex must not launch the
+  physical app automatically.
+
+## Transition pixel-boundary diagnostics — 2026-08-07
+
+- Build 20 did not remove the first-frame flash, so build 21 adds bounded,
+  privacy-safe pixel signatures for the first eight frames of each smooth
+  transition. It records signatures for the active/outgoing texture, incoming
+  texture, offscreen composite, and final `GLKView` drawable, including a
+  center-pixel sample. Rendering behavior is otherwise unchanged.
+- Build 21 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `21`.
+  The app was not launched.
+- Exact next continuation point: manually reproduce one or more transition
+  flashes on build 21, then retrieve `Documents/ProjectMD-Diagnostics.log`.
+  Correlate `renderer.transition.pixels` entries with the recording before
+  making any further renderer change. Do not uninstall first, and Codex must
+  not launch the physical app automatically.
+
+## Diagnostic logger correction — 2026-08-07
+
+- The first build-21 retrieval exposed a diagnostic-only bug: the Swift layer
+  logged the native signature repeatedly because the native string remained
+  cached after its one capture. The repeated build-21 entries cannot be used
+  as a frame sequence and no renderer conclusion was drawn from them.
+- Build 22 clears each native signature immediately after it is consumed, so
+  each `renderer.transition.pixels` event represents one actual captured frame.
+  Rendering behavior is unchanged from build 21.
+- Build 22 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `22`.
+  The app was not launched.
+- Exact next continuation point: reproduce the transition flash on build 22,
+  then retrieve `Documents/ProjectMD-Diagnostics.log`. Analyze the ordered
+  pixel signatures before changing the renderer. Do not uninstall first, and
+  Codex must not launch the physical app automatically.
+
+## Confirmed transition flash root cause — 2026-08-07
+
+- Build-22 ordered signatures provide the decisive evidence. The first
+  post-request frame has an outgoing-matching composite and drawable. On the
+  next frame, several reproduced transitions have a composite and drawable
+  byte-for-byte equal to the incoming texture, while the outgoing texture is
+  different. The drawable matches the composite, so the presentation layer is
+  not introducing the flash.
+- This matches the existing GLES recovery branch in `ProjectM::RenderFrame`:
+  when a transient transition GL error occurs, it cleared the error and copied
+  the incoming preset directly into the output. Build 22's later Swift GL
+  check therefore appeared clean and could not expose that consumed error.
+- Build 23 changes that recovery fallback to copy the outgoing texture instead,
+  preserving the last valid image until the transition can render a clean
+  blend. It records the consumed fallback error in the bounded diagnostic for
+  confirmation. No scrolling, UI, preset quality, or frame-rate path changed.
+- Build 23 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `23`.
+  The app was not launched.
+- Exact next continuation point: manually test build 23 with startup, repeated
+  8 → 7, 8 → 9, 10 → 1, rapid transitions, and a transition while scrolling.
+  Confirm no incoming image appears as an unblended first transition frame;
+  the outgoing image may remain for one extra frame if recovery is needed.
+  Do not uninstall first, and Codex must not launch the physical app
+  automatically.
+
+## Build 23 device result — 2026-08-07
+
+- The user reports the incoming flash is substantially improved and believes
+  the fallback fix resolved it. A slight initial transition lag remains.
+- Build 23 still performs eight diagnostic captures of four full-size GPU
+  surfaces per transition. Those synchronous readbacks are expected to stall
+  the first transition frames and are the leading explanation for the new
+  lag; remove or disable that diagnostic capture before judging production
+  transition performance.
+
+## Production transition cleanup — 2026-08-07
+
+- Build 24 removes the temporary full-frame pixel-readback instrumentation from
+  the native projectM bridge and renderer. The confirmed fix remains: if a
+  transient GLES transition error occurs, the compositor copies the outgoing
+  preset texture rather than the incoming texture, preventing the visible
+  one-frame flash. The complete offscreen composite and single presentation
+  copy remain in place.
+- Build 24 (`0.2.0`) passed `git diff --check`, `Tools/RendererChecks.sh`,
+  signed arm64 Release compilation, strict deep code-signature verification,
+  and in-place installation on `SaiyanDenawa`. `devicectl` verified bundle
+  `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `24`.
+  The app was not launched.
+- Exact next continuation point: manually test build 24 for startup, repeated
+  transitions including 8 → 7, 8 → 9, and 10 → 1, rapid transitions, and a
+  transition while scrolling. Confirm the incoming image never appears as an
+  unblended first frame and that the initial transition lag is gone or reduced
+  without sacrificing visual quality. Do not uninstall first, and Codex must
+  not launch the physical app automatically.

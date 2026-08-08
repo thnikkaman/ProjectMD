@@ -27,12 +27,31 @@
 
 #include <Audio/PCM.hpp>
 
+#ifdef USE_GLES
+#include <projectM-opengl.h>
+#endif
+
 #include <Renderer/CopyTexture.hpp>
+#include <Renderer/Framebuffer.hpp>
 #include <Renderer/PresetTransition.hpp>
 #include <Renderer/TextureManager.hpp>
 #include <Renderer/TransitionShaderManager.hpp>
 
 namespace libprojectM {
+
+#ifdef USE_GLES
+static auto ClearOpenGLErrors() -> GLenum
+{
+    GLenum lastError = GL_NO_ERROR;
+    GLenum error = GL_NO_ERROR;
+    while ((error = glGetError()) != GL_NO_ERROR)
+    {
+        lastError = error;
+    }
+    return lastError;
+}
+
+#endif
 
 ProjectM::ProjectM()
     : m_presetFactoryManager(std::make_unique<PresetFactoryManager>())
@@ -156,7 +175,7 @@ void ProjectM::RenderFrame()
             m_transitioningPreset.reset();
             m_transition.reset();
         }
-        else
+        else if (!m_holdOutgoingFrame)
         {
             m_transitioningPreset->RenderFrame(audioData, renderContext);
         }
@@ -166,29 +185,88 @@ void ProjectM::RenderFrame()
     // ToDo: Call the to-be-implemented render method in Renderer
     m_activePreset->RenderFrame(audioData, renderContext);
 
-    // ToDo: Allow external apps to provide a custom target framebuffer.
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    // Compose the complete frame away from the GLKView drawable. On iOS the
+    // drawable is a tile-based presentation surface; drawing a transition
+    // directly into it can expose a partially updated tile set even when all
+    // framebuffer state and GL error checks are clean. Present only after the
+    // full transition result exists in the app-owned offscreen texture.
+    m_outputFramebuffer->SetSize(renderContext.viewportSizeX, renderContext.viewportSizeY);
+    m_outputFramebuffer->Bind(0);
     glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
 
 #ifdef USE_GLES
-    // On WebGL2 / Chrome ANGLE, the default framebuffer's draw buffer must
-    // be explicitly set to GL_BACK after preset rendering, which may leave
-    // per-FBO draw buffer state that leaks into FBO 0 on some drivers.
-    GLenum backBuf = GL_BACK;
-    glDrawBuffers(1, &backBuf);
+    GLenum drawBuffer = GL_COLOR_ATTACHMENT0;
+    glDrawBuffers(1, &drawBuffer);
 #endif
 
     if (m_transition != nullptr && m_transitioningPreset != nullptr)
     {
-        m_transition->Draw(*m_activePreset, *m_transitioningPreset, renderContext, audioData);
+        if (m_holdOutgoingFrame)
+        {
+            // Keep the outgoing image visible for one complete display frame
+            // outside the transition shader and texture-sampling path.
+            m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
+            m_holdOutgoingFrame = false;
+            // Start the transition clock only after one complete outgoing
+            // frame has reached the offscreen composite. This prevents load
+            // time and the button's SwiftUI update from consuming the first
+            // transition sample before the display has presented it.
+            m_transition->Restart();
+        }
+#ifdef USE_GLES
+        else
+        {
+        // A newly loaded preset can leave one of its first internal GLES
+        // passes with an incomplete framebuffer on iOS. Do not expose the
+        // resulting partial/slanted composite. The new preset has already
+        // rendered into its own output texture, so use that clean texture for
+        // this frame and let the transition resume on the next frame.
+        const auto renderError = ClearOpenGLErrors();
+        if (renderError != GL_NO_ERROR)
+        {
+            // A failed transition composite must preserve the outgoing image.
+            // Copying the incoming texture here is the visible one-frame flash
+            // reported on the phone.
+            m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
+        }
+        else
+        {
+            m_transition->Draw(*m_activePreset, *m_transitioningPreset, renderContext, audioData);
+            const auto transitionError = ClearOpenGLErrors();
+            if (transitionError != GL_NO_ERROR)
+            {
+                m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
+            }
+        }
+        }
+#else
+        else
+        {
+            m_transition->Draw(*m_activePreset, *m_transitioningPreset, renderContext, audioData);
+        }
+#endif
     }
     else
     {
         m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
     }
 
+    // Make exactly one complete-frame copy into the presentation drawable.
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_targetFramebuffer);
+    glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
+#ifdef USE_GLES
+    drawBuffer = m_targetFramebuffer == 0 ? GL_BACK : GL_COLOR_ATTACHMENT0;
+    glDrawBuffers(1, &drawBuffer);
+#endif
+    m_textureCopier->Draw(m_outputFramebuffer->GetColorAttachmentTexture(0, 0), false, false);
+
     m_frameCount++;
     m_previousFrameVolume = audioData.vol;
+}
+
+void ProjectM::SetTargetFramebuffer(unsigned int framebuffer)
+{
+    m_targetFramebuffer = framebuffer;
 }
 
 void ProjectM::Initialize()
@@ -208,6 +286,8 @@ void ProjectM::Initialize()
     m_transitionShaderManager = std::make_unique<Renderer::TransitionShaderManager>();
 
     m_textureCopier = std::make_unique<Renderer::CopyTexture>();
+    m_outputFramebuffer = std::make_unique<Renderer::Framebuffer>();
+    m_outputFramebuffer->CreateColorAttachment(0, 0);
 
     m_presetFactoryManager->initialize();
 
@@ -265,6 +345,7 @@ void ProjectM::StartPresetTransition(std::unique_ptr<Preset>&& preset, bool hard
         m_transitioningPreset = std::move(preset);
         m_timeKeeper->StartSmoothing();
         m_transition = std::make_unique<Renderer::PresetTransition>(m_transitionShaderManager->RandomTransition(), m_softCutDuration);
+        m_holdOutgoingFrame = true;
     }
 }
 

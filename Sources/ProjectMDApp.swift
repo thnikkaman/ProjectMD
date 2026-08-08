@@ -113,6 +113,29 @@ final class ProjectMDAppModel: ObservableObject {
         visualizerController.evaluateExpression(time: time, bass: bass, mid: mid, treble: treble)
     }
 
+    func prepareProjectMShapeRuntime(_ preset: ProjectMDPreset) {
+        visualizerController.prepareShapeRuntime(preset)
+    }
+
+    func evaluateProjectMShape(
+        shapeIndex: Int,
+        instance: Int,
+        count: Int,
+        time: Float,
+        bass: Float,
+        mid: Float,
+        treble: Float,
+        bassAtt: Float,
+        midAtt: Float,
+        trebleAtt: Float,
+        reg32: Float
+    ) -> SIMD4<Float> {
+        visualizerController.evaluateShape(
+            shapeIndex: shapeIndex, instance: instance, count: count, time: time, bass: bass, mid: mid,
+            treble: treble, bassAtt: bassAtt, midAtt: midAtt, trebleAtt: trebleAtt, reg32: reg32
+        )
+    }
+
     private func handlePlaybackEnded() {
         guard playbackState == .playing else { return }
         playbackController.stop()
@@ -302,7 +325,7 @@ protocol PlaybackController {
     func stop()
 }
 
-final class AppOwnedPlaybackController: PlaybackController {
+final class AppOwnedPlaybackController: NSObject, PlaybackController {
     private let engine = AVAudioEngine()
     private let audioFormat: AVAudioFormat
     private let pcmAdapter: PCMAdapter
@@ -325,6 +348,7 @@ final class AppOwnedPlaybackController: PlaybackController {
         self.diagnostics = diagnostics
         self.pcmAdapter = pcmAdapter
         self.audioFormat = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
+        super.init()
     }
 
     func start(frequency: Double, sweep: Bool, fileURL: URL?, loopFile: Bool) {
@@ -356,47 +380,20 @@ final class AppOwnedPlaybackController: PlaybackController {
                 pauseStartTime = nil
                 scheduleFile(file, on: node)
             } else {
-                var phase = 0.0
-                var sampleIndex: Int64 = 0
-                let sampleRate = audioFormat.sampleRate
-                let node = AVAudioSourceNode(format: audioFormat) { _, _, frameCount, audioBufferList in
-                    let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-                    for buffer in buffers {
-                        guard let data = buffer.mData else { continue }
-                        let sampleCount = Int(frameCount) * max(Int(buffer.mNumberChannels), 1)
-                        let samples = data.assumingMemoryBound(to: Float.self)
-                        for index in 0..<sampleCount {
-                            let sweepProgress = sweep
-                                ? Double(sampleIndex).truncatingRemainder(dividingBy: sampleRate * 8.0)
-                                    / (sampleRate * 8.0)
-                                : 0
-                            let currentFrequency = sweep
-                                ? 220.0 + (3520.0 - 220.0) * sweepProgress
-                                : frequency
-                            let phaseIncrement = 2.0 * Double.pi * currentFrequency / sampleRate
-                            let toneTime = Double(sampleIndex) / sampleRate
-                            let pulse = 0.5 + 0.5 * sin(2.0 * Double.pi * 1.25 * toneTime)
-                            let amplitude = 0.12 + 0.36 * pulse
-                            samples[index] = Float(sin(phase) * amplitude)
-                            phase += phaseIncrement
-                            if phase >= 2.0 * Double.pi { phase -= 2.0 * Double.pi }
-                            sampleIndex += 1
-                        }
-                    }
-                    return noErr
-                }
-
+                let node = AVAudioPlayerNode()
                 engine.attach(node)
                 engine.connect(node, to: engine.mainMixerNode, format: audioFormat)
-                sourceNode = node
+                let generatedBuffer = makeGeneratedBuffer(frequency: frequency, sweep: sweep)
+                node.scheduleBuffer(generatedBuffer, at: nil, options: .loops)
+                playerNode = node
             }
             engine.mainMixerNode.installTap(onBus: 0, bufferSize: 512, format: nil) { [pcmAdapter] buffer, _ in
                 pcmAdapter.receive(buffer)
             }
             engine.prepare()
             try engine.start()
-
             playerNode?.play()
+
             state = .playing
             diagnostics.record(
                 event: "pcm.adapter.ready",
@@ -405,7 +402,7 @@ final class AppOwnedPlaybackController: PlaybackController {
                     "channels": "2",
                     "buffer_frames": "512",
                     "transport": "lock-free-atomic-levels",
-                    "analysis": "spectrum-64-bin-noise-floor-bands",
+                    "analysis": "rms-transient-envelope-no-allocation",
                     "test_tone": "pulsed-0.12-to-0.48-peak"
                 ]
             )
@@ -438,6 +435,31 @@ final class AppOwnedPlaybackController: PlaybackController {
         }
     }
 
+    private func makeGeneratedBuffer(frequency: Double, sweep: Bool) -> AVAudioPCMBuffer {
+        let sampleRate = audioFormat.sampleRate
+        let duration: Double = sweep ? 8.0 : 1.0
+        let frameCapacity = AVAudioFrameCount(sampleRate * duration)
+        let buffer = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: frameCapacity)!
+        buffer.frameLength = frameCapacity
+
+        let channelCount = Int(audioFormat.channelCount)
+        for frame in 0..<Int(frameCapacity) {
+            let time = Double(frame) / sampleRate
+            let sweepProgress = sweep ? time / duration : 0
+            let currentFrequency = sweep
+                ? 220.0 + (3520.0 - 220.0) * sweepProgress
+                : frequency
+            let phase = 2.0 * Double.pi * currentFrequency * time
+            let pulse = 0.5 + 0.5 * sin(2.0 * Double.pi * 1.25 * time)
+            let amplitude = 0.12 + 0.36 * pulse
+            let sample = Float(sin(phase) * amplitude)
+            for channel in 0..<channelCount {
+                buffer.floatChannelData![channel][frame] = sample
+            }
+        }
+        return buffer
+    }
+
     func pause() {
         guard state == .playing else { return }
         if fileStartTime != nil {
@@ -455,6 +477,7 @@ final class AppOwnedPlaybackController: PlaybackController {
             }
             self.pauseStartTime = nil
             try engine.start()
+            playerNode?.play()
             state = .playing
         } catch {
             state = .failed
@@ -506,6 +529,7 @@ protocol PCMLevelProvider: AnyObject {
     var waveformSamples: [Float] { get }
     var stereoWaveformSamples: [Float] { get }
     var spectrumSamples: [Float] { get }
+    func readNativePCM(into samples: inout [Float]) -> Int
     func reset()
 }
 
@@ -553,18 +577,28 @@ final class PCMAdapter: PCMLevelProvider {
         projectmd_pcm_level_reset(levelStore)
     }
 
+    func readNativePCM(into samples: inout [Float]) -> Int {
+        samples.withUnsafeMutableBufferPointer { buffer in
+            projectmd_pcm_level_read_stereo(levelStore, buffer.baseAddress, buffer.count / 2)
+        }
+    }
+
     func receive(_ buffer: AVAudioPCMBuffer) {
         guard let channelData = buffer.floatChannelData, buffer.format.channelCount > 0 else { return }
         let frameCount = Int(buffer.frameLength)
         guard frameCount > 0 else { return }
         let channelCount = max(1, Int(buffer.format.channelCount))
+        if buffer.format.isInterleaved {
+            projectmd_pcm_level_write_stereo_interleaved(levelStore, channelData[0], frameCount, channelCount)
+        } else {
+            let right = channelCount > 1 ? channelData[1] : channelData[0]
+            projectmd_pcm_level_write_stereo_planar(levelStore, channelData[0], right, frameCount)
+        }
         let bufferCount = buffer.format.isInterleaved ? 1 : channelCount
         let samplesPerBuffer = buffer.format.isInterleaved ? frameCount * channelCount : frameCount
-        let sampleRate = Float(buffer.format.sampleRate)
-        guard sampleRate > 0 else { return }
-
         var sumOfSquares: Float = 0
-        var monoSamples = [Float](repeating: 0, count: frameCount)
+        var transientEnergy: Float = 0
+        var previousSample: Float = 0
         for frame in 0..<frameCount {
             var monoSample: Float = 0
             for channel in 0..<bufferCount {
@@ -577,85 +611,27 @@ final class PCMAdapter: PCMLevelProvider {
                 monoSample += sample
             }
             monoSample /= Float(channelCount)
-            monoSamples[frame] = monoSample
+            transientEnergy += abs(monoSample - previousSample)
+            previousSample = monoSample
         }
         let divisor = Float(max(1, samplesPerBuffer * bufferCount))
         let rms = sqrt(sumOfSquares / divisor)
-        var waveformSnapshot = [Float](repeating: 0, count: 128)
-        var stereoWaveformSnapshot = [Float](repeating: 0, count: 256)
-        for index in 0..<waveformSnapshot.count {
-            let sourceFrame = min(frameCount - 1, index * frameCount / waveformSnapshot.count)
-            var sample: Float = 0
-            for channel in 0..<bufferCount {
-                let samples = channelData[channel]
-                let sampleIndex = buffer.format.isInterleaved
-                    ? sourceFrame * channelCount + channel
-                    : sourceFrame
-                sample += samples[sampleIndex]
-            }
-            waveformSnapshot[index] = sample / Float(channelCount)
-            let leftSamples = channelData[0]
-            let rightSamples = buffer.format.isInterleaved
-                ? channelData[0]
-                : channelData[min(channelCount - 1, 1)]
-            let leftIndex = buffer.format.isInterleaved
-                ? sourceFrame * channelCount
-                : sourceFrame
-            let rightIndex = buffer.format.isInterleaved
-                ? sourceFrame * channelCount + min(channelCount - 1, 1)
-                : sourceFrame
-            stereoWaveformSnapshot[index * 2] = leftSamples[leftIndex]
-            stereoWaveformSnapshot[index * 2 + 1] = rightSamples[rightIndex]
-        }
-        waveformLock.lock()
-        waveform = waveformSnapshot
-        waveformLock.unlock()
-        stereoWaveformLock.lock()
-        stereoWaveform = stereoWaveformSnapshot
-        stereoWaveformLock.unlock()
-        var spectrumSnapshot = [Float](repeating: 0, count: 64)
-        let nyquist = max(sampleRate * 0.5, 20)
-        let analysisMaximumFrequency = min(nyquist, 16_000)
-        for bin in 0..<spectrumSnapshot.count {
-            let position = Float(bin) / Float(spectrumSnapshot.count - 1)
-            let frequency = 20 * pow(analysisMaximumFrequency / 20, position)
-            let omega = 2 * Float.pi * frequency / sampleRate
-            var real: Float = 0
-            var imaginary: Float = 0
-            for frame in 0..<frameCount {
-                let window = frameCount > 1
-                    ? 0.5 - 0.5 * cos(2 * Float.pi * Float(frame) / Float(frameCount - 1))
-                    : 1
-                let angle = omega * Float(frame)
-                let sample = monoSamples[frame] * window
-                real += sample * cos(angle)
-                imaginary -= sample * sin(angle)
-            }
-            let magnitude = sqrt(real * real + imaginary * imaginary)
-                / Float(max(1, frameCount))
-            spectrumSnapshot[bin] = min(max(magnitude * 8, 0), 1)
-        }
-        spectrumLock.lock()
-        spectrum = spectrumSnapshot
-        spectrumLock.unlock()
+        // Keep the mixer tap allocation-free and non-blocking. The previous
+        // implementation built waveform/spectrum arrays, took three locks,
+        // sorted 64 values, and evaluated logarithmic frequency bands for
+        // every 512-frame callback. That work is not safe competition for the
+        // simulator's audio and Metal services. Use RMS plus a bounded
+        // transient envelope until analysis is moved to a non-audio queue.
         projectmd_pcm_level_write(levelStore, rms)
-        let sortedSpectrum = spectrumSnapshot.sorted()
-        let noiseFloor = sortedSpectrum[sortedSpectrum.count / 2]
-        func peakLevel(minimumFrequency: Float, maximumFrequency: Float) -> Float {
-            var peak: Float = 0
-            for bin in 0..<spectrumSnapshot.count {
-                let position = Float(bin) / Float(spectrumSnapshot.count - 1)
-                let frequency = 20 * pow(analysisMaximumFrequency / 20, position)
-                guard frequency >= minimumFrequency, frequency < maximumFrequency else { continue }
-                peak = max(peak, spectrumSnapshot[bin])
-            }
-            return min(max((peak - noiseFloor) * 1.8, 0), 1)
-        }
+        let normalizedTransient = transientEnergy / Float(max(1, frameCount))
+        let mid = min(max(rms * 2.4, 0), 1)
+        let treble = min(max(normalizedTransient * 3.0, 0), 1)
+        let bass = min(max(rms * 1.8 - treble * 0.25, 0), 1)
         projectmd_pcm_level_write_bands(
             levelStore,
-            peakLevel(minimumFrequency: 20, maximumFrequency: 300),
-            peakLevel(minimumFrequency: 300, maximumFrequency: 2_200),
-            peakLevel(minimumFrequency: 2_200, maximumFrequency: 16_000)
+            bass,
+            mid,
+            treble
         )
     }
 }
@@ -664,6 +640,11 @@ protocol VisualizerController {
     var state: RendererState { get }
     func start()
     func evaluateExpression(time: Float, bass: Float, mid: Float, treble: Float) -> Float
+    func prepareShapeRuntime(_ preset: ProjectMDPreset)
+    func evaluateShape(
+        shapeIndex: Int, instance: Int, count: Int, time: Float, bass: Float, mid: Float, treble: Float,
+        bassAtt: Float, midAtt: Float, trebleAtt: Float, reg32: Float
+    ) -> SIMD4<Float>
 }
 
 protocol ProjectMBridge {
@@ -703,6 +684,34 @@ final class CProjectMBridge: ProjectMBridge {
     func evaluate(time: Float, bass: Float, mid: Float, treble: Float) -> Float {
         projectmd_projectm_bridge_evaluate(handle, time, bass, mid, treble)
     }
+
+    func prepareShape(index: Int, initSource: String, perFrameSource: String) -> Bool {
+        initSource.withCString { initCString in
+            perFrameSource.withCString { frameCString in
+                projectmd_projectm_bridge_prepare_shape(handle, Int32(index), initCString, frameCString)
+            }
+        }
+        return projectmd_projectm_bridge_shape_ready(handle, Int32(index)) != 0
+    }
+
+    func shapeError(index: Int) -> String {
+        String(cString: projectmd_projectm_bridge_shape_error(handle, Int32(index)))
+    }
+
+    func evaluateShape(
+        index: Int, instance: Int, count: Int, time: Float, bass: Float, mid: Float, treble: Float,
+        bassAtt: Float, midAtt: Float, trebleAtt: Float, reg32: Float
+    ) -> SIMD4<Float> {
+        var x: Float = 0.5
+        var y: Float = 0.5
+        var radius: Float = 0.02
+        var alpha: Float = 1
+        _ = projectmd_projectm_bridge_evaluate_shape(
+            handle, Int32(index), Int32(instance), Int32(count), time, bass, mid, treble,
+            bassAtt, midAtt, trebleAtt, reg32, &x, &y, &radius, &alpha
+        )
+        return SIMD4<Float>(x, y, radius, alpha)
+    }
 }
 
 final class ProjectMVisualizerController: VisualizerController {
@@ -741,6 +750,40 @@ final class ProjectMVisualizerController: VisualizerController {
     func evaluateExpression(time: Float, bass: Float, mid: Float, treble: Float) -> Float {
         bridge.evaluate(time: time, bass: bass, mid: mid, treble: treble)
     }
+
+    func prepareShapeRuntime(_ preset: ProjectMDPreset) {
+        guard let bridge = bridge as? CProjectMBridge else { return }
+        for index in 0..<2 {
+            let ready = bridge.prepareShape(
+                index: index,
+                initSource: preset.shapeInitSources[safe: index] ?? "",
+                perFrameSource: preset.shapePerFrameSources[safe: index] ?? ""
+            )
+            diagnostics.record(event: "renderer.shape.runtime", fields: [
+                "shape": String(index), "ready": ready ? "true" : "false",
+                "init": preset.shapeInitSources[safe: index]?.isEmpty == false ? "present" : "absent",
+                "per_frame": preset.shapePerFrameSources[safe: index]?.isEmpty == false ? "present" : "absent",
+                "error": bridge.shapeError(index: index)
+            ])
+        }
+    }
+
+    func evaluateShape(
+        shapeIndex: Int, instance: Int, count: Int, time: Float, bass: Float, mid: Float, treble: Float,
+        bassAtt: Float, midAtt: Float, trebleAtt: Float, reg32: Float
+    ) -> SIMD4<Float> {
+        guard let bridge = bridge as? CProjectMBridge else { return SIMD4<Float>(0.5, 0.5, 0.02, 1) }
+        return bridge.evaluateShape(
+            index: shapeIndex, instance: instance, count: count, time: time, bass: bass, mid: mid,
+            treble: treble, bassAtt: bassAtt, midAtt: midAtt, trebleAtt: trebleAtt, reg32: reg32
+        )
+    }
+}
+
+private extension Array {
+    subscript(safe index: Index) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
 }
 
 struct ContentView: View {
@@ -761,9 +804,6 @@ struct ContentView: View {
     @State private var importedPreset: ProjectMDPreset?
     @State private var importedPresetName: String?
     @State private var presetChoices: [ProjectMDPresetChoice] = []
-    @State private var outgoingPreset: ProjectMDPreset?
-    @State private var presetTransitionProgress = 1.0
-    @State private var presetTransitionGeneration = 0
     @State private var loopSelectedFile = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = "projectmd.fractal-bloom"
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
@@ -784,6 +824,14 @@ struct ContentView: View {
 
     private var activePreset: ProjectMDPreset {
         importedPreset ?? selectedPreset.preset
+    }
+
+    private var activePresetTextureURL: URL? {
+        selectedTextureURL ?? (importedPreset == nil ? selectedPreset.assetTextureURL : nil)
+    }
+
+    private var activeTextureLabel: String {
+        activePresetTextureURL?.lastPathComponent ?? "Procedural fallback"
     }
 
     private var activePresetPosition: String {
@@ -842,20 +890,6 @@ struct ContentView: View {
         selectedPresetRawValue = next.id
     }
 
-    private func animatePresetTransition(from preset: ProjectMDPreset) {
-        presetTransitionGeneration += 1
-        let generation = presetTransitionGeneration
-        outgoingPreset = preset
-        presetTransitionProgress = 0
-        withAnimation(.easeInOut(duration: 1.2)) {
-            presetTransitionProgress = 1
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) {
-            guard generation == presetTransitionGeneration else { return }
-            outgoingPreset = nil
-        }
-    }
-
     private func movePreset(by offset: Int) {
         guard importedPreset == nil,
               let next = wrappedPreset(in: presetChoices, from: selectedPresetRawValue, offset: offset) else { return }
@@ -901,42 +935,16 @@ struct ContentView: View {
         ScrollView(.vertical) {
             VStack(spacing: 12) {
             ZStack(alignment: .topLeading) {
-                if let outgoingPreset {
-                    MetalVisualizerView(
-                        isActive: true,
-                        levelProvider: model.pcmAdapter,
-                        diagnostics: model.diagnostics,
-                        useMilkdropSubset: model.rendererState == .metalMilkdropSubset,
-                        audioOnly: audioDiagnosticMode,
-                        preset: outgoingPreset,
-                        frameRate: frameRate,
-                        renderQuality: renderQuality,
-                        textureURL: selectedTextureURL,
-                        textureIntensity: Float(textureIntensity),
-                        advancedFeaturesEnabled: advancedFeaturesEnabled,
-                        expressionEvaluator: model.evaluateProjectMExpression,
-                        renderStats: renderStats
-                    )
-                    .frame(height: 220)
-                }
-
-                MetalVisualizerView(
+                ProjectMDNativeVisualizerView(
                     isActive: true,
                     levelProvider: model.pcmAdapter,
                     diagnostics: model.diagnostics,
-                    useMilkdropSubset: model.rendererState == .metalMilkdropSubset,
-                    audioOnly: audioDiagnosticMode,
+                    renderStats: renderStats,
                     preset: activePreset,
-                    frameRate: frameRate,
-                    renderQuality: renderQuality,
-                    textureURL: selectedTextureURL,
-                    textureIntensity: Float(textureIntensity),
-                    advancedFeaturesEnabled: advancedFeaturesEnabled,
-                    expressionEvaluator: model.evaluateProjectMExpression,
-                    renderStats: renderStats
+                    textureURL: activePresetTextureURL,
+                    frameRate: frameRate
                 )
                     .frame(height: 220)
-                    .opacity(outgoingPreset == nil ? 1 : presetTransitionProgress)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
 
                 ProjectMDLiveRendererOverlay(
@@ -946,11 +954,6 @@ struct ContentView: View {
 
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
-            .onChange(of: activePreset.identifier) { oldIdentifier, _ in
-                let previous = presetChoices.first(where: { $0.id == oldIdentifier })?.preset
-                    ?? activePreset
-                animatePresetTransition(from: previous)
-            }
 
             Toggle("Latest MilkDrop features", isOn: $advancedFeaturesEnabled)
                 .accessibilityHint("Turn off to compare the current test preset against its baseline rendering")
@@ -1023,12 +1026,12 @@ struct ContentView: View {
                 Button {
                     removeImportedTexture()
                 } label: {
-                    Label("Remove texture", systemImage: "photo.badge.minus")
+                    Label("Remove texture", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
                 .disabled(selectedTextureURL == nil)
 
-                Text(selectedTextureURL?.lastPathComponent ?? "Procedural fallback")
+                Text(activeTextureLabel)
                     .font(.caption)
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
@@ -1424,6 +1427,8 @@ struct MetalVisualizerView: UIViewRepresentable {
     let textureIntensity: Float
     let advancedFeaturesEnabled: Bool
     let expressionEvaluator: (Float, Float, Float, Float) -> Float
+    let prepareShapeRuntime: (ProjectMDPreset) -> Void
+    let shapeEvaluator: (Int, Int, Int, Float, Float, Float, Float, Float, Float, Float, Float) -> SIMD4<Float>
     let renderStats: ProjectMDRenderStats
 
     func makeCoordinator() -> MetalPreviewRenderer {
@@ -1434,6 +1439,9 @@ struct MetalVisualizerView: UIViewRepresentable {
             renderStats: renderStats
         )
         renderer.expressionEvaluator = expressionEvaluator
+        renderer.prepareShapeRuntime = prepareShapeRuntime
+        renderer.shapeEvaluator = shapeEvaluator
+        prepareShapeRuntime(preset)
         renderer.audioOnly = audioOnly
         renderer.frameRate = frameRate.rawValue
         renderer.updateTextureURL(textureURL)
@@ -1479,12 +1487,23 @@ struct MetalVisualizerView: UIViewRepresentable {
     }
 }
 
+private struct ProjectMDShapeGeometryVertex {
+    var position: SIMD2<Float>
+    var color: SIMD4<Float>
+    var uv: SIMD2<Float>
+}
+
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
+    private static let shapeInstanceBudget = 4096
     private let levelProvider: PCMLevelProvider
     private let diagnostics: ProjectMDDiagnostics
     private var preset: ProjectMDPreset
     private let renderStats: ProjectMDRenderStats
     var expressionEvaluator: (Float, Float, Float, Float) -> Float = { _, _, _, _ in 0 }
+    var prepareShapeRuntime: (ProjectMDPreset) -> Void = { _ in }
+    var shapeEvaluator: (Int, Int, Int, Float, Float, Float, Float, Float, Float, Float, Float) -> SIMD4<Float> = {
+        _, _, _, _, _, _, _, _, _, _, _ in SIMD4<Float>(0.5, 0.5, 0.02, 1)
+    }
     private var commandQueue: MTLCommandQueue?
     private var feedbackPipeline: MTLRenderPipelineState?
     private var milkdropPipeline: MTLRenderPipelineState?
@@ -1503,13 +1522,19 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var liquidRibbonPipeline: MTLRenderPipelineState?
     private var batchStylesPipeline: MTLRenderPipelineState?
     private var waveformPipeline: MTLRenderPipelineState?
+    private var shapePipeline: MTLRenderPipelineState?
+    private var shapeAdditivePipeline: MTLRenderPipelineState?
     private var presentPipeline: MTLRenderPipelineState?
     private var samplerState: MTLSamplerState?
     private var feedbackTextures: [MTLTexture] = []
     private var transitionTexture: MTLTexture?
     private var transitionPending = false
     private var transitionProgress: Float = 1
+    private var transitionCompletionLogged = true
     private var waveformTexture: MTLTexture?
+    private var shapeInstanceTexture: MTLTexture?
+    private var shapeVertexBuffer: MTLBuffer?
+    private var shapeVertexCapacity = 0
     private var pixelEquationTexture: MTLTexture?
     private var waveformSamplesTexture: MTLTexture?
     private var spectrumTexture: MTLTexture?
@@ -1526,7 +1551,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var phase = 0.0
     private var frameRegisters = [Float](repeating: 0, count: 8)
     private var frameVariables = [String: Float]()
+    private let expressionMemory = ProjectMDExpressionMemory()
     private var frameCount = 0
+    private var loggedShapeSample = false
+    private var loggedShapeGeometrySummary = false
+    private var loggedShapeRoute = false
     var useMilkdropSubset = false
     var audioOnly = false
     var frameRate = 60
@@ -1652,13 +1681,20 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         self.preset = preset
         frameRegisters = Array(repeating: 0, count: 8)
         frameVariables = [:]
+        expressionMemory.reset()
+        prepareShapeRuntime(preset)
         subsetTransition = 0
         transitionPending = true
         transitionProgress = 0
+        transitionCompletionLogged = false
         diagnostics.record(event: "renderer.preset.updated", fields: [
             "preset": preset.identifier,
             "preset_version": String(preset.version),
             "render_family": preset.renderFamilyName
+        ])
+        diagnostics.record(event: "renderer.transition.begin", fields: [
+            "preset": preset.identifier,
+            "duration_frames": String(Int(1.5 * Float(max(frameRate, 1))))
         ])
     }
 
@@ -1688,11 +1724,11 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         if commandQueue == nil {
             commandQueue = device.makeCommandQueue()
         }
-        if feedbackPipeline == nil || milkdropPipeline == nil || particlePipeline == nil || tunnelPipeline == nil || primitivePipeline == nil || vectorPipeline == nil || volumetricPipeline == nil || plasmaPipeline == nil || kaleidoscopePipeline == nil || ribbonPipeline == nil || starfieldPipeline == nil || fractalPipeline == nil || depthMeshPipeline == nil || wavecodeFeaturePipeline == nil || liquidRibbonPipeline == nil || batchStylesPipeline == nil || waveformPipeline == nil || presentPipeline == nil || samplerState == nil {
+        if feedbackPipeline == nil || milkdropPipeline == nil || particlePipeline == nil || tunnelPipeline == nil || primitivePipeline == nil || vectorPipeline == nil || volumetricPipeline == nil || plasmaPipeline == nil || kaleidoscopePipeline == nil || ribbonPipeline == nil || starfieldPipeline == nil || fractalPipeline == nil || depthMeshPipeline == nil || wavecodeFeaturePipeline == nil || liquidRibbonPipeline == nil || batchStylesPipeline == nil || waveformPipeline == nil || shapePipeline == nil || shapeAdditivePipeline == nil || presentPipeline == nil || samplerState == nil {
             makePipelines(device: device, pixelFormat: view.colorPixelFormat)
         }
         makeFeedbackTexturesIfNeeded(device: device, size: view.drawableSize)
-        guard feedbackPipeline != nil, milkdropPipeline != nil, particlePipeline != nil, tunnelPipeline != nil, primitivePipeline != nil, vectorPipeline != nil, volumetricPipeline != nil, plasmaPipeline != nil, kaleidoscopePipeline != nil, ribbonPipeline != nil, starfieldPipeline != nil, fractalPipeline != nil, depthMeshPipeline != nil, wavecodeFeaturePipeline != nil, liquidRibbonPipeline != nil, batchStylesPipeline != nil, waveformPipeline != nil, presentPipeline != nil, samplerState != nil else {
+        guard feedbackPipeline != nil, milkdropPipeline != nil, particlePipeline != nil, tunnelPipeline != nil, primitivePipeline != nil, vectorPipeline != nil, volumetricPipeline != nil, plasmaPipeline != nil, kaleidoscopePipeline != nil, ribbonPipeline != nil, starfieldPipeline != nil, fractalPipeline != nil, depthMeshPipeline != nil, wavecodeFeaturePipeline != nil, liquidRibbonPipeline != nil, batchStylesPipeline != nil, waveformPipeline != nil, shapePipeline != nil, shapeAdditivePipeline != nil, presentPipeline != nil, samplerState != nil else {
             diagnostics.record(event: "renderer.metal.pipeline.failed")
             return
         }
@@ -1748,6 +1784,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let liquidRibbonPipeline,
               let batchStylesPipeline,
               let waveformPipeline,
+              let shapePipeline,
+              let shapeAdditivePipeline,
               let presentPipeline,
               let samplerState else {
             return
@@ -1777,7 +1815,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         let animatedPreset = advancedFeaturesEnabled
             ? preset.animated(
                 time: Float(phase), bass: bassLevel, mid: midLevel, treble: trebleLevel,
-                registers: &frameRegisters, frameVariables: &frameVariables
+                registers: &frameRegisters, frameVariables: &frameVariables,
+                memory: expressionMemory
             )
             : preset
         var fallbackUniforms = animatedPreset.frameUniforms(
@@ -1839,6 +1878,21 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             || usesPlasmaFamily || usesKaleidoscopeFamily || usesRibbonFamily
             || usesStarfieldFamily || usesFractalFamily || usesDepthMeshFamily
             || usesWavecodeFeatureFamily || usesLiquidRibbonFamily || usesBatchStylesFamily
+        let hasEvaluatedShapes = animatedPreset.shapePerFrameSources.contains {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if !loggedShapeRoute && hasEvaluatedShapes {
+            loggedShapeRoute = true
+            diagnostics.record(event: "renderer.shape.route", fields: [
+                "style": String(format: "%.2f", animatedPreset.styleMode),
+                "dedicated": usesDedicatedFamily ? "true" : "false",
+                "shape_pass": (!usesDedicatedFamily || hasEvaluatedShapes) ? "true" : "false",
+                "shape0_enabled": String(format: "%.1f", animatedPreset.shapeCode.x),
+                "shape0_instances": String(Int(animatedPreset.shapeInstances.x.rounded())),
+                "shape1_enabled": String(format: "%.1f", animatedPreset.shapeCode1.x),
+                "shape1_instances": String(Int(animatedPreset.shapeInstances.y.rounded()))
+            ])
+        }
 
         let feedbackDescriptor = MTLRenderPassDescriptor()
         feedbackDescriptor.colorAttachments[0].texture = writeTexture
@@ -1903,7 +1957,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         feedbackEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         feedbackEncoder.endEncoding()
 
-        if useMilkdropSubset && !usesDedicatedFamily {
+        if useMilkdropSubset && (!usesDedicatedFamily || hasEvaluatedShapes) {
             let waveformDescriptor = MTLRenderPassDescriptor()
             waveformDescriptor.colorAttachments[0].texture = waveformTexture
             waveformDescriptor.colorAttachments[0].loadAction = .clear
@@ -1927,13 +1981,31 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             waveformEncoder.endEncoding()
         }
 
+        if useMilkdropSubset && hasEvaluatedShapes {
+            drawShapeGeometry(
+                commandBuffer: commandBuffer,
+                target: waveformTexture,
+                device: view.device!,
+                preset: animatedPreset,
+                time: Float(phase),
+                bass: bassLevel,
+                mid: midLevel,
+                treble: trebleLevel,
+                userTexture: userTexture ?? pixelTexture,
+                textureEnabled: userTexture != nil,
+                sampler: samplerState,
+                shapePipeline: shapePipeline,
+                additivePipeline: shapeAdditivePipeline
+            )
+        }
+
         descriptor.colorAttachments[0].loadAction = .dontCare
         descriptor.colorAttachments[0].storeAction = .store
         guard let presentEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else {
             return
         }
         presentEncoder.setRenderPipelineState(presentPipeline)
-        presentEncoder.setFragmentTexture(useMilkdropSubset && !usesDedicatedFamily
+        presentEncoder.setFragmentTexture(useMilkdropSubset && (!usesDedicatedFamily || hasEvaluatedShapes)
             ? waveformTexture : writeTexture, index: 0)
         presentEncoder.setFragmentTexture(transitionTexture ?? writeTexture, index: 1)
         var currentTransitionProgress = transitionProgress
@@ -1948,6 +2020,12 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             transitionProgress = min(transitionProgress
                     + 1.0 / Float(max(frameRate, 1)) / 1.5, 1.0)
             if transitionProgress >= 1 {
+                if !transitionCompletionLogged {
+                    transitionCompletionLogged = true
+                    diagnostics.record(event: "renderer.transition.complete", fields: [
+                        "preset": preset.identifier
+                    ])
+                }
                 transitionTexture = nil
             }
         }
@@ -1992,6 +2070,231 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 "frame_ms": String(format: "%.1f", (CACurrentMediaTime() - frameStart) * 1000.0)
             ])
         }
+    }
+
+    private func drawShapeGeometry(
+        commandBuffer: MTLCommandBuffer,
+        target: MTLTexture,
+        device: MTLDevice,
+        preset: ProjectMDPreset,
+        time: Float,
+        bass: Float,
+        mid: Float,
+        treble: Float,
+        userTexture: MTLTexture,
+        textureEnabled: Bool,
+        sampler: MTLSamplerState,
+        shapePipeline: MTLRenderPipelineState,
+        additivePipeline: MTLRenderPipelineState
+    ) {
+        var alphaVertices = [ProjectMDShapeGeometryVertex]()
+        var additiveVertices = [ProjectMDShapeGeometryVertex]()
+        let aspectX = Float(target.height) / max(Float(target.width), 1)
+        var evaluatedInstances = 0
+        var acceptedInstances = 0
+        var minimumRadius = Float.greatestFiniteMagnitude
+        var maximumRadius: Float = 0
+        var minimumX = Float.greatestFiniteMagnitude
+        var maximumX = -Float.greatestFiniteMagnitude
+        var minimumY = Float.greatestFiniteMagnitude
+        var maximumY = -Float.greatestFiniteMagnitude
+
+        func appendShape(
+            index: Int,
+            enabled: Float,
+            sidesValue: Float,
+            baseX: Float,
+            baseY: Float,
+            baseRadius: Float,
+            color: SIMD4<Float>,
+            additive: Bool
+        ) {
+            guard enabled > 0.5 else { return }
+            let sides = min(max(Int(sidesValue.rounded()), 3), 100)
+            let authoredCount = index == 0
+                ? Int(preset.shapeInstances.x.rounded())
+                : Int(preset.shapeInstances.y.rounded())
+            let count = min(max(authoredCount, 1), Self.shapeInstanceBudget)
+            let sourcePresent = preset.shapePerFrameSources[safe: index]?.isEmpty == false
+            let radius = max(baseRadius, 0.001)
+            for instance in 0..<count {
+                evaluatedInstances += 1
+                let evaluated = sourcePresent
+                    ? shapeEvaluator(
+                        index, instance, count, time, bass, mid, treble,
+                        bass, mid, treble, 1
+                    )
+                    : SIMD4<Float>(baseX, baseY, radius, 1)
+                // The native custom-shape renderer skips instances outside
+                // normalized view coordinates. Clamping those values onto
+                // the edge turns expired depth particles into streaks.
+                guard evaluated.x >= 0, evaluated.x <= 1,
+                      evaluated.y >= 0, evaluated.y <= 1,
+                      evaluated.w > 0.001 else { continue }
+                acceptedInstances += 1
+                minimumRadius = min(minimumRadius, abs(evaluated.z))
+                maximumRadius = max(maximumRadius, abs(evaluated.z))
+                minimumX = min(minimumX, evaluated.x)
+                maximumX = max(maximumX, evaluated.x)
+                minimumY = min(minimumY, evaluated.y)
+                maximumY = max(maximumY, evaluated.y)
+                let centerX = evaluated.x
+                let centerY = evaluated.y
+                // MilkDrop's shape-1 radius is authored in a larger logical
+                // coordinate space than the rasterized custom-shape mesh.
+                // Match the native renderer's centered glow scale while
+                // leaving the evaluated depth field at its authored size.
+                let radiusScale: Float = index == 1 ? 0.5 : 1.0
+                let instanceRadius = min(max(abs(evaluated.z) * radiusScale, 0.001), 2)
+                let instanceAlpha = min(max(evaluated.w, 0), 1)
+                let center = SIMD2<Float>(centerX * 2 - 1, 1 - centerY * 2)
+                // MilkDrop custom shapes are authored in normalized screen
+                // space. Preserve the landscape aspect correction for each
+                // evaluated shape slot rather than forcing every shape to a
+                // circle.
+                let radiusX = index == 0 ? instanceRadius * 2 : instanceRadius * 2 * aspectX
+                let radiusY = index == 0 ? instanceRadius * 2 * aspectX : instanceRadius * 2
+                let centerColor = SIMD4<Float>(color.x, color.y, color.z, color.w * instanceAlpha)
+                let rimColor = centerColor
+
+                for side in 0..<sides {
+                    let startAngle = Float(side) / Float(sides) * 2 * Float.pi
+                    let endAngle = Float(side + 1) / Float(sides) * 2 * Float.pi
+                    let p0 = center + SIMD2<Float>(cos(startAngle) * radiusX, sin(startAngle) * radiusY)
+                    let p1 = center + SIMD2<Float>(cos(endAngle) * radiusX, sin(endAngle) * radiusY)
+                    let triangle = [
+                        ProjectMDShapeGeometryVertex(position: center, color: centerColor, uv: SIMD2<Float>(0.5, 0.5)),
+                        ProjectMDShapeGeometryVertex(position: p0, color: rimColor, uv: SIMD2<Float>(0.5 + 0.5 * cos(startAngle), 0.5 + 0.5 * sin(startAngle))),
+                        ProjectMDShapeGeometryVertex(position: p1, color: rimColor, uv: SIMD2<Float>(0.5 + 0.5 * cos(endAngle), 0.5 + 0.5 * sin(endAngle)))
+                    ]
+                    if additive {
+                        additiveVertices.append(contentsOf: triangle)
+                    } else {
+                        alphaVertices.append(contentsOf: triangle)
+                    }
+                }
+            }
+        }
+
+        appendShape(
+            index: 0,
+            enabled: preset.shapeCode.x,
+            sidesValue: preset.shapeCode.y,
+            baseX: preset.shapeCode.z,
+            baseY: preset.shapeCode.w,
+            baseRadius: preset.shapeInstances.z,
+            color: preset.shapeCodeColor,
+            additive: true
+        )
+        appendShape(
+            index: 1,
+            enabled: preset.shapeCode1.x,
+            sidesValue: preset.shapeCode1.y,
+            baseX: preset.shapeCode1.z,
+            baseY: preset.shapeCode1.w,
+            baseRadius: preset.shapeInstances.w,
+            color: preset.shapeCode1Color,
+            additive: false
+        )
+
+        if !loggedShapeGeometrySummary && evaluatedInstances > 0 {
+            loggedShapeGeometrySummary = true
+            diagnostics.record(event: "renderer.shape.geometry.summary", fields: [
+                "evaluated": String(evaluatedInstances),
+                "accepted": String(acceptedInstances),
+                "min_x": String(format: "%.3f", minimumX.isFinite ? minimumX : 0),
+                "max_x": String(format: "%.3f", maximumX.isFinite ? maximumX : 0),
+                "min_y": String(format: "%.3f", minimumY.isFinite ? minimumY : 0),
+                "max_y": String(format: "%.3f", maximumY.isFinite ? maximumY : 0),
+                "min_radius": String(format: "%.4f", minimumRadius.isFinite ? minimumRadius : 0),
+                "max_radius": String(format: "%.4f", maximumRadius)
+            ])
+        }
+
+        let vertices = alphaVertices + additiveVertices
+        guard !vertices.isEmpty else { return }
+        let byteCount = vertices.count * MemoryLayout<ProjectMDShapeGeometryVertex>.stride
+        if shapeVertexBuffer == nil || shapeVertexCapacity < byteCount {
+            shapeVertexCapacity = max(byteCount, 64 * 1024)
+            shapeVertexBuffer = device.makeBuffer(length: shapeVertexCapacity, options: .storageModeShared)
+        }
+        guard let shapeVertexBuffer else { return }
+        vertices.withUnsafeBytes { rawBuffer in
+            guard let baseAddress = rawBuffer.baseAddress else { return }
+            shapeVertexBuffer.contents().copyMemory(from: baseAddress, byteCount: byteCount)
+        }
+
+        let descriptor = MTLRenderPassDescriptor()
+        descriptor.colorAttachments[0].texture = target
+        descriptor.colorAttachments[0].loadAction = .load
+        descriptor.colorAttachments[0].storeAction = .store
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else { return }
+        encoder.setFragmentTexture(userTexture, index: 0)
+        encoder.setFragmentSamplerState(sampler, index: 0)
+        var uniforms = SIMD4<Float>(
+            textureEnabled && textureIntensity > 0.001 ? 1 : 0,
+            preset.textureWrap,
+            textureIntensity,
+            0
+        )
+
+        func draw(_ pipeline: MTLRenderPipelineState, vertexStart: Int, vertexCount: Int) {
+            guard vertexCount > 0 else { return }
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setVertexBuffer(shapeVertexBuffer, offset: 0, index: 0)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<SIMD4<Float>>.stride, index: 1)
+            encoder.drawPrimitives(type: .triangle, vertexStart: vertexStart, vertexCount: vertexCount)
+        }
+
+        draw(shapePipeline, vertexStart: 0, vertexCount: alphaVertices.count)
+        draw(additivePipeline, vertexStart: alphaVertices.count, vertexCount: additiveVertices.count)
+        encoder.endEncoding()
+    }
+
+    private func updateShapeInstanceTexture(
+        device: MTLDevice,
+        preset: ProjectMDPreset,
+        time: Float,
+        bass: Float,
+        mid: Float,
+        treble: Float
+    ) -> MTLTexture {
+        let textureCapacity = Self.shapeInstanceBudget
+        let count = min(max(Int(preset.shapeInstances.x.rounded()), 1), textureCapacity)
+        if shapeInstanceTexture == nil {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .rgba32Float, width: textureCapacity, height: 1, mipmapped: false
+            )
+            descriptor.usage = [.shaderRead]
+            shapeInstanceTexture = device.makeTexture(descriptor: descriptor)
+        }
+        var samples = [SIMD4<Float>](repeating: SIMD4<Float>(0.5, 0.5, 0.02, 1), count: textureCapacity)
+        for index in 0..<count {
+            samples[index] = shapeEvaluator(
+                0, index, max(Int(preset.shapeInstances.x.rounded()), 1), time, bass, mid, treble,
+                bass, mid, treble, 1
+            )
+        }
+        if !loggedShapeSample && preset.shapeCode.x > 0.5 {
+            loggedShapeSample = true
+            let sample = samples[0]
+            let visible = samples.prefix(count).filter { $0.x >= 0 && $0.x <= 1 && $0.y >= 0 && $0.y <= 1 && $0.w > 0.01 }.count
+            let maxAlpha = samples.prefix(count).map(\.w).max() ?? 0
+            diagnostics.record(event: "renderer.shape.sample", fields: [
+                "x": String(format: "%.4f", sample.x),
+                "y": String(format: "%.4f", sample.y),
+                "radius": String(format: "%.4f", sample.z),
+                "alpha": String(format: "%.4f", sample.w),
+                "count": String(count),
+                "visible": String(visible),
+                "max_alpha": String(format: "%.4f", maxAlpha)
+            ])
+        }
+        shapeInstanceTexture?.replace(
+            region: MTLRegionMake2D(0, 0, textureCapacity, 1), mipmapLevel: 0,
+            withBytes: samples, bytesPerRow: MemoryLayout<SIMD4<Float>>.stride * textureCapacity
+        )
+        return shapeInstanceTexture!
     }
 
     private func updatePixelEquationTexture(
@@ -2218,6 +2521,8 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
               let liquidRibbon = library.makeFunction(name: "projectmd_liquid_ribbon_fragment"),
               let batchStyles = library.makeFunction(name: "projectmd_batch_styles_fragment"),
               let waveform = library.makeFunction(name: "projectmd_waveform_fragment"),
+              let shapeVertex = library.makeFunction(name: "projectmd_shape_vertex"),
+              let shapeFragment = library.makeFunction(name: "projectmd_shape_fragment"),
               let present = library.makeFunction(name: "projectmd_present_fragment") else {
             return
         }
@@ -2323,6 +2628,24 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         waveformDescriptor.fragmentFunction = waveform
         waveformDescriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
         waveformPipeline = try? device.makeRenderPipelineState(descriptor: waveformDescriptor)
+
+        func makeShapePipeline(additive: Bool) -> MTLRenderPipelineState? {
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = shapeVertex
+            descriptor.fragmentFunction = shapeFragment
+            descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+            guard let attachment = descriptor.colorAttachments[0] else { return nil }
+            attachment.isBlendingEnabled = true
+            attachment.rgbBlendOperation = .add
+            attachment.alphaBlendOperation = .add
+            attachment.sourceRGBBlendFactor = .sourceAlpha
+            attachment.sourceAlphaBlendFactor = .one
+            attachment.destinationRGBBlendFactor = additive ? .one : .oneMinusSourceAlpha
+            attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            return try? device.makeRenderPipelineState(descriptor: descriptor)
+        }
+        shapePipeline = makeShapePipeline(additive: false)
+        shapeAdditivePipeline = makeShapePipeline(additive: true)
 
         let presentDescriptor = MTLRenderPipelineDescriptor()
         presentDescriptor.vertexFunction = vertex

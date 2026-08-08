@@ -29,6 +29,7 @@ private:
     static auto CompileTransitionShader(const std::string& shaderBodyCode) -> std::shared_ptr<Shader>;
 
     std::vector<std::shared_ptr<Shader>> m_transitionShaders; //!< Currently loaded and compiled transition shaders.
+    std::shared_ptr<Shader> m_fallbackTransitionShader; //!< Guaranteed simple blend when a random effect is unavailable.
 
     std::random_device m_randomDevice; //!< Seed for the random number generator
     std::mt19937 m_mersenneTwister; //!< Random engine to select shader

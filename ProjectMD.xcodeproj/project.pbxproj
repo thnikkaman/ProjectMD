@@ -10,9 +10,10 @@
 		AA0000000000000000000001 /* ProjectMDApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* ProjectMDApp.swift */; };
 		AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* ProjectMDPCMLevel.c */; };
 		AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* ProjectMDProjectMBridge.c */; };
-		AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* ProjectMDRenderer.metal */; };
 		AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* ProjectMDPreset.swift */; };
 		AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */; };
+		AA0000000000000000000037 /* ProjectMDNativeProjectMBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000036 /* ProjectMDNativeProjectMBridge.mm */; };
+		AA0000000000000000000038 /* ProjectMDNativeVisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000039 /* ProjectMDNativeVisualizerView.swift */; };
 		AA000000000000000000000C /* Compiler.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000028 /* Compiler.c */; };
 		AA000000000000000000000D /* Scanner.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000029 /* Scanner.c */; };
 		AA000000000000000000000E /* CompileContext.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002A /* CompileContext.c */; };
@@ -35,9 +36,11 @@
 		AA0000000000000000000014 /* ProjectMDPCMLevel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDPCMLevel.h; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* ProjectMDProjectMBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ProjectMDProjectMBridge.c; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* ProjectMDProjectMBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDProjectMBridge.h; sourceTree = "<group>"; };
-		AA0000000000000000000017 /* ProjectMDRenderer.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = ProjectMDRenderer.metal; sourceTree = "<group>"; };
 		AA0000000000000000000018 /* ProjectMDPreset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPreset.swift; sourceTree = "<group>"; };
 		AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDPresetCatalog.swift; sourceTree = "<group>"; };
+		AA0000000000000000000035 /* ProjectMDNativeProjectMBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDNativeProjectMBridge.h; sourceTree = "<group>"; };
+		AA0000000000000000000036 /* ProjectMDNativeProjectMBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ProjectMDNativeProjectMBridge.mm; sourceTree = "<group>"; };
+		AA0000000000000000000039 /* ProjectMDNativeVisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDNativeVisualizerView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
 		AA00000000000000000000F1 /* MilkDrop3Test */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/MilkDrop3Test; sourceTree = "<group>"; };
@@ -98,9 +101,11 @@
 				AA0000000000000000000014 /* ProjectMDPCMLevel.h */,
 				AA0000000000000000000015 /* ProjectMDProjectMBridge.c */,
 				AA0000000000000000000016 /* ProjectMDProjectMBridge.h */,
-				AA0000000000000000000017 /* ProjectMDRenderer.metal */,
 				AA0000000000000000000018 /* ProjectMDPreset.swift */,
 				AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */,
+				AA0000000000000000000035 /* ProjectMDNativeProjectMBridge.h */,
+				AA0000000000000000000036 /* ProjectMDNativeProjectMBridge.mm */,
+				AA0000000000000000000039 /* ProjectMDNativeVisualizerView.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -123,6 +128,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0000000000000000000060 /* Build configuration list for PBXNativeTarget "ProjectMD" */;
 			buildPhases = (
+				AA0000000000000000000075 /* Build native projectM GLES archive */,
 				AA0000000000000000000021 /* Sources */,
 				AA0000000000000000000020 /* Frameworks */,
 				AA0000000000000000000022 /* Resources */,
@@ -137,6 +143,25 @@
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AA0000000000000000000075 /* Build native projectM GLES archive */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Tools/BuildProjectMNativeIOS.sh",
+			);
+			name = "Build native projectM GLES archive";
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/libprojectM-ios.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Tools/BuildProjectMNativeIOS.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXProject section */
 		AA0000000000000000000050 /* Project object */ = {
@@ -189,7 +214,8 @@
 				AA0000000000000000000001 /* ProjectMDApp.swift in Sources */,
 				AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */,
 				AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */,
-				AA0000000000000000000004 /* ProjectMDRenderer.metal in Sources */,
+				AA0000000000000000000037 /* ProjectMDNativeProjectMBridge.mm in Sources */,
+				AA0000000000000000000038 /* ProjectMDNativeVisualizerView.swift in Sources */,
 				AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */,
 				AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */,
 				AA000000000000000000000C /* Compiler.c in Sources */,
@@ -215,8 +241,17 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/vendor/projectm-eval",
+					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/src/api/include",
+					"$(DERIVED_FILE_DIR)/projectm-native/generated/include",
 				);
-				CURRENT_PROJECT_VERSION = 2;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					OpenGLES,
+					"$(DERIVED_FILE_DIR)/libprojectM-ios.a",
+					"-lc++",
+				);
+			CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -237,8 +272,10 @@
 				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/vendor/projectm-eval",
+					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/src/api/include",
+					"$(DERIVED_FILE_DIR)/projectm-native/generated/include",
 				);
-				CURRENT_PROJECT_VERSION = 2;
+			CURRENT_PROJECT_VERSION = 24;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -246,6 +283,13 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = Sources/ProjectMDPCMLevel.h;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					OpenGLES,
+					"$(DERIVED_FILE_DIR)/libprojectM-ios.a",
+					"-lc++",
+				);
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};

@@ -8,6 +8,8 @@
 
 #include <projectm-eval.h>
 
+#include <vector>
+
 namespace libprojectM {
 namespace MilkdropPreset {
 
@@ -98,6 +100,13 @@ private:
 
     GLuint m_vboIdUntextured{0}; //!< Vertex buffer object ID for an untextured shape.
     GLuint m_vaoIdUntextured{0}; //!< Vertex array object ID for an untextured shape.
+
+    // Heavy presets can draw hundreds or thousands of instances. Keep this
+    // storage alive across instances and frames instead of allocating vertex
+    // arrays in the per-instance draw loop.
+    std::vector<TexturedPoint> m_vertexData;
+    std::vector<ShapeVertex> m_borderPoints;
+    std::vector<TexturedPoint> m_untexturedFillBatch;
 
     friend class ShapePerFrameContext;
 };

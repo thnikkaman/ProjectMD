@@ -23,4 +23,33 @@ float projectmd_projectm_bridge_evaluate(
     float treble
 );
 
+void projectmd_projectm_bridge_prepare_shape(
+    ProjectMDProjectMBridge *bridge,
+    int shape_index,
+    const char *init_source,
+    const char *per_frame_source
+);
+
+int projectmd_projectm_bridge_shape_ready(ProjectMDProjectMBridge *bridge, int shape_index);
+const char *projectmd_projectm_bridge_shape_error(ProjectMDProjectMBridge *bridge, int shape_index);
+
+int projectmd_projectm_bridge_evaluate_shape(
+    ProjectMDProjectMBridge *bridge,
+    int shape_index,
+    int instance,
+    int num_instances,
+    float time,
+    float bass,
+    float mid,
+    float treble,
+    float bass_att,
+    float mid_att,
+    float treble_att,
+    float reg32,
+    float *x,
+    float *y,
+    float *radius,
+    float *alpha
+);
+
 #endif

@@ -41,6 +41,10 @@ extern "C" {
  */
 PROJECTM_EXPORT void projectm_opengl_render_frame(projectm_handle instance);
 
+/** @brief Sets the drawable framebuffer used for the final composite. */
+PROJECTM_EXPORT void projectm_opengl_set_target_framebuffer(projectm_handle instance, unsigned int framebuffer);
+
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

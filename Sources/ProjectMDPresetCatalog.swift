@@ -156,6 +156,7 @@ struct ProjectMDPresetChoice: Identifiable {
         return ProjectMDPreset(
             identifier: id,
             displayName: displayName,
+            sourceURL: url,
             version: parsed.version,
             zoom: parsed.zoom,
             rotation: parsed.rotation,
@@ -188,6 +189,7 @@ struct ProjectMDPresetChoice: Identifiable {
             shapeCode1: parsed.shapeCode1,
             shapeCode1Color: parsed.shapeCode1Color,
             shapeCode1Border: parsed.shapeCode1Border,
+            shapeInstances: parsed.shapeInstances,
             darkenCenter: parsed.darkenCenter,
             motionVectors: parsed.motionVectors,
             redBlueStereo: parsed.redBlueStereo,
@@ -243,9 +245,76 @@ struct ProjectMDPresetChoice: Identifiable {
             frameEquations: parsed.frameEquations,
             waveEquations: parsed.waveEquations,
             shapeEquations: parsed.shapeEquations,
+            shapeInitSources: parsed.shapeInitSources,
+            shapePerFrameSources: parsed.shapePerFrameSources,
             pixelEquations: parsed.pixelEquations,
             vertexEquations: parsed.vertexEquations
         )
+    }
+
+    /// Resolve the first image asset named by a bundled MilkDrop preset.
+    /// A manually imported texture still takes precedence in the view layer.
+    var assetTextureURL: URL? {
+        guard let url, url.path.contains("/MilkDrop3Test/") else { return nil }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        // MilkDrop3 presets commonly use a separate warp sampler for the
+        // feedback background and a SpriteName for custom shapes. The native
+        // renderer feeds the warp sampler into the main frame; using the
+        // sprite for both paths loses the reference preset's textured field.
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+        if let warpLine = lines.first(where: {
+            let lower = $0.lowercased()
+            return lower.hasPrefix("warp_1=") && lower.contains("sampler_")
+        }), let samplerRange = warpLine.range(of: "sampler_", options: .caseInsensitive) {
+            let samplerName = warpLine[samplerRange.upperBound...]
+                .split(whereSeparator: { $0 == ";" || $0 == "`" || $0 == " " })
+                .first.map(String.init) ?? ""
+            if !samplerName.isEmpty {
+                let filename = samplerName + ".jpg"
+                if let bundled = Bundle.main.url(
+                    forResource: samplerName,
+                    withExtension: "jpg",
+                    subdirectory: "MilkDrop3Test/textures"
+                ) {
+                    return bundled
+                }
+                let candidate = url.deletingLastPathComponent()
+                    .deletingLastPathComponent()
+                    .appendingPathComponent("textures")
+                    .appendingPathComponent(filename)
+                if FileManager.default.fileExists(atPath: candidate.path) {
+                    return candidate
+                }
+            }
+        }
+        let raw = lines.compactMap { line -> String? in
+            let value = String(line)
+            let lower = value.lowercased()
+            guard lower.contains("spr itename".replacingOccurrences(of: " ", with: ""))
+                    || lower.contains("texname=") || lower.contains("imagename=") else { return nil }
+            return value.split(separator: "=", maxSplits: 1).last.map(String.init)
+        }.first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\\", with: "/")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "`\""))
+        guard let raw, !raw.isEmpty else { return nil }
+        let components = raw.split(separator: "/", maxSplits: 1).map(String.init)
+        if components.count == 2 {
+            let folder = components[0]
+            let filename = components[1]
+            let stem = URL(fileURLWithPath: filename).deletingPathExtension().lastPathComponent
+            let ext = URL(fileURLWithPath: filename).pathExtension
+            if let bundled = Bundle.main.url(
+                forResource: stem,
+                withExtension: ext,
+                subdirectory: "MilkDrop3Test/\(folder)"
+            ) {
+                return bundled
+            }
+        }
+        let root = url.deletingLastPathComponent().deletingLastPathComponent()
+        let candidate = root.appendingPathComponent(raw)
+        return FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
     }
 
     static let concentricFeedback = ProjectMDPresetChoice(

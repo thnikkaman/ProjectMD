@@ -11,8 +11,17 @@
 #define UNLOCK_FPS 0
 
 #ifdef __APPLE__
-# include <OpenGL/gl3.h>
-# include <OpenGL/gl3ext.h>
+# include <TargetConditionals.h>
+# if TARGET_OS_IPHONE
+#  ifndef USE_GLES
+#   define USE_GLES
+#  endif
+#  include <OpenGLES/ES3/gl.h>
+#  include <OpenGLES/ES3/glext.h>
+# else
+#  include <OpenGL/gl3.h>
+#  include <OpenGL/gl3ext.h>
+# endif
 #elif defined(EYETUNE_WINRT)
 # define GL_GLEXT_PROTOTYPES
 # define GLM_FORCE_CXX03

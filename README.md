@@ -10,12 +10,19 @@ the app is allowed to process, feed PCM samples to projectM, and display moving
 visualizations. The audio player will be kept behind an interface so the same
 visualizer can later be embedded in a full music-player experience.
 
+ProjectMD's visualizer is required to remain compatible with Resonance's audio
+processing boundary. Final playback integration must provide the visualizer
+with the same safe, app-owned PCM stream used by Resonance's analysis path; a
+player-only shortcut that produces no PCM for the visualizer is diagnostic
+isolation, not an accepted architecture.
+
 ## Current status
 
-The repository now contains a buildable SwiftUI iOS shell, a real upstream
-projectM-Eval expression component, and the first translated Metal MilkDrop
-subset. It does not yet include the upstream OpenGL projectM renderer or
-physical-device runtime acceptance. See
+The repository now contains a buildable SwiftUI iOS shell, the vendored
+projectM 4.1.7 OpenGL ES renderer built as an app-local static archive, and a
+native GLKView hosting surface. The old translated Metal shader source has
+been removed from the target. Native runtime and physical-device acceptance
+remain outstanding. See
 [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
 [docs/HANDOFF.md](docs/HANDOFF.md) for the authoritative continuation point.
 
@@ -29,19 +36,10 @@ The first working app should:
 4. Render one selected `.milk` preset at a stable display cadence.
 5. Allow the user to pause, resume, and choose another preset.
 
-The current Metal subset evaluates a deliberately small expression surface:
-time/audio level, zoom, rotation, decay, warp, center/translation, and color.
-It now eases into the translated stage and adds a procedural waveform overlay
-driven by bounded three-band PCM analysis.
-It is rendered through the bridge as an adaptation stage; it must not be
-described as full projectM output or a general-purpose FFT implementation.
-
-The bridge now links the C-only `projectM-Eval` component from the vendored
-projectM `v4.1.7` source. A persistent evaluator program combines time and
-the three analyzed audio bands, and feeds one bounded expression signal into
-the translated Metal renderer on every frame. This proves a live upstream
-expression-to-Metal data path; arbitrary preset equation blocks and the
-upstream OpenGL engine remain separate future work.
+The native bridge loads `.milk` files with projectM's own parser and requests
+projectM's own smooth preset transition. The audio bridge exposes stereo PCM
+input for the same app-owned stream used by the analyzer; transport of the
+raw tap buffer into the native renderer is the next integration step.
 
 Audio Diagnostic Mode freezes synthetic animation and displays the live PCM
 RMS and three band measurements, making the audio-to-visualizer control path

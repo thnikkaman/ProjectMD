@@ -34,6 +34,7 @@ namespace libprojectM {
 
 namespace Renderer {
 class CopyTexture;
+class Framebuffer;
 class PresetTransition;
 class Renderer;
 class TextureManager;
@@ -102,6 +103,8 @@ public:
     void ResetTextures();
 
     void RenderFrame();
+
+    void SetTargetFramebuffer(unsigned int framebuffer);
 
     void SetBeatSensitivity(float sensitivity);
 
@@ -189,6 +192,7 @@ private:
     uint32_t m_targetFps{35};          //!< Target frames per second.
     uint32_t m_windowWidth{0};            //!< EvaluateFrameData window width. If 0, nothing is rendered.
     uint32_t m_windowHeight{0};           //!< EvaluateFrameData window height. If 0, nothing is rendered.
+    unsigned int m_targetFramebuffer{0};  //!< Drawable framebuffer supplied by the embedding application.
     double m_presetDuration{30.0};   //!< Preset duration in seconds.
     double m_softCutDuration{3.0};   //!< Soft cut transition time.
     double m_hardCutDuration{20.0};  //!< Time after which a hard cut can happen at the earliest.
@@ -213,9 +217,11 @@ private:
     std::unique_ptr<Renderer::TextureManager> m_textureManager;                   //!< The texture manager.
     std::unique_ptr<Renderer::TransitionShaderManager> m_transitionShaderManager; //!< The transition shader manager.
     std::unique_ptr<Renderer::CopyTexture> m_textureCopier;                       //!< Class that copies textures 1:1 to another texture or framebuffer.
+    std::unique_ptr<Renderer::Framebuffer> m_outputFramebuffer;                   //!< Complete-frame offscreen composite before presentation.
     std::unique_ptr<Preset> m_activePreset;                                       //!< Currently loaded preset.
     std::unique_ptr<Preset> m_transitioningPreset;                                //!< Destination preset when smooth preset switching.
     std::unique_ptr<Renderer::PresetTransition> m_transition;                     //!< Transition effect used for blending.
+    bool m_holdOutgoingFrame{false};                                               //!< Keeps the outgoing preset visible for the first transition frame.
     std::unique_ptr<TimeKeeper> m_timeKeeper;                                     //!< Keeps the different timers used to render and switch presets.
 };
 

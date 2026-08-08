@@ -32,6 +32,9 @@ public:
      */
     auto IsDone() const -> bool;
 
+    /** Starts the transition clock after the outgoing frame is safely presented. */
+    void Restart();
+
     /**
      * @brief Updates the transition variables and renders the shader quad to the current FBO.
      * @param oldPreset A reference to the old (fading out) preset.
@@ -62,6 +65,7 @@ private:
     double m_durationSeconds{3.0};                                                                              //!< Transition duration in seconds.
     std::chrono::time_point<std::chrono::system_clock> m_transitionStartTime{std::chrono::system_clock::now()}; //!< Start time of this transition. Duration is measured from this point.
     std::chrono::time_point<std::chrono::system_clock> m_lastFrameTime{std::chrono::system_clock::now()};       //!< Time when the previous frame was rendered.
+    bool m_hasRenderedFirstFrame{false}; //!< Keeps the first composite sample at the outgoing preset.
 
     glm::ivec4 m_staticRandomValues{}; //!< Four random integers, remaining static during the whole transition.
 

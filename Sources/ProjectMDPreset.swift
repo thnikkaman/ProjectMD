@@ -6,6 +6,7 @@ import simd
 struct ProjectMDPreset {
     let identifier: String
     let displayName: String
+    var sourceURL: URL?
     let version: Int
     var zoom: Float
     var rotation: Float
@@ -38,6 +39,7 @@ struct ProjectMDPreset {
     var shapeCode1: SIMD4<Float>
     var shapeCode1Color: SIMD4<Float>
     var shapeCode1Border: SIMD4<Float>
+    let shapeInstances: SIMD4<Float>
     let darkenCenter: Float
     let motionVectors: Float
     let redBlueStereo: Float
@@ -94,6 +96,8 @@ struct ProjectMDPreset {
     let frameEquations: [ProjectMDFrameEquation]
     let waveEquations: [ProjectMDWaveEquation]
     let shapeEquations: [ProjectMDShapeEquation]
+    let shapeInitSources: [String]
+    let shapePerFrameSources: [String]
     let pixelEquations: [ProjectMDPixelEquation]
     let vertexEquations: [ProjectMDPixelEquation]
 
@@ -132,6 +136,7 @@ struct ProjectMDPreset {
     init(
         identifier: String,
         displayName: String,
+        sourceURL: URL? = nil,
         version: Int,
         zoom: Float,
         rotation: Float,
@@ -164,6 +169,7 @@ struct ProjectMDPreset {
         shapeCode1: SIMD4<Float> = SIMD4<Float>(0, 3, 0.5, 0.5),
         shapeCode1Color: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
         shapeCode1Border: SIMD4<Float> = SIMD4<Float>(1, 1, 1, 0),
+        shapeInstances: SIMD4<Float> = SIMD4<Float>(1, 1, 0.18, 0.13),
         darkenCenter: Float = 0,
         motionVectors: Float = 0,
         redBlueStereo: Float = 0,
@@ -220,11 +226,14 @@ struct ProjectMDPreset {
         frameEquations: [ProjectMDFrameEquation] = [],
         waveEquations: [ProjectMDWaveEquation] = [],
         shapeEquations: [ProjectMDShapeEquation] = [],
+        shapeInitSources: [String] = [],
+        shapePerFrameSources: [String] = [],
         pixelEquations: [ProjectMDPixelEquation] = [],
         vertexEquations: [ProjectMDPixelEquation] = []
     ) {
         self.identifier = identifier
         self.displayName = displayName
+        self.sourceURL = sourceURL
         self.version = version
         self.zoom = zoom
         self.rotation = rotation
@@ -257,6 +266,7 @@ struct ProjectMDPreset {
         self.shapeCode1 = shapeCode1
         self.shapeCode1Color = shapeCode1Color
         self.shapeCode1Border = shapeCode1Border
+        self.shapeInstances = shapeInstances
         self.darkenCenter = darkenCenter
         self.motionVectors = motionVectors
         self.redBlueStereo = redBlueStereo
@@ -313,6 +323,8 @@ struct ProjectMDPreset {
         self.frameEquations = frameEquations
         self.waveEquations = waveEquations
         self.shapeEquations = shapeEquations
+        self.shapeInitSources = shapeInitSources
+        self.shapePerFrameSources = shapePerFrameSources
         self.pixelEquations = pixelEquations
         self.vertexEquations = vertexEquations
     }
@@ -370,7 +382,7 @@ struct ProjectMDPreset {
         )
         shapeCode = SIMD4<Float>(
             flag(fallback.shapeCode.x, "shapecode_0_enabled"),
-            min(max(aliasedNumber(fallback.shapeCode.y, "shapecode_0_sides"), 3), 32),
+            min(max(aliasedNumber(fallback.shapeCode.y, "shapecode_0_sides"), 3), 100),
             min(max(aliasedNumber(fallback.shapeCode.z, "shapecode_0_x"), 0), 1),
             min(max(aliasedNumber(fallback.shapeCode.w, "shapecode_0_y"), 0), 1)
         )
@@ -387,8 +399,9 @@ struct ProjectMDPreset {
             min(max(aliasedNumber(fallback.shapeCodeBorder.w, "shapecode_0_border_a"), 0), 1)
         )
         shapeCode1 = SIMD4<Float>(
-            flag(fallback.shapeCode1.x, "shapecode_1_enabled"),
-            min(max(aliasedNumber(fallback.shapeCode1.y, "shapecode_1_sides"), 3), 32),
+            max(flag(fallback.shapeCode1.x, "shapecode_1_enabled"),
+                aliasedNumber(0, "shapecode_1_num_inst") > 0 ? 1 : 0),
+            min(max(aliasedNumber(fallback.shapeCode1.y, "shapecode_1_sides"), 3), 100),
             min(max(aliasedNumber(fallback.shapeCode1.z, "shapecode_1_x"), 0), 1),
             min(max(aliasedNumber(fallback.shapeCode1.w, "shapecode_1_y"), 0), 1)
         )
@@ -403,6 +416,12 @@ struct ProjectMDPreset {
             min(max(aliasedNumber(fallback.shapeCode1Border.y, "shapecode_1_border_g"), 0), 1),
             min(max(aliasedNumber(fallback.shapeCode1Border.z, "shapecode_1_border_b"), 0), 1),
             min(max(aliasedNumber(fallback.shapeCode1Border.w, "shapecode_1_border_a"), 0), 1)
+        )
+        shapeInstances = SIMD4<Float>(
+            min(max(aliasedNumber(fallback.shapeInstances.x, "shapecode_0_num_inst"), 1), 4096),
+            min(max(aliasedNumber(fallback.shapeInstances.y, "shapecode_1_num_inst"), 1), 4096),
+            min(max(aliasedNumber(fallback.shapeInstances.z, "shapecode_0_rad"), 0.01), 0.4),
+            min(max(aliasedNumber(fallback.shapeInstances.w, "shapecode_1_rad"), 0.01), 0.5)
         )
         darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
         let importedMotionVectorStrength = values["nMotionVectorsX"].flatMap(Float.init)
@@ -556,6 +575,32 @@ struct ProjectMDPreset {
                 .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_per_frame") }
                 .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
                 .flatMap { ProjectMDShapeEquation.parseMany(shapeIndex: shapeIndex, source: $0.value) }
+        }
+        shapeInitSources = (0...1).map { shapeIndex in
+            let fragments = values
+                .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_init") }
+                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+                .map { $0.value.replacingOccurrences(of: "\r", with: "") }
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            return fragments.reduce(into: "") { result, fragment in
+                if !result.isEmpty && !result.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(",") {
+                    result.append(";")
+                }
+                result.append(fragment)
+            }
+        }
+        shapePerFrameSources = (0...1).map { shapeIndex in
+            let fragments = values
+                .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_per_frame") }
+                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+                .map { $0.value.replacingOccurrences(of: "\r", with: "") }
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            return fragments.reduce(into: "") { result, fragment in
+                if !result.isEmpty && !result.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(",") {
+                    result.append(";")
+                }
+                result.append(fragment)
+            }
         }
     }
 
@@ -1743,7 +1788,9 @@ struct ProjectMDPreset {
             , shapeCodeBorder: shapeCodeBorder
             , shapeCode1: shapeCode1, shapeCode1Color: shapeCode1Color
             , shapeCode1Border: shapeCode1Border
-            , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo, textureWrap)
+            , shapeInstances: shapeInstances
+            , specials: SIMD4<Float>(darkenCenter, motionVectors, redBlueStereo,
+                textureWrap)
             , effects: SIMD4<Float>(invertColors, solarizeColors, blurFeedback, brightenColors)
             , effects2: SIMD4<Float>(darkenColors, mirrorFeedback, echoOrientation, waveMode)
             , modulation: SIMD4<Float>(modWaveAlphaByVolume, modWaveScaleByVolume, zoomExponent, waveSmoothing)
@@ -1761,7 +1808,9 @@ struct ProjectMDPreset {
                 min(max(motionVectors, 0), 1),
                 min(max(waveScale / 4, 0), 1),
                 min(max(echoAlpha, 0), 1),
-                min(max(waveMode / 7, 0), 1)
+                shapePerFrameSources.contains {
+                    !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                } ? -1 : min(max(waveMode / 7, 0), 1)
             )
             , registers0: SIMD4<Float>(
                 registers.count > 0 ? registers[0] : 0, registers.count > 1 ? registers[1] : 0,
@@ -1781,7 +1830,8 @@ struct ProjectMDPreset {
         mid: Float,
         treble: Float,
         registers: inout [Float],
-        frameVariables: inout [String: Float]
+        frameVariables: inout [String: Float],
+        memory: ProjectMDExpressionMemory
     ) -> ProjectMDPreset {
         guard !frameEquations.isEmpty else { return self }
         var values: [ProjectMDFrameTarget: Float] = [
@@ -1819,8 +1869,13 @@ struct ProjectMDPreset {
             "progress": 0
         ]
         for equation in frameEquations {
-            let result = equation.expression.evaluate(variables: variables, fields: values)
-            values[equation.target] = min(max(result, -8), 8)
+            let result = equation.expression.evaluate(variables: variables, fields: values, memory: memory)
+            if let assignment = equation.memoryAssignment {
+                let index = assignment.index.evaluate(variables: variables, fields: values, memory: memory)
+                memory.write(global: assignment.isGlobal, index: index, value: result)
+            } else {
+                values[equation.target] = min(max(result, -8), 8)
+            }
         }
         if registers.count < 8 {
             registers = Array(repeating: 0, count: 8)
@@ -1829,7 +1884,7 @@ struct ProjectMDPreset {
             registers[index] = values[.register(index)] ?? registers[index]
         }
         for equation in frameEquations {
-            if case .variable(let name) = equation.target {
+            if case .variable(let name) = equation.target, equation.memoryAssignment == nil {
                 frameVariables[name] = values[equation.target] ?? frameVariables[name] ?? 0
             }
         }
@@ -1848,8 +1903,13 @@ struct ProjectMDPreset {
         seedShape(0, code: shapeCode, color: shapeCodeColor, border: shapeCodeBorder)
         seedShape(1, code: shapeCode1, color: shapeCode1Color, border: shapeCode1Border)
         for equation in shapeEquations {
-            let result = equation.expression.evaluate(variables: variables, fields: values)
-            shapeValues[equation.target] = min(max(result, -8), 8)
+            let result = equation.expression.evaluate(variables: variables, fields: values, memory: memory)
+            if let assignment = equation.memoryAssignment {
+                let index = assignment.index.evaluate(variables: variables, fields: values, memory: memory)
+                memory.write(global: assignment.isGlobal, index: index, value: result)
+            } else if let target = equation.target {
+                shapeValues[target] = min(max(result, -8), 8)
+            }
         }
         var animatedPreset = self
         animatedPreset.zoom = values[.zoom] ?? zoom
@@ -1886,7 +1946,7 @@ struct ProjectMDPreset {
             shapeValue(0, .borderBlue, shapeCodeBorder.z), shapeValue(0, .borderAlpha, shapeCodeBorder.w)
         )
         animatedPreset.shapeCode = SIMD4<Float>(
-            shapeCode.x, min(max(shapeValue(0, .sides, shapeCode.y), 3), 32),
+            shapeCode.x, min(max(shapeValue(0, .sides, shapeCode.y), 3), 100),
             min(max(shapeValue(0, .x, shapeCode.z), 0), 1), min(max(shapeValue(0, .y, shapeCode.w), 0), 1)
         )
         animatedPreset.shapeCodeColor = simd_clamp(shape0Color, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
@@ -1900,7 +1960,7 @@ struct ProjectMDPreset {
             shapeValue(1, .borderBlue, shapeCode1Border.z), shapeValue(1, .borderAlpha, shapeCode1Border.w)
         )
         animatedPreset.shapeCode1 = SIMD4<Float>(
-            shapeCode1.x, min(max(shapeValue(1, .sides, shapeCode1.y), 3), 32),
+            shapeCode1.x, min(max(shapeValue(1, .sides, shapeCode1.y), 3), 100),
             min(max(shapeValue(1, .x, shapeCode1.z), 0), 1), min(max(shapeValue(1, .y, shapeCode1.w), 0), 1)
         )
         animatedPreset.shapeCode1Color = simd_clamp(shape1Color, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
@@ -1936,6 +1996,7 @@ struct ProjectMDMilkdropFrameUniforms {
     var shapeCode1: SIMD4<Float>
     var shapeCode1Color: SIMD4<Float>
     var shapeCode1Border: SIMD4<Float>
+    var shapeInstances: SIMD4<Float>
     var specials: SIMD4<Float>
     var effects: SIMD4<Float>
     var effects2: SIMD4<Float>
@@ -2002,6 +2063,7 @@ enum ProjectMDFrameTarget: Hashable {
 struct ProjectMDFrameEquation {
     let target: ProjectMDFrameTarget
     let expression: ProjectMDExpression
+    let memoryAssignment: ProjectMDMemoryAssignment?
 
     init?(source: String) {
         let parts = source.split(separator: "=", maxSplits: 1).map(String.init)
@@ -2009,6 +2071,7 @@ struct ProjectMDFrameEquation {
               let expression = ProjectMDExpression(source: parts[1]) else { return nil }
         self.target = target
         self.expression = expression
+        self.memoryAssignment = ProjectMDMemoryAssignment(source: parts[0])
     }
 
     static func parseMany(source: String) -> [ProjectMDFrameEquation] {
@@ -2040,6 +2103,31 @@ enum ProjectMDShapeField: Hashable {
     case x, y, sides, alpha, red, green, blue, borderAlpha, borderRed, borderGreen, borderBlue
 }
 
+struct ProjectMDMemoryAssignment {
+    let isGlobal: Bool
+    let index: ProjectMDExpression
+
+    init?(source: String) {
+        let normalized = source.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let functionName: String
+        if normalized.hasPrefix("megabuf(") {
+            functionName = "megabuf"
+        } else if normalized.hasPrefix("gmegabuf(") {
+            functionName = "gmegabuf"
+        } else {
+            return nil
+        }
+        guard normalized.hasSuffix(")"),
+              normalized.count > functionName.count + 2 else { return nil }
+        let start = normalized.index(normalized.startIndex, offsetBy: functionName.count + 1)
+        let end = normalized.index(before: normalized.endIndex)
+        guard start < end,
+              let index = ProjectMDExpression(source: String(normalized[start..<end])) else { return nil }
+        self.isGlobal = functionName == "gmegabuf"
+        self.index = index
+    }
+}
+
 struct ProjectMDShapeTarget: Hashable {
     let shapeIndex: Int
     let field: ProjectMDShapeField
@@ -2069,15 +2157,18 @@ struct ProjectMDShapeTarget: Hashable {
 }
 
 struct ProjectMDShapeEquation {
-    let target: ProjectMDShapeTarget
+    let target: ProjectMDShapeTarget?
     let expression: ProjectMDExpression
+    let memoryAssignment: ProjectMDMemoryAssignment?
 
     init?(shapeIndex: Int, source: String) {
         let parts = source.split(separator: "=", maxSplits: 1).map(String.init)
         guard parts.count == 2,
-              let target = ProjectMDShapeTarget(shapeIndex: shapeIndex, name: parts[0]),
               let expression = ProjectMDExpression(source: parts[1]) else { return nil }
-        self.target = target
+        let memoryAssignment = ProjectMDMemoryAssignment(source: parts[0])
+        guard memoryAssignment != nil || ProjectMDShapeTarget(shapeIndex: shapeIndex, name: parts[0]) != nil else { return nil }
+        self.target = ProjectMDShapeTarget(shapeIndex: shapeIndex, name: parts[0])
+        self.memoryAssignment = memoryAssignment
         self.expression = expression
     }
 
@@ -2109,8 +2200,41 @@ struct ProjectMDExpression {
         self.root = root
     }
 
-    func evaluate(variables: [String: Float], fields: [ProjectMDFrameTarget: Float]) -> Float {
-        root.evaluate(variables: variables, fields: fields)
+    func evaluate(
+        variables: [String: Float],
+        fields: [ProjectMDFrameTarget: Float],
+        memory: ProjectMDExpressionMemory? = nil
+    ) -> Float {
+        root.evaluate(variables: variables, fields: fields, memory: memory)
+    }
+}
+
+/// Bounded persistent storage for MilkDrop's megabuf/gmegabuf functions.
+/// The renderer currently needs only a small compatibility window; keeping it
+/// finite prevents malformed presets from turning equation evaluation into an
+/// unbounded allocation or an unsafe memory access.
+final class ProjectMDExpressionMemory {
+    private static let capacity = 4096
+    private var local = Array(repeating: Float(0), count: capacity)
+    private var global = Array(repeating: Float(0), count: capacity)
+
+    func reset() {
+        local = Array(repeating: 0, count: Self.capacity)
+        global = Array(repeating: 0, count: Self.capacity)
+    }
+
+    func read(global: Bool, index: Float) -> Float {
+        let offset = min(max(Int(index.rounded()), 0), Self.capacity - 1)
+        return (global ? self.global : local)[offset]
+    }
+
+    func write(global: Bool, index: Float, value: Float) {
+        let offset = min(max(Int(index.rounded()), 0), Self.capacity - 1)
+        if global {
+            self.global[offset] = min(max(value, -8), 8)
+        } else {
+            local[offset] = min(max(value, -8), 8)
+        }
     }
 }
 
@@ -2121,7 +2245,11 @@ private indirect enum ProjectMDExpressionNode {
     case binary(String, ProjectMDExpressionNode, ProjectMDExpressionNode)
     case function(String, [ProjectMDExpressionNode])
 
-    func evaluate(variables: [String: Float], fields: [ProjectMDFrameTarget: Float]) -> Float {
+    func evaluate(
+        variables: [String: Float],
+        fields: [ProjectMDFrameTarget: Float],
+        memory: ProjectMDExpressionMemory?
+    ) -> Float {
         switch self {
         case .number(let value): return value
         case .variable(let name):
@@ -2131,15 +2259,15 @@ private indirect enum ProjectMDExpressionNode {
             if name == "e" { return exp(1) }
             return 0
         case .unary(let op, let value):
-            let result = value.evaluate(variables: variables, fields: fields)
+            let result = value.evaluate(variables: variables, fields: fields, memory: memory)
             switch op {
             case "-": return -result
             case "!": return result == 0 ? 1 : 0
             default: return result
             }
         case .binary(let op, let left, let right):
-            let lhs = left.evaluate(variables: variables, fields: fields)
-            let rhs = right.evaluate(variables: variables, fields: fields)
+            let lhs = left.evaluate(variables: variables, fields: fields, memory: memory)
+            let rhs = right.evaluate(variables: variables, fields: fields, memory: memory)
             switch op {
             case "+": return lhs + rhs
             case "-": return lhs - rhs
@@ -2158,9 +2286,11 @@ private indirect enum ProjectMDExpressionNode {
             default: return lhs
             }
         case .function(let name, let values):
-            let arguments = values.map { $0.evaluate(variables: variables, fields: fields) }
+            let arguments = values.map { $0.evaluate(variables: variables, fields: fields, memory: memory) }
             let argument = arguments.first ?? 0
             switch name {
+            case "megabuf": return memory?.read(global: false, index: argument) ?? 0
+            case "gmegabuf": return memory?.read(global: true, index: argument) ?? 0
             case "sin": return sin(argument)
             case "cos": return cos(argument)
             case "abs": return abs(argument)

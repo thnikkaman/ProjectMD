@@ -165,15 +165,27 @@ else()
     if(ENABLE_GLES)
         message(STATUS "Building for OpenGL Embedded Profile")
         if(NOT CMAKE_SYSTEM_NAME STREQUAL Linux
-                AND NOT CMAKE_SYSTEM_NAME STREQUAL Android)
-            message(FATAL_ERROR "OpenGL ES 3 support is currently only available for Linux platforms. You're building for ${CMAKE_SYSTEM_NAME}.")
+                AND NOT CMAKE_SYSTEM_NAME STREQUAL Android
+                AND NOT CMAKE_SYSTEM_NAME STREQUAL iOS)
+            message(FATAL_ERROR "OpenGL ES 3 support is currently only available for Linux, Android, and iOS platforms. You're building for ${CMAKE_SYSTEM_NAME}.")
         endif()
 
-        if (CMAKE_VERSION VERSION_LESS_EQUAL "3.26" OR CMAKE_SYSTEM_NAME STREQUAL Android)
-            # We use a local find script for OpenGL::GLES3 until the proposed changes are merged upstream.
-            list(APPEND CMAKE_MODULE_PATH "${PROJECTM_SOURCE_DIR}/cmake/gles")
+        if(CMAKE_SYSTEM_NAME STREQUAL iOS)
+            # Apple does not expose iOS OpenGLES through FindOpenGL. Provide
+            # the same target shape used by the upstream Linux GLES path so
+            # the native renderer can be built as an iOS static library.
+            add_library(OpenGL::GLES3 INTERFACE IMPORTED)
+            set_target_properties(OpenGL::GLES3 PROPERTIES
+                INTERFACE_INCLUDE_DIRECTORIES
+                "${CMAKE_OSX_SYSROOT}/System/Library/Frameworks/OpenGLES.framework/Headers"
+                INTERFACE_LINK_LIBRARIES "-framework OpenGLES")
+        else()
+            if(CMAKE_VERSION VERSION_LESS_EQUAL "3.26" OR CMAKE_SYSTEM_NAME STREQUAL Android)
+                # We use a local find script for OpenGL::GLES3 until the proposed changes are merged upstream.
+                list(APPEND CMAKE_MODULE_PATH "${PROJECTM_SOURCE_DIR}/cmake/gles")
+            endif()
+            find_package(OpenGL REQUIRED COMPONENTS GLES3)
         endif()
-        find_package(OpenGL REQUIRED COMPONENTS GLES3)
         if(NOT TARGET OpenGL::GLES3)
             message(FATAL_ERROR "No suitable GLES3 library was found.")
         endif()

@@ -13,9 +13,13 @@ namespace MilkdropPreset {
 CustomShape::CustomShape(PresetState& presetState)
     : m_presetState(presetState)
     , m_perFrameContext(presetState.globalMemory, &presetState.globalRegisters)
+    , m_vertexData(102)
+    , m_borderPoints(100)
+    , m_untexturedFillBatch()
 {
     std::vector<TexturedPoint> vertexData;
     vertexData.resize(102);
+    m_untexturedFillBatch.reserve(4096);
 
     glGenVertexArrays(1, &m_vaoIdTextured);
     glGenBuffers(1, &m_vboIdTextured);
@@ -129,6 +133,39 @@ void CustomShape::Draw()
     }
 
     glEnable(GL_BLEND);
+    m_untexturedFillBatch.clear();
+
+    bool hasUntexturedBatch = false;
+    bool untexturedBatchAdditive = false;
+    auto flushUntexturedBatch = [&]() {
+        if (m_untexturedFillBatch.empty()) {
+            hasUntexturedBatch = false;
+            return;
+        }
+
+        glBlendFunc(GL_SRC_ALPHA, untexturedBatchAdditive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+        m_presetState.untexturedShader.Bind();
+        m_presetState.untexturedShader.SetUniformMat4x4("vertex_transformation", PresetState::orthogonalProjection);
+        m_presetState.untexturedShader.SetUniformFloat("vertex_point_size", 1.0f);
+        glBindBuffer(GL_ARRAY_BUFFER, m_vboIdUntextured);
+        glBufferData(
+            GL_ARRAY_BUFFER,
+            static_cast<GLsizeiptr>(sizeof(TexturedPoint) * m_untexturedFillBatch.size()),
+            nullptr,
+            GL_STREAM_DRAW
+        );
+        glBufferSubData(
+            GL_ARRAY_BUFFER,
+            0,
+            static_cast<GLsizeiptr>(sizeof(TexturedPoint) * m_untexturedFillBatch.size()),
+            m_untexturedFillBatch.data()
+        );
+        glBindVertexArray(m_vaoIdUntextured);
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(m_untexturedFillBatch.size()));
+        glBindVertexArray(0);
+        m_untexturedFillBatch.clear();
+        hasUntexturedBatch = false;
+    };
 
     for (int instance = 0; instance < m_instances; instance++)
     {
@@ -148,7 +185,8 @@ void CustomShape::Draw()
         // Additive Drawing or Overwrite
         glBlendFunc(GL_SRC_ALPHA, static_cast<int>(*m_perFrameContext.additive) != 0 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 
-        std::vector<TexturedPoint> vertexData(sides + 2);
+        m_vertexData.resize(static_cast<size_t>(sides + 2));
+        auto& vertexData = m_vertexData;
 
         vertexData[0].x = static_cast<float>(*m_perFrameContext.x * 2.0 - 1.0);
         vertexData[0].y = static_cast<float>(*m_perFrameContext.y * -2.0 + 1.0);
@@ -192,6 +230,7 @@ void CustomShape::Draw()
 
         if (static_cast<int>(*m_perFrameContext.textured) != 0)
         {
+            flushUntexturedBatch();
             m_presetState.texturedShader.Bind();
             m_presetState.texturedShader.SetUniformMat4x4("vertex_transformation", PresetState::orthogonalProjection);
             m_presetState.texturedShader.SetUniformInt("texture_sampler", 0);
@@ -240,12 +279,33 @@ void CustomShape::Draw()
             glBindVertexArray(m_vaoIdTextured);
             glDrawArrays(GL_TRIANGLE_FAN, 0, sides + 2);
             glBindVertexArray(0);
-
             glBindTexture(GL_TEXTURE_2D, 0);
             Renderer::Sampler::Unbind(0);
         }
         else
         {
+            const bool hasBorder = *m_perFrameContext.border_a > 0.0001f;
+            if (!hasBorder)
+            {
+                const bool additive = static_cast<int>(*m_perFrameContext.additive) != 0;
+                if (hasUntexturedBatch && additive != untexturedBatchAdditive) {
+                    flushUntexturedBatch();
+                }
+                if (!hasUntexturedBatch) {
+                    untexturedBatchAdditive = additive;
+                    hasUntexturedBatch = true;
+                }
+
+                for (int i = 1; i < sides + 1; i++)
+                {
+                    m_untexturedFillBatch.push_back(vertexData[0]);
+                    m_untexturedFillBatch.push_back(vertexData[i]);
+                    m_untexturedFillBatch.push_back(vertexData[i + 1]);
+                }
+                continue;
+            }
+
+            flushUntexturedBatch();
             // Untextured (creates a color gradient: center=r/g/b/a to border=r2/b2/g2/a2)
             glBindBuffer(GL_ARRAY_BUFFER, m_vboIdUntextured);
 
@@ -262,7 +322,8 @@ void CustomShape::Draw()
 
         if (*m_perFrameContext.border_a > 0.0001f)
         {
-            std::vector<ShapeVertex> points(sides);
+            m_borderPoints.resize(static_cast<size_t>(sides));
+            auto& points = m_borderPoints;
 
             for (int i = 0; i < sides; i++)
             {
@@ -329,6 +390,8 @@ void CustomShape::Draw()
             }
         }
     }
+
+    flushUntexturedBatch();
 
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);

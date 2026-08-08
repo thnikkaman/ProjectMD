@@ -4,28 +4,50 @@
 
 #include <iostream>
 
+#include <array>
+
 namespace libprojectM {
 namespace Renderer {
 
 TransitionShaderManager::TransitionShaderManager()
-    : m_transitionShaders({CompileTransitionShader(kTransitionShaderBuiltInCircleGlsl330),
-                           CompileTransitionShader(kTransitionShaderBuiltInPlasmaGlsl330),
-                           CompileTransitionShader(kTransitionShaderBuiltInSimpleBlendGlsl330),
-                           CompileTransitionShader(kTransitionShaderBuiltInSweepGlsl330),
-                           CompileTransitionShader(kTransitionShaderBuiltInWarpGlsl330),
-                           CompileTransitionShader(kTransitionShaderBuiltInZoomBlurGlsl330)})
-    , m_mersenneTwister(m_randomDevice())
+    : m_mersenneTwister(m_randomDevice())
 {
+    const std::array<std::string, 6> transitionSources = {
+        // Keep the deterministic crossfade first: it is also the GLES
+        // fallback used on iOS, where the more elaborate randomized effects
+        // can produce intermittent partial/slanted composites despite clean
+        // GL state.
+        kTransitionShaderBuiltInSimpleBlendGlsl330,
+        kTransitionShaderBuiltInCircleGlsl330,
+        kTransitionShaderBuiltInPlasmaGlsl330,
+        kTransitionShaderBuiltInSweepGlsl330,
+        kTransitionShaderBuiltInWarpGlsl330,
+        kTransitionShaderBuiltInZoomBlurGlsl330
+    };
+
+    for (const auto& source : transitionSources) {
+        if (auto shader = CompileTransitionShader(source)) {
+            m_transitionShaders.push_back(shader);
+        }
+    }
+
+    if (!m_transitionShaders.empty()) {
+        m_fallbackTransitionShader = m_transitionShaders.front();
+    }
 }
 
 auto TransitionShaderManager::RandomTransition() -> std::shared_ptr<Shader>
 {
+#ifdef USE_GLES
+    return m_fallbackTransitionShader;
+#else
     if (m_transitionShaders.empty())
     {
-        return {};
+        return m_fallbackTransitionShader;
     }
 
     return m_transitionShaders.at(m_mersenneTwister() % m_transitionShaders.size());
+#endif
 }
 
 auto TransitionShaderManager::CompileTransitionShader(const std::string& shaderBodyCode) -> std::shared_ptr<Shader>
