@@ -825,6 +825,30 @@ private extension Array {
     }
 }
 
+private struct FullscreenControlButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.black.opacity(0.72), in: Capsule())
+                .overlay {
+                    Capsule()
+                        .stroke(Color.black, lineWidth: 3)
+                }
+                .shadow(color: .black.opacity(0.85), radius: 3, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+}
+
 struct ContentView: View {
     private enum ImporterRoute {
         case audio
@@ -845,12 +869,15 @@ struct ContentView: View {
     @State private var presetChoices: [ProjectMDPresetChoice] = []
     @State private var loopSelectedFile = false
     @State private var isVisualizerFullscreen = false
+    @State private var fullscreenControlsVisible = false
+    @AppStorage("projectmd.fullscreenLyricsEnabled") private var fullscreenLyricsEnabled = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = "projectmd.fractal-bloom"
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
     @AppStorage("projectmd.textureIntensity") private var textureIntensity = 1.0
     @AppStorage("projectmd.advancedFeaturesEnabled") private var advancedFeaturesEnabled = true
     @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
+    @AppStorage("projectmd.banishedPresetIDs") private var banishedPresetIDsRawValue = ""
     @AppStorage("projectmd.shufflePresets") private var shufflePresets = false
     @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
@@ -894,6 +921,14 @@ struct ContentView: View {
         Set(favoritePresetIDsRawValue.split(separator: ",").map(String.init))
     }
 
+    private var banishedPresetIDs: Set<String> {
+        Set(banishedPresetIDsRawValue.split(separator: ",").map(String.init))
+    }
+
+    private var rotationChoices: [ProjectMDPresetChoice] {
+        presetChoices.filter { !banishedPresetIDs.contains($0.id) }
+    }
+
     private var selectedPresetIsFavorite: Bool {
         favoritePresetIDs.contains(selectedPreset.id)
     }
@@ -906,6 +941,19 @@ struct ContentView: View {
             updated.insert(selectedPreset.id)
         }
         favoritePresetIDsRawValue = updated.sorted().joined(separator: ",")
+    }
+
+    private func banishSelectedPreset() {
+        guard importedPreset == nil else { return }
+        var updated = banishedPresetIDs
+        updated.insert(selectedPreset.id)
+        let remaining = presetChoices.filter { !updated.contains($0.id) }
+        // Keep one visualization available so the renderer never has to fall
+        // back to an empty catalog.
+        guard !remaining.isEmpty else { return }
+        banishedPresetIDsRawValue = updated.sorted().joined(separator: ",")
+        selectedPresetRawValue = remaining.first?.id ?? selectedPresetRawValue
+        fullscreenControlsVisible = false
     }
 
     private func randomPreset(from choices: [ProjectMDPresetChoice]) {
@@ -927,7 +975,7 @@ struct ContentView: View {
 
     private func advancePreset() {
         guard importedPreset == nil else { return }
-        let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        let candidates = rotationChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
         if shufflePresets {
             randomPreset(from: candidates)
             return
@@ -939,11 +987,11 @@ struct ContentView: View {
     private func movePreset(by offset: Int) {
         guard importedPreset == nil else { return }
         if shufflePresets, offset > 0 {
-            let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+            let candidates = rotationChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
             randomPreset(from: candidates)
             return
         }
-        guard let next = wrappedPreset(in: presetChoices, from: selectedPresetRawValue, offset: offset) else { return }
+        guard let next = wrappedPreset(in: rotationChoices, from: selectedPresetRawValue, offset: offset) else { return }
         selectedPresetRawValue = next.id
     }
 
@@ -1027,8 +1075,14 @@ struct ContentView: View {
                     )
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            fullscreenControlsVisible = true
+                        }
+                    }
                     .onTapGesture(count: 2) {
                         isVisualizerFullscreen = false
+                        fullscreenControlsVisible = false
                     }
                     .simultaneousGesture(
                         DragGesture(minimumDistance: 30)
@@ -1043,8 +1097,51 @@ struct ContentView: View {
                                 ])
                             }
                     )
+                    .overlay {
+                        if fullscreenControlsVisible {
+                            ZStack {
+                                VStack {
+                                    HStack {
+                                        FullscreenControlButton(
+                                            title: fullscreenLyricsEnabled ? "Lyrics On" : "Lyrics Off",
+                                            systemImage: fullscreenLyricsEnabled ? "text.quote" : "text.quote"
+                                        ) {
+                                            fullscreenLyricsEnabled.toggle()
+                                            model.diagnostics.record(event: "renderer.fullscreen.lyrics.toggle", fields: [
+                                                "enabled": fullscreenLyricsEnabled ? "true" : "false"
+                                            ])
+                                        }
+                                        .transition(.move(edge: .leading).combined(with: .opacity))
+                                        Spacer()
+                                        FullscreenControlButton(
+                                            title: selectedPresetIsFavorite ? "Favorited" : "Favorite",
+                                            systemImage: selectedPresetIsFavorite ? "star.fill" : "star"
+                                        ) {
+                                            toggleSelectedPresetFavorite()
+                                        }
+                                        .disabled(importedPreset != nil)
+                                        .opacity(importedPreset == nil ? 1 : 0.5)
+                                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                                    }
+                                    Spacer()
+                                    HStack {
+                                        Spacer()
+                                        FullscreenControlButton(title: "Banish", systemImage: "nosign") {
+                                            banishSelectedPreset()
+                                        }
+                                        .disabled(importedPreset != nil || rotationChoices.count <= 1)
+                                        .opacity(importedPreset == nil && rotationChoices.count > 1 ? 1 : 0.5)
+                                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                                    }
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 30)
+                            }
+                            .animation(.easeOut(duration: 0.22), value: fullscreenControlsVisible)
+                        }
+                    }
                     .accessibilityLabel("Fullscreen visualization")
-                    .accessibilityHint("Double tap to return to the regular page")
+                    .accessibilityHint("Tap once for controls; double tap to return to the regular page")
                 }
                 .background(Color.black)
                 .interactiveDismissDisabled()
