@@ -73,9 +73,9 @@ enum ProjectMDPresetCatalog {
             let relativeComponents = relativePath.split(separator: "/").map(String.init)
             let filename = url.deletingPathExtension().lastPathComponent
             let category = relativeComponents.dropLast().joined(separator: " / ")
-            let displayName = category.isEmpty ? filename : "(category) · (filename)"
+            let displayName = category.isEmpty ? filename : "\(category) · \(filename)"
             return ProjectMDPresetChoice(
-                id: "projectmd.cream-of-the-crop.(relativePath)",
+                id: "projectmd.cream-of-the-crop.\(relativePath)",
                 displayName: displayName,
                 url: url,
                 fallback: .fractalBloom

@@ -909,7 +909,12 @@ struct ContentView: View {
 
     private func shufflePreset() {
         guard importedPreset == nil else { return }
-        let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        let availableChoices = presetChoices.filter {
+            favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id)
+        }
+        let candidates = availableChoices.count > 1
+            ? availableChoices.filter { $0.id != selectedPresetRawValue }
+            : availableChoices
         guard let choice = candidates.randomElement() else { return }
         selectedPresetRawValue = choice.id
     }
