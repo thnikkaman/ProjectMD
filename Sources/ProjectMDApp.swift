@@ -851,6 +851,7 @@ struct ContentView: View {
     @AppStorage("projectmd.textureIntensity") private var textureIntensity = 1.0
     @AppStorage("projectmd.advancedFeaturesEnabled") private var advancedFeaturesEnabled = true
     @AppStorage("projectmd.favoritePresetIDs") private var favoritePresetIDsRawValue = ""
+    @AppStorage("projectmd.shufflePresets") private var shufflePresets = false
     @AppStorage("projectmd.autoCyclePresets") private var autoCyclePresets = false
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
     @AppStorage("projectmd.renderQuality") private var renderQualityRawValue = ProjectMDRenderQuality.native.rawValue
@@ -907,14 +908,10 @@ struct ContentView: View {
         favoritePresetIDsRawValue = updated.sorted().joined(separator: ",")
     }
 
-    private func shufflePreset() {
-        guard importedPreset == nil else { return }
-        let availableChoices = presetChoices.filter {
-            favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id)
-        }
-        let candidates = availableChoices.count > 1
-            ? availableChoices.filter { $0.id != selectedPresetRawValue }
-            : availableChoices
+    private func randomPreset(from choices: [ProjectMDPresetChoice]) {
+        let candidates = choices.count > 1
+            ? choices.filter { $0.id != selectedPresetRawValue }
+            : choices
         guard let choice = candidates.randomElement() else { return }
         selectedPresetRawValue = choice.id
     }
@@ -931,13 +928,22 @@ struct ContentView: View {
     private func advancePreset() {
         guard importedPreset == nil else { return }
         let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+        if shufflePresets {
+            randomPreset(from: candidates)
+            return
+        }
         guard let next = wrappedPreset(in: candidates, from: selectedPresetRawValue, offset: 1) else { return }
         selectedPresetRawValue = next.id
     }
 
     private func movePreset(by offset: Int) {
-        guard importedPreset == nil,
-              let next = wrappedPreset(in: presetChoices, from: selectedPresetRawValue, offset: offset) else { return }
+        guard importedPreset == nil else { return }
+        if shufflePresets, offset > 0 {
+            let candidates = presetChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
+            randomPreset(from: candidates)
+            return
+        }
+        guard let next = wrappedPreset(in: presetChoices, from: selectedPresetRawValue, offset: offset) else { return }
         selectedPresetRawValue = next.id
     }
 
@@ -1150,12 +1156,13 @@ struct ContentView: View {
                 .accessibilityLabel(selectedPresetIsFavorite ? "Remove preset from favorites" : "Add preset to favorites")
 
                 Button {
-                    shufflePreset()
+                    shufflePresets.toggle()
                 } label: {
-                    Label("Shuffle", systemImage: "shuffle")
+                    Label(shufflePresets ? "Shuffle On" : "Shuffle Off", systemImage: "shuffle")
                 }
                 .buttonStyle(.bordered)
-                .accessibilityHint(favoritePresetIDs.isEmpty ? "Chooses from all presets" : "Chooses from favorite presets")
+                .accessibilityLabel(shufflePresets ? "Disable shuffle mode" : "Enable shuffle mode")
+                .accessibilityHint("When enabled, Next and auto-cycle choose a different random visualization")
             }
             .controlSize(.small)
 

@@ -76,8 +76,9 @@ representative preset added to this list. Any individual `.milk` file can still
 be imported for testing.
 The shell also shows whether active playback is delivering PCM to the analyzer,
 including a paused/held state.
-Preset favorites persist locally, and Shuffle chooses from favorites when any
-have been saved or from the full preset set otherwise.
+Preset favorites persist locally. Shuffle is a persisted mode toggle; when it
+is enabled, Next and Auto-cycle choose a different random preset from favorites
+when any have been saved or from the full preset set otherwise.
 An optional Auto-cycle visualizations toggle advances through the selected
 preset set every 20 seconds without changing playback.
 Persisted render settings provide 30/60 FPS and Reduced/Native drawable

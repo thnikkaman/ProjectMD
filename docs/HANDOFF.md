@@ -2617,7 +2617,11 @@ xcrun devicectl list devices
   Shuffle could select the same effective identity. Build 29 corrects those
   IDs to use each relative path and makes Shuffle explicitly avoid the current
   entry when more than one candidate is available.
-- Exact next continuation point: build and install build 29, confirm the
+- Build 30 changes Shuffle from an immediate action into a persisted mode
+  toggle. Enabling it does not change the current visualization; Next and
+  Auto-cycle choose a different random entry from the active catalog or
+  favorites pool. Previous remains ordered navigation.
+- Exact next continuation point: build and install build 30, confirm the
   active position reports the full catalog count, navigate across the focused
   fixtures into several `CreamOfTheCrop` categories, test favorites and
   Shuffle, and verify an active catalog transition in fullscreen. Do not
