@@ -960,7 +960,19 @@ struct ContentView: View {
         let candidates = choices.count > 1
             ? choices.filter { $0.id != selectedPresetRawValue }
             : choices
-        guard let choice = candidates.randomElement() else { return }
+        guard !candidates.isEmpty else { return }
+        // Favorites remain mixed into the full catalog so selecting one never
+        // traps navigation. A favorite receives ten tickets while every
+        // ordinary preset receives one, producing the requested 10x weight.
+        var weightedChoices: [ProjectMDPresetChoice] = []
+        weightedChoices.reserveCapacity(candidates.count * 2)
+        for choice in candidates {
+            weightedChoices.append(contentsOf: Array(
+                repeating: choice,
+                count: favoritePresetIDs.contains(choice.id) ? 10 : 1
+            ))
+        }
+        guard let choice = weightedChoices.randomElement() else { return }
         selectedPresetRawValue = choice.id
     }
 
@@ -975,20 +987,18 @@ struct ContentView: View {
 
     private func advancePreset() {
         guard importedPreset == nil else { return }
-        let candidates = rotationChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
         if shufflePresets {
-            randomPreset(from: candidates)
+            randomPreset(from: rotationChoices)
             return
         }
-        guard let next = wrappedPreset(in: candidates, from: selectedPresetRawValue, offset: 1) else { return }
+        guard let next = wrappedPreset(in: rotationChoices, from: selectedPresetRawValue, offset: 1) else { return }
         selectedPresetRawValue = next.id
     }
 
     private func movePreset(by offset: Int) {
         guard importedPreset == nil else { return }
         if shufflePresets, offset > 0 {
-            let candidates = rotationChoices.filter { favoritePresetIDs.isEmpty || favoritePresetIDs.contains($0.id) }
-            randomPreset(from: candidates)
+            randomPreset(from: rotationChoices)
             return
         }
         guard let next = wrappedPreset(in: rotationChoices, from: selectedPresetRawValue, offset: offset) else { return }

@@ -2647,3 +2647,9 @@ xcrun devicectl list devices
 - Build 33 changes single-tap behavior to toggle the overlay: the first tap slides controls in, and the second tap slides them back out toward their originating edges. Build 33 passed `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict code-signature verification, and in-place installation on SaiyanDenawa. Device verification reported version `0.2.0`, build `33`; the app was not launched.
 - Known non-blocking build warnings remain the vendored projectM documentation warnings, duplicate `-lc++` linker warning, and AppIntents metadata skip because the target has no AppIntents dependency.
 - Exact continuation point: manually test single-tap show/hide animation, Lyrics On/Off, Favorite/Favorited, Banish persistence, fullscreen swipes, double-tap exit, and relaunch persistence. Do not uninstall first, and Codex must not launch the physical app automatically.
+
+## Weighted favorite shuffle repair — 2026-08-08
+
+- The previous Shuffle implementation restricted candidates to favorites, so a single favorite could trap Next/swipe on that visualization. Build 34 samples the full unbanished catalog instead.
+- Each favorite receives ten random-selection tickets and each ordinary visualization receives one, giving favorites a 10x selection weight without preventing navigation away from them. Ordered Previous/Next behavior is unchanged when Shuffle is off.
+- Exact continuation point: with one and several favorites, test fullscreen swipe-left, Next, Shuffle, and Auto-cycle; confirm favorites recur more often over a sample and never trap navigation. Do not launch automatically.
