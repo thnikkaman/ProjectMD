@@ -2547,3 +2547,24 @@ xcrun devicectl list devices
   Also verify that audio and preset transitions continue across the mode
   change. Do not uninstall first, and Codex must not launch the physical app
   automatically.
+
+## Fullscreen crash diagnosis — 2026-08-08
+
+- The first physical-device test of build 25 froze and crashed after a preset
+  transition while fullscreen. The retrieved diagnostics end during a
+  transition at 03:57:35 UTC; the next recorded event is a fresh
+  `app.launch` at 03:57:37 UTC, confirming that the app restarted.
+- Immediately before the restart, the renderer reported GLES errors `1281`
+  (`GL_INVALID_VALUE`) and `1286` (`GL_INVALID_FRAMEBUFFER_OPERATION`) during
+  transition frames. This is distinct from the earlier incoming-frame flash
+  and is not a normal transition completion.
+- The build-25 implementation leaves the regular page's `GLKView`, display
+  link, EAGL context, and native projectM handle in the SwiftUI hierarchy while
+  a second `ProjectMDNativeVisualizerView` creates another renderer/context in
+  `fullScreenCover`. Setting the first coordinator inactive stops its draw
+  calls but does not release those GL resources. Preset changes can therefore
+  reach two native renderers while the fullscreen transition is active.
+- Do not accept build 25 as stable. The next fix must ensure that only one
+  native projectM renderer and one EAGL context exist during fullscreen and
+  normal-page transitions, then reproduce the transition on the physical phone
+  before updating the release state.
