@@ -2639,3 +2639,11 @@ xcrun devicectl list devices
 - The active native projectM renderer previously used its 3.0-second default soft-cut transition. The Metal fallback used a separate 1.5-second transition.
 - Build 31 standardizes both render paths at 1.0 second. Native transition telemetry now reports the selected frame-rate-based expected frame count instead of the old fixed 180-frame window.
 - Exact continuation point: manually compare transitions on SaiyanDenawa at normal and fullscreen sizes, including Next, Previous, Shuffle, and auto-cycle. Watch for improved transition-time FPS and verify no flash, freeze, or crash. Do not launch automatically.
+
+## Fullscreen visualization controls — 2026-08-08
+
+- Build 32 adds a single-tap fullscreen control overlay with bold, high-contrast Lyrics, Favorite, and Banish controls. Controls enter from their nearest screen edges; double tap still exits fullscreen.
+- Favorite uses the persisted favorite pool already consumed by Shuffle and Auto-cycle. Banish persists an exclusion by preset ID and keeps at least one visualization available in the rotation. Lyrics is a persisted placeholder toggle for the upcoming lyrics feature.
+- Build 33 changes single-tap behavior to toggle the overlay: the first tap slides controls in, and the second tap slides them back out toward their originating edges. Build 33 passed `Tools/RendererChecks.sh`, signed arm64 Release compilation, strict code-signature verification, and in-place installation on SaiyanDenawa. Device verification reported version `0.2.0`, build `33`; the app was not launched.
+- Known non-blocking build warnings remain the vendored projectM documentation warnings, duplicate `-lc++` linker warning, and AppIntents metadata skip because the target has no AppIntents dependency.
+- Exact continuation point: manually test single-tap show/hide animation, Lyrics On/Off, Favorite/Favorited, Banish persistence, fullscreen swipes, double-tap exit, and relaunch persistence. Do not uninstall first, and Codex must not launch the physical app automatically.
