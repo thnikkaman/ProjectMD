@@ -93,28 +93,53 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
         func attach(to view: GLKView, isActive: Bool, frameRate: Int) {
             self.view = view
             setActive(isActive, frameRate: frameRate)
-            EAGLContext.setCurrent(view.context)
-            renderer = projectmd_native_projectm_create()
-            if renderer == nil || projectmd_native_projectm_is_ready(renderer) == false {
-                diagnostics.record(event: "renderer.native.unavailable", fields: ["backend": "projectm-opengles"])
-                return
-            }
-            updatePreset(preset, smooth: false)
-            hasSynchronizedInitialPreset = false
-            diagnostics.record(event: "renderer.native.ready", fields: ["backend": "projectm-opengles", "version": "4.1.7"])
         }
 
         func setActive(_ active: Bool, frameRate: Int) {
             self.active = active
             self.frameRate = max(frameRate, 1)
-            if displayLink == nil, active {
+            if active {
+                ensureRenderer()
+                guard displayLink == nil else {
+                    displayLink?.preferredFramesPerSecond = self.frameRate
+                    return
+                }
                 let link = CADisplayLink(target: self, selector: #selector(displayTick))
-                link.preferredFramesPerSecond = frameRate
+                link.preferredFramesPerSecond = self.frameRate
                 link.add(to: .main, forMode: .common)
                 displayLink = link
             } else {
-                displayLink?.preferredFramesPerSecond = frameRate
+                displayLink?.invalidate()
+                displayLink = nil
+                releaseRenderer()
             }
+        }
+
+        private func ensureRenderer() {
+            guard renderer == nil, let view else { return }
+            EAGLContext.setCurrent(view.context)
+            let createdRenderer = projectmd_native_projectm_create()
+            renderer = createdRenderer
+            guard let createdRenderer,
+                  projectmd_native_projectm_is_ready(createdRenderer) else {
+                diagnostics.record(event: "renderer.native.unavailable", fields: ["backend": "projectm-opengles"])
+                renderer = nil
+                return
+            }
+            hasSynchronizedInitialPreset = false
+            updatePreset(preset, smooth: false)
+            diagnostics.record(event: "renderer.native.ready", fields: ["backend": "projectm-opengles", "version": "4.1.7"])
+        }
+
+        private func releaseRenderer() {
+            guard let renderer else { return }
+            if let view {
+                EAGLContext.setCurrent(view.context)
+            }
+            projectmd_native_projectm_destroy(renderer)
+            self.renderer = nil
+            lastSize = .zero
+            hasSynchronizedInitialPreset = false
         }
 
         @objc private func displayTick() {

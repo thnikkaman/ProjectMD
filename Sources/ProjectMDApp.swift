@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Foundation
 import AVFoundation
 import MetalKit
@@ -8,11 +9,76 @@ import QuartzCore
 
 @main
 struct ProjectMDApp: App {
+    @UIApplicationDelegateAdaptor(ProjectMDAppDelegate.self) private var appDelegate
     @StateObject private var model = ProjectMDAppModel()
 
     var body: some Scene {
         WindowGroup {
             ContentView(model: model)
+        }
+    }
+}
+
+final class ProjectMDAppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        DispatchQueue.main.async {
+            ProjectMDOrientationController.installIfNeeded()
+        }
+        return true
+    }
+}
+
+@MainActor
+final class ProjectMDOrientationController: UIViewController {
+    private static weak var installedController: ProjectMDOrientationController?
+    private var fullscreenEnabled = false
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        fullscreenEnabled ? [.portrait, .landscapeLeft, .landscapeRight] : .portrait
+    }
+
+    override var shouldAutorotate: Bool { true }
+
+    static func installIfNeeded() {
+        guard installedController == nil,
+              let windowScene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState != .unattached }),
+              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first,
+              let rootViewController = window.rootViewController,
+              !(rootViewController is ProjectMDOrientationController) else { return }
+
+        let controller = ProjectMDOrientationController()
+        controller.addChild(rootViewController)
+        rootViewController.view.translatesAutoresizingMaskIntoConstraints = false
+        controller.view.addSubview(rootViewController.view)
+        NSLayoutConstraint.activate([
+            rootViewController.view.leadingAnchor.constraint(equalTo: controller.view.leadingAnchor),
+            rootViewController.view.trailingAnchor.constraint(equalTo: controller.view.trailingAnchor),
+            rootViewController.view.topAnchor.constraint(equalTo: controller.view.topAnchor),
+            rootViewController.view.bottomAnchor.constraint(equalTo: controller.view.bottomAnchor)
+        ])
+        rootViewController.didMove(toParent: controller)
+        window.rootViewController = controller
+        installedController = controller
+    }
+
+    static func setFullscreen(_ fullscreen: Bool) {
+        installIfNeeded()
+        guard let controller = installedController else { return }
+        controller.fullscreenEnabled = fullscreen
+        controller.setNeedsUpdateOfSupportedInterfaceOrientations()
+        guard let windowScene = controller.view.window?.windowScene else { return }
+        let orientations: UIInterfaceOrientationMask = fullscreen
+            ? [.portrait, .landscapeLeft, .landscapeRight]
+            : .portrait
+        windowScene.requestGeometryUpdate(
+            UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: orientations)
+        ) { error in
+            NSLog("ProjectMD orientation update failed: %@", error.localizedDescription)
         }
     }
 }
@@ -980,6 +1046,19 @@ struct ContentView: View {
                     .onTapGesture(count: 2) {
                         isVisualizerFullscreen = false
                     }
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 30)
+                            .onEnded { value in
+                                let horizontalDistance = value.translation.width
+                                let verticalDistance = abs(value.translation.height)
+                                guard abs(horizontalDistance) >= 60,
+                                      abs(horizontalDistance) > verticalDistance else { return }
+                                movePreset(by: horizontalDistance < 0 ? 1 : -1)
+                                model.diagnostics.record(event: "renderer.fullscreen.swipe", fields: [
+                                    "direction": horizontalDistance < 0 ? "next" : "previous"
+                                ])
+                            }
+                    )
                     .accessibilityLabel("Fullscreen visualization")
                     .accessibilityHint("Double tap to return to the regular page")
                 }
@@ -1314,6 +1393,13 @@ struct ContentView: View {
             } else {
                 selectedAudioURL = url
             }
+        }
+        .onAppear {
+            ProjectMDOrientationController.installIfNeeded()
+            ProjectMDOrientationController.setFullscreen(isVisualizerFullscreen)
+        }
+        .onChange(of: isVisualizerFullscreen) { _, isFullscreen in
+            ProjectMDOrientationController.setFullscreen(isFullscreen)
         }
     }
 

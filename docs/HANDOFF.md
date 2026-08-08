@@ -2568,3 +2568,27 @@ xcrun devicectl list devices
   native projectM renderer and one EAGL context exist during fullscreen and
   normal-page transitions, then reproduce the transition on the physical phone
   before updating the release state.
+
+## Fullscreen renderer lifecycle repair — 2026-08-08
+
+- Build 26 tears down the inactive regular-page renderer completely: its
+  `CADisplayLink` is invalidated, its native projectM handle is destroyed while
+  its EAGL context is current, and its renderer state is cleared. Reactivating
+  the page creates a fresh renderer and loads the current preset as a hard cut.
+- This preserves the fullscreen interaction while ensuring that only one
+  native projectM renderer and one EAGL context remain live across the
+  regular/fullscreen handoff. It does not change the outgoing-frame fallback
+  or transition compositor.
+- Fullscreen horizontal swipes use the existing wrapped preset navigation:
+  swipe left advances to the next visualization and swipe right returns to the
+  previous visualization, using the normal smooth transition path.
+- Fullscreen orientation is now mode-specific: the app root advertises both
+  landscape orientations, while a custom orientation container enforces
+  portrait-only on the regular page and requests portrait plus landscape in
+  fullscreen. Leaving fullscreen requests portrait again.
+- Exact next continuation point: build and install build 26, then manually
+  test regular → fullscreen, several preset transitions in fullscreen, and
+  fullscreen → regular by double tap. Confirm there is no freeze, crash, or
+  GL context error and that audio/preset state survives the mode change. Do
+  not uninstall first, and Codex must not launch the physical app
+  automatically.
