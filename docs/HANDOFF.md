@@ -2571,7 +2571,7 @@ xcrun devicectl list devices
 
 ## Fullscreen renderer lifecycle repair — 2026-08-08
 
-- Build 26 tears down the inactive regular-page renderer completely: its
+- Build 27 tears down the inactive regular-page renderer completely: its
   `CADisplayLink` is invalidated, its native projectM handle is destroyed while
   its EAGL context is current, and its renderer state is cleared. Reactivating
   the page creates a fresh renderer and loads the current preset as a hard cut.
@@ -2586,7 +2586,13 @@ xcrun devicectl list devices
   landscape orientations, while a custom orientation container enforces
   portrait-only on the regular page and requests portrait plus landscape in
   fullscreen. Leaving fullscreen requests portrait again.
-- Exact next continuation point: build and install build 26, then manually
+- Build 26's first-launch test exposed a second regression: its custom root
+  orientation-container replacement allowed renderer initialization but then
+  crashed before the first frame. The launch log stopped after
+  `renderer.native.ready`. Build 27 removes that root replacement and uses the
+  `UIApplicationDelegate` orientation callback plus scene geometry requests,
+  leaving SwiftUI's original root controller intact.
+- Exact next continuation point: build and install build 27, then manually
   test regular → fullscreen, several preset transitions in fullscreen, and
   fullscreen → regular by double tap. Confirm there is no freeze, crash, or
   GL context error and that audio/preset state survives the mode change. Do

@@ -22,56 +22,29 @@ struct ProjectMDApp: App {
 final class ProjectMDAppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-    ) -> Bool {
-        DispatchQueue.main.async {
-            ProjectMDOrientationController.installIfNeeded()
-        }
-        return true
+        supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        ProjectMDOrientationPolicy.supportedOrientations
     }
 }
 
 @MainActor
-final class ProjectMDOrientationController: UIViewController {
-    private static weak var installedController: ProjectMDOrientationController?
-    private var fullscreenEnabled = false
+final class ProjectMDOrientationPolicy {
+    private static var fullscreenEnabled = false
 
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+    static var supportedOrientations: UIInterfaceOrientationMask {
         fullscreenEnabled ? [.portrait, .landscapeLeft, .landscapeRight] : .portrait
     }
 
-    override var shouldAutorotate: Bool { true }
-
-    static func installIfNeeded() {
-        guard installedController == nil,
-              let windowScene = UIApplication.shared.connectedScenes
-                .compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState != .unattached }),
-              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first,
-              let rootViewController = window.rootViewController,
-              !(rootViewController is ProjectMDOrientationController) else { return }
-
-        let controller = ProjectMDOrientationController()
-        controller.addChild(rootViewController)
-        rootViewController.view.translatesAutoresizingMaskIntoConstraints = false
-        controller.view.addSubview(rootViewController.view)
-        NSLayoutConstraint.activate([
-            rootViewController.view.leadingAnchor.constraint(equalTo: controller.view.leadingAnchor),
-            rootViewController.view.trailingAnchor.constraint(equalTo: controller.view.trailingAnchor),
-            rootViewController.view.topAnchor.constraint(equalTo: controller.view.topAnchor),
-            rootViewController.view.bottomAnchor.constraint(equalTo: controller.view.bottomAnchor)
-        ])
-        rootViewController.didMove(toParent: controller)
-        window.rootViewController = controller
-        installedController = controller
-    }
-
     static func setFullscreen(_ fullscreen: Bool) {
-        installIfNeeded()
-        guard let controller = installedController else { return }
-        controller.fullscreenEnabled = fullscreen
-        controller.setNeedsUpdateOfSupportedInterfaceOrientations()
-        guard let windowScene = controller.view.window?.windowScene else { return }
+        fullscreenEnabled = fullscreen
+        guard let windowScene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState != .unattached }),
+              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first else {
+            return
+        }
+        window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
         let orientations: UIInterfaceOrientationMask = fullscreen
             ? [.portrait, .landscapeLeft, .landscapeRight]
             : .portrait
@@ -1395,11 +1368,10 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            ProjectMDOrientationController.installIfNeeded()
-            ProjectMDOrientationController.setFullscreen(isVisualizerFullscreen)
+            ProjectMDOrientationPolicy.setFullscreen(isVisualizerFullscreen)
         }
         .onChange(of: isVisualizerFullscreen) { _, isFullscreen in
-            ProjectMDOrientationController.setFullscreen(isFullscreen)
+            ProjectMDOrientationPolicy.setFullscreen(isFullscreen)
         }
     }
 
