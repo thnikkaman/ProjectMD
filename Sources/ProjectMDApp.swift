@@ -870,6 +870,8 @@ struct ContentView: View {
     @State private var loopSelectedFile = false
     @State private var isVisualizerFullscreen = false
     @State private var fullscreenControlsVisible = false
+    @State private var lowPerformanceSince: Date?
+    @State private var performanceGuardPresetID: String?
     @AppStorage("projectmd.fullscreenLyricsEnabled") private var fullscreenLyricsEnabled = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = "projectmd.fractal-bloom"
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
@@ -883,6 +885,7 @@ struct ContentView: View {
     @AppStorage("projectmd.frameRate") private var frameRateRawValue = ProjectMDFrameRate.sixty.rawValue
     @AppStorage("projectmd.renderQuality") private var renderQualityRawValue = ProjectMDRenderQuality.native.rawValue
     private let presetCycleTimer = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
+    private let performanceGuardTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     private var selectedPreset: ProjectMDPresetChoice {
         presetChoices.first(where: { $0.id == selectedPresetRawValue }) ?? ProjectMDPresetChoice(
@@ -945,6 +948,7 @@ struct ContentView: View {
 
     private func banishSelectedPreset() {
         guard importedPreset == nil else { return }
+        let nextPreset = wrappedPreset(in: rotationChoices, from: selectedPresetRawValue, offset: 1)
         var updated = banishedPresetIDs
         updated.insert(selectedPreset.id)
         let remaining = presetChoices.filter { !updated.contains($0.id) }
@@ -952,8 +956,43 @@ struct ContentView: View {
         // back to an empty catalog.
         guard !remaining.isEmpty else { return }
         banishedPresetIDsRawValue = updated.sorted().joined(separator: ",")
-        selectedPresetRawValue = remaining.first?.id ?? selectedPresetRawValue
+        selectedPresetRawValue = nextPreset?.id ?? remaining.first?.id ?? selectedPresetRawValue
+        lowPerformanceSince = nil
+        performanceGuardPresetID = selectedPresetRawValue
         fullscreenControlsVisible = false
+    }
+
+    private func evaluatePerformanceGuard(at now: Date) {
+        guard importedPreset == nil, !rotationChoices.isEmpty else {
+            lowPerformanceSince = nil
+            performanceGuardPresetID = nil
+            return
+        }
+        let currentID = selectedPresetRawValue
+        if performanceGuardPresetID != currentID {
+            performanceGuardPresetID = currentID
+            lowPerformanceSince = nil
+            return
+        }
+        let measuredFPS = renderStats.framesPerSecond
+        guard measuredFPS > 0 else { return }
+        guard measuredFPS < 30 else {
+            lowPerformanceSince = nil
+            return
+        }
+        if lowPerformanceSince == nil {
+            lowPerformanceSince = now
+            return
+        }
+        guard let lowPerformanceSince,
+              now.timeIntervalSince(lowPerformanceSince) >= 5 else { return }
+        let failedPreset = selectedPreset
+        model.diagnostics.record(event: "renderer.preset.auto_banished", fields: [
+            "preset": failedPreset.id,
+            "fps": String(format: "%.1f", measuredFPS),
+            "duration_seconds": "5"
+        ])
+        banishSelectedPreset()
     }
 
     private func randomPreset(from choices: [ProjectMDPresetChoice]) {
@@ -1462,6 +1501,9 @@ struct ContentView: View {
         .onReceive(presetCycleTimer) { _ in
             guard autoCyclePresets else { return }
             advancePreset()
+        }
+        .onReceive(performanceGuardTimer) { now in
+            evaluatePerformanceGuard(at: now)
         }
         .onChange(of: selectedTestTone) { _, tone in
             guard selectedAudioURL == nil else { return }

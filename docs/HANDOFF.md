@@ -2653,3 +2653,9 @@ xcrun devicectl list devices
 - The previous Shuffle implementation restricted candidates to favorites, so a single favorite could trap Next/swipe on that visualization. Build 34 samples the full unbanished catalog instead.
 - Each favorite receives ten random-selection tickets and each ordinary visualization receives one, giving favorites a 10x selection weight without preventing navigation away from them. Ordered Previous/Next behavior is unchanged when Shuffle is off.
 - Exact continuation point: with one and several favorites, test fullscreen swipe-left, Next, Shuffle, and Auto-cycle; confirm favorites recur more often over a sample and never trap navigation. Do not launch automatically.
+
+## Sustained low-FPS auto-banish — 2026-08-08
+
+- Build 35 monitors the existing renderer FPS publication on the main actor without adding work to the render callback. If a built-in visualization remains below 30 FPS continuously for at least 5 seconds, it is persisted as banished and the next available visualization is selected.
+- Short transition stalls, zero/uninitialized metrics, recovered FPS, imported one-off presets, and background/renderer handoff gaps do not trigger the guard. The banish action records only the preset ID, measured FPS, and duration.
+- Exact continuation point: manually exercise a known heavy visualization at 60 FPS, verify that short dips do not banish it, and validate the 5-second low-FPS behavior with diagnostics enabled. Confirm the next visualization loads and that the banished preset stays out of Shuffle/Next/Auto-cycle after relaunch. Do not launch automatically.
