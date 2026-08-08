@@ -805,6 +805,7 @@ struct ContentView: View {
     @State private var importedPresetName: String?
     @State private var presetChoices: [ProjectMDPresetChoice] = []
     @State private var loopSelectedFile = false
+    @State private var isVisualizerFullscreen = false
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = "projectmd.fractal-bloom"
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
@@ -936,7 +937,7 @@ struct ContentView: View {
             VStack(spacing: 12) {
             ZStack(alignment: .topLeading) {
                 ProjectMDNativeVisualizerView(
-                    isActive: true,
+                    isActive: !isVisualizerFullscreen,
                     levelProvider: model.pcmAdapter,
                     diagnostics: model.diagnostics,
                     renderStats: renderStats,
@@ -946,6 +947,12 @@ struct ContentView: View {
                 )
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        isVisualizerFullscreen = true
+                    }
+                    .accessibilityLabel("Visualization")
+                    .accessibilityHint("Tap to fill the screen")
 
                 ProjectMDLiveRendererOverlay(
                     renderStats: renderStats,
@@ -954,6 +961,31 @@ struct ContentView: View {
 
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
+            .fullScreenCover(isPresented: $isVisualizerFullscreen) {
+                ZStack {
+                    Color.black
+                        .ignoresSafeArea()
+
+                    ProjectMDNativeVisualizerView(
+                        isActive: true,
+                        levelProvider: model.pcmAdapter,
+                        diagnostics: model.diagnostics,
+                        renderStats: renderStats,
+                        preset: activePreset,
+                        textureURL: activePresetTextureURL,
+                        frameRate: frameRate
+                    )
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        isVisualizerFullscreen = false
+                    }
+                    .accessibilityLabel("Fullscreen visualization")
+                    .accessibilityHint("Double tap to return to the regular page")
+                }
+                .background(Color.black)
+                .interactiveDismissDisabled()
+            }
 
             Toggle("Latest MilkDrop features", isOn: $advancedFeaturesEnabled)
                 .accessibilityHint("Turn off to compare the current test preset against its baseline rendering")

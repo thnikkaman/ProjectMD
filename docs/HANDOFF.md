@@ -2530,3 +2530,20 @@ xcrun devicectl list devices
   unblended first frame and that the initial transition lag is gone or reduced
   without sacrificing visual quality. Do not uninstall first, and Codex must
   not launch the physical app automatically.
+
+## Fullscreen visualization — 2026-08-07
+
+- Build 25 adds tap-to-fullscreen behavior to the native visualization. The
+  regular page keeps its scrollable controls; tapping the visualization opens
+  an opaque, edge-to-edge fullscreen surface. The regular renderer is paused
+  while the fullscreen renderer is active so two display drivers do not compete.
+- A double tap on the fullscreen visualization dismisses it and returns to the
+  regular page. Interactive swipe dismissal is disabled so the documented
+  double-tap gesture remains the return path. Playback, preset selection,
+  transitions, diagnostics, and renderer settings are shared unchanged.
+- Exact next continuation point: manually test a single tap from the regular
+  page, edge-to-edge rendering in portrait, scrolling no longer being involved
+  while fullscreen, double tap to return, and a second tap/fullscreen cycle.
+  Also verify that audio and preset transitions continue across the mode
+  change. Do not uninstall first, and Codex must not launch the physical app
+  automatically.
