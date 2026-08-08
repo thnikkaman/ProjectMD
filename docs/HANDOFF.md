@@ -2598,3 +2598,22 @@ xcrun devicectl list devices
   GL context error and that audio/preset state survives the mode change. Do
   not uninstall first, and Codex must not launch the physical app
   automatically.
+
+## Full Cream of the Crop catalog — 2026-08-08
+
+- The repository already contains the downloaded human-made catalog under
+  `Resources/Presets/CreamOfTheCrop`; the built app contains 9,806 `.milk`
+  files. Build 28 exposes those files after the focused MilkDrop3 fixtures in
+  the existing Previous/Next, favorites, Shuffle, and optional Auto-cycle
+  controls.
+- Catalog discovery enumerates paths only. Preset contents are still parsed
+  lazily for the active selection and cached by URL, so launch does not read or
+  instantiate all 9,806 presets. The existing compatibility boundary remains:
+  supported scalar/equation fields feed ProjectMD's translated renderer, while
+  arbitrary MilkDrop shaders and unsupported assets do not become magically
+  supported merely by being bundled.
+- Exact next continuation point: build and install build 28, confirm the
+  active position reports the full catalog count, navigate across the focused
+  fixtures into several `CreamOfTheCrop` categories, test favorites and
+  Shuffle, and verify an active catalog transition in fullscreen. Do not
+  uninstall first, and Codex must not launch the physical app automatically.

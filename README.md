@@ -61,10 +61,12 @@ the PCM levels clear, and the completion is recorded diagnostically.
 Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
-The renderer bundles the projectM preset catalog, but test builds present only
-the feature fixtures currently under review. The full bundled human-made
-catalog remains importable for later compatibility work and is not included in
-test rotation. It presents curated
+The renderer bundles the projectM preset catalog. The picker presents the
+focused MilkDrop3 fixtures followed by the full bundled human-made catalog
+(9,806 `.milk` files) through the same Previous/Next, favorites, shuffle, and
+optional auto-cycle controls. Catalog entries are discovered without parsing
+their contents at launch; only the active preset is parsed and cached. It
+presents curated
 built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—plus
 incremental feature fixtures, beginning with Offset Wave and the restored
 100 Square projectM parser test. It now also includes Fractal Bloom, a

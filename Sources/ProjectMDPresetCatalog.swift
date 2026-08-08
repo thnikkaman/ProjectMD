@@ -35,7 +35,8 @@ enum ProjectMDPresetCatalog {
         // This is a focused, asset-backed review batch generated from
         // Downloads/milkdrop3.zip. The archive's dependent textures, sprites,
         // shapes, waves, and data files are bundled beside these presets.
-        return humanFixtures.compactMap { resourceName, displayName in
+        let focusedChoices: [ProjectMDPresetChoice] = humanFixtures.compactMap { entry in
+            let (resourceName, displayName) = entry
             guard let url = Bundle.main.url(
                 forResource: resourceName,
                 withExtension: "milk",
@@ -45,6 +46,36 @@ enum ProjectMDPresetCatalog {
             }
             return ProjectMDPresetChoice(
                 id: "projectmd.milkdrop3.\(resourceName)",
+                displayName: displayName,
+                url: url,
+                fallback: .fractalBloom
+            )
+        }
+        return focusedChoices + creamOfTheCropChoices()
+    }
+
+    private static func creamOfTheCropChoices() -> [ProjectMDPresetChoice] {
+        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil) else {
+            return []
+        }
+        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let urls = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        )?.compactMap { $0 as? URL }.filter { url in
+            guard url.pathExtension.lowercased() == "milk" else { return false }
+            return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending } ?? []
+
+        return urls.map { url in
+            let relativePath = String(url.path.dropFirst(rootPath.count))
+            let relativeComponents = relativePath.split(separator: "/").map(String.init)
+            let filename = url.deletingPathExtension().lastPathComponent
+            let category = relativeComponents.dropLast().joined(separator: " / ")
+            let displayName = category.isEmpty ? filename : "(category) · (filename)"
+            return ProjectMDPresetChoice(
+                id: "projectmd.cream-of-the-crop.(relativePath)",
                 displayName: displayName,
                 url: url,
                 fallback: .fractalBloom
