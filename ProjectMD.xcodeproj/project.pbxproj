@@ -251,7 +251,7 @@
 					"$(DERIVED_FILE_DIR)/libprojectM-ios.a",
 					"-lc++",
 				);
-			CURRENT_PROJECT_VERSION = 32;
+			CURRENT_PROJECT_VERSION = 33;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -275,7 +275,7 @@
 					"$(PROJECT_DIR)/vendor/projectm/libprojectM-4.1.7/src/api/include",
 					"$(DERIVED_FILE_DIR)/projectm-native/generated/include",
 				);
-			CURRENT_PROJECT_VERSION = 32;
+			CURRENT_PROJECT_VERSION = 33;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;

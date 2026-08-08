@@ -3,6 +3,7 @@
 ## Fullscreen controls — 2026-08-08
 
 - A single tap in fullscreen reveals animated edge-origin controls; double tap still returns to the regular page.
+- Repeated single taps now toggle those controls in and out, with each group returning toward the edge it entered from.
 - Lyrics is a persisted placeholder toggle for the upcoming lyrics implementation. Favorite persists the active preset in the existing favorite pool used by shuffle/auto-cycle. Banish persists a preset exclusion and prevents the catalog from becoming empty.
 - Controls use bold white labels, black outlines, and edge-specific slide transitions for contrast over the visualization.
 - Exact continuation point: manually test single tap, control animation, Lyrics On/Off, Favorite/Favorited, Banish, fullscreen swipe navigation, double-tap exit, and persistence after relaunch. Do not launch automatically.

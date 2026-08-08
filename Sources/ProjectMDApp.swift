@@ -1077,7 +1077,7 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(.easeOut(duration: 0.22)) {
-                            fullscreenControlsVisible = true
+                            fullscreenControlsVisible.toggle()
                         }
                     }
                     .onTapGesture(count: 2) {
