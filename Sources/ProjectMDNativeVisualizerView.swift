@@ -219,12 +219,14 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
                 return
             }
             if smooth {
-                transitionTelemetryFramesRemaining = 180
+                let expectedFrames = Int(1.0 * Double(max(frameRate, 1)))
+                transitionTelemetryFramesRemaining = max(expectedFrames, 1)
                 transitionTelemetryFrameIndex = 0
                 diagnostics.record(event: "renderer.transition.request", fields: [
                     "preset": preset.identifier,
                     "smooth": "true",
-                    "expected_frames": "180"
+                    "expected_frames": String(expectedFrames),
+                    "duration_seconds": "1.0"
                 ])
             }
             diagnostics.record(event: smooth ? "renderer.transition.begin" : "renderer.native.preset.loaded", fields: ["backend": "projectm-opengles"])

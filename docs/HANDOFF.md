@@ -2626,3 +2626,8 @@ xcrun devicectl list devices
   fixtures into several `CreamOfTheCrop` categories, test favorites and
   Shuffle, and verify an active catalog transition in fullscreen. Do not
   uninstall first, and Codex must not launch the physical app automatically.
+## Shorter preset transitions — 2026-08-08
+
+- The active native projectM renderer previously used its 3.0-second default soft-cut transition. The Metal fallback used a separate 1.5-second transition.
+- Build 31 standardizes both render paths at 1.0 second. Native transition telemetry now reports the selected frame-rate-based expected frame count instead of the old fixed 180-frame window.
+- Exact continuation point: manually compare transitions on SaiyanDenawa at normal and fullscreen sizes, including Next, Previous, Shuffle, and auto-cycle. Watch for improved transition-time FPS and verify no flash, freeze, or crash. Do not launch automatically.

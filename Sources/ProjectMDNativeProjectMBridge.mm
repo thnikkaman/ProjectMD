@@ -6,6 +6,10 @@
 
 #include <string>
 
+namespace {
+constexpr double kProjectMTransitionDurationSeconds = 1.0;
+}
+
 struct ProjectMDNativeProjectM {
     projectm_handle handle = nullptr;
     std::string primaryTexturePath;
@@ -31,6 +35,7 @@ ProjectMDNativeProjectM *projectmd_native_projectm_create(void) {
         projectm_set_preset_switch_failed_event_callback(renderer->handle, ProjectMNativePresetFailed, renderer);
         projectm_set_fps(renderer->handle, 60);
         projectm_set_aspect_correction(renderer->handle, true);
+        projectm_set_soft_cut_duration(renderer->handle, kProjectMTransitionDurationSeconds);
     }
     return renderer;
 }
