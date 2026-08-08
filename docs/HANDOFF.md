@@ -2659,3 +2659,8 @@ xcrun devicectl list devices
 - Build 35 monitors the existing renderer FPS publication on the main actor without adding work to the render callback. If a built-in visualization remains below 30 FPS continuously for at least 5 seconds, it is persisted as banished and the next available visualization is selected.
 - Short transition stalls, zero/uninitialized metrics, recovered FPS, imported one-off presets, and background/renderer handoff gaps do not trigger the guard. The banish action records only the preset ID, measured FPS, and duration.
 - Exact continuation point: manually exercise a known heavy visualization at 60 FPS, verify that short dips do not banish it, and validate the 5-second low-FPS behavior with diagnostics enabled. Confirm the next visualization loads and that the banished preset stays out of Shuffle/Next/Auto-cycle after relaunch. Do not launch automatically.
+
+## Banish persistence confirmation — 2026-08-08
+
+- Banish exclusions are stored in the `projectmd.banishedPresetIDs` AppStorage/UserDefaults value, keyed by each catalog preset's stable ID. Manual and automatic banishment therefore survive relaunch and in-place updates and remain excluded from Next, Shuffle, and Auto-cycle.
+- Clearing app data or uninstalling ProjectMD removes the stored exclusions. Imported one-off presets remain outside the automatic catalog banish guard because they are not part of the rotation catalog.
