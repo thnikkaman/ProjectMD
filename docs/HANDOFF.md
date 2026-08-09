@@ -2454,6 +2454,26 @@ xcrun devicectl list devices
   making any further renderer change. Do not uninstall first, and Codex must
   not launch the physical app automatically.
 
+## Metal port preparation - 2026-08-09
+
+- Branch `agent/metal-port-preparation` preserves the working projectM 4.1.7
+  OpenGL ES renderer and adds a separate `ProjectMDMetalRenderer` surface.
+- The Metal preparation compiles a default Metal library from
+  `Sources/ProjectMDMetalShaders.metal`, creates an `MTKView`-compatible render
+  pipeline, presents a full drawable, records resize/first-frame diagnostics,
+  and accepts a bounded audio-level handoff. It is a diagnostic surface, not a
+  claim that projectM's native render passes have already been ported.
+- `docs/METAL_PORT.md` records the renderer boundary, the preserved OpenGL
+  reference path, and the remaining migration sequence.
+- The Xcode project now includes Metal and MetalKit link settings and the new
+  Swift/Metal sources. No Xcode compilation was possible on SaiyanServer.
+- Exact Mac continuation point: pull this branch into `/Users/brian/ProjectMD`,
+  run `xcodebuild -list`, compile simulator and iphoneos Debug targets, fix any
+  SDK/project-file errors, and mount the Metal surface behind a debug-only
+  renderer choice. Keep OpenGL ES as the default until projectM render-target,
+  feedback-texture, shader, transition, and full PCM paths have been ported and
+  compared on simulator and physical iPhone.
+
 ## Diagnostic logger correction — 2026-08-07
 
 - The first build-21 retrieval exposed a diagnostic-only bug: the Swift layer
