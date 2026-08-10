@@ -44,6 +44,18 @@ PROJECTM_EXPORT void projectm_opengl_render_frame(projectm_handle instance);
 /** @brief Sets the drawable framebuffer used for the final composite. */
 PROJECTM_EXPORT void projectm_opengl_set_target_framebuffer(projectm_handle instance, unsigned int framebuffer);
 
+/** Uploads a rasterized lyric line for MilkDrop-compatible title animation. */
+PROJECTM_EXPORT void projectm_opengl_set_lyric_texture(projectm_handle instance,
+                                                       const unsigned char* rgba_pixels,
+                                                       int width,
+                                                       int height);
+
+/** Sets progress from 0 to 1; progress 1 burns the line into preset feedback. */
+PROJECTM_EXPORT void projectm_opengl_set_lyric_progress(projectm_handle instance, float progress);
+
+/** Removes the active lyric without burning it into feedback. */
+PROJECTM_EXPORT void projectm_opengl_clear_lyric_texture(projectm_handle instance);
+
 
 #ifdef __cplusplus
 } // extern "C"

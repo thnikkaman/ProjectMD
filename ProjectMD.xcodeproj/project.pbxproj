@@ -14,6 +14,7 @@
 		AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000019 /* ProjectMDPresetCatalog.swift */; };
 		AA0000000000000000000037 /* ProjectMDNativeProjectMBridge.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000036 /* ProjectMDNativeProjectMBridge.mm */; };
 		AA0000000000000000000038 /* ProjectMDNativeVisualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000039 /* ProjectMDNativeVisualizerView.swift */; };
+		AA0000000000000000000041 /* ProjectMDLyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000042 /* ProjectMDLyricsService.swift */; };
 		AA000000000000000000000C /* Compiler.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000028 /* Compiler.c */; };
 		AA000000000000000000000D /* Scanner.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000029 /* Scanner.c */; };
 		AA000000000000000000000E /* CompileContext.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002A /* CompileContext.c */; };
@@ -41,6 +42,7 @@
 		AA0000000000000000000035 /* ProjectMDNativeProjectMBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ProjectMDNativeProjectMBridge.h; sourceTree = "<group>"; };
 		AA0000000000000000000036 /* ProjectMDNativeProjectMBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ProjectMDNativeProjectMBridge.mm; sourceTree = "<group>"; };
 		AA0000000000000000000039 /* ProjectMDNativeVisualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDNativeVisualizerView.swift; sourceTree = "<group>"; };
+		AA0000000000000000000042 /* ProjectMDLyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDLyricsService.swift; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
 		AA00000000000000000000F1 /* MilkDrop3Test */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/MilkDrop3Test; sourceTree = "<group>"; };
@@ -106,6 +108,7 @@
 				AA0000000000000000000035 /* ProjectMDNativeProjectMBridge.h */,
 				AA0000000000000000000036 /* ProjectMDNativeProjectMBridge.mm */,
 				AA0000000000000000000039 /* ProjectMDNativeVisualizerView.swift */,
+				AA0000000000000000000042 /* ProjectMDLyricsService.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -216,6 +219,7 @@
 				AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */,
 				AA0000000000000000000037 /* ProjectMDNativeProjectMBridge.mm in Sources */,
 				AA0000000000000000000038 /* ProjectMDNativeVisualizerView.swift in Sources */,
+				AA0000000000000000000041 /* ProjectMDLyricsService.swift in Sources */,
 				AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */,
 				AA0000000000000000000006 /* ProjectMDPresetCatalog.swift in Sources */,
 				AA000000000000000000000C /* Compiler.c in Sources */,

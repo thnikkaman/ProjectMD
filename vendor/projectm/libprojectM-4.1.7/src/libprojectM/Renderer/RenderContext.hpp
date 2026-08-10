@@ -8,6 +8,7 @@ namespace libprojectM {
 namespace Renderer {
 
 class TextureManager;
+class MilkdropText;
 
 /**
  * @brief Holds all global data of the current rendering context, which can change from frame to frame.
@@ -30,6 +31,7 @@ public:
     int perPixelMeshY{48}; //!< Per-pixel/per-vertex mesh Y resolution.
 
     TextureManager* textureManager{nullptr}; //!< Holds all loaded textures for shader access.
+    MilkdropText* milkdropText{nullptr}; //!< Optional MilkDrop-compatible song-title/lyric renderer.
 };
 
 } // namespace Renderer

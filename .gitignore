@@ -13,3 +13,7 @@ Resources/Presets/MilkDrop3Test/
 *.xcarchive
 *.ipa
 *.dSYM/
+.deriveddata*/
+*.log
+diagnostics/
+projectmd-*.png

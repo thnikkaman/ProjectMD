@@ -5,14 +5,52 @@ import SwiftUI
 /// The native projectM display surface. projectM renders into the current
 /// OpenGL ES framebuffer; no Metal shader or translated family pipeline is
 /// involved here.
-struct ProjectMDNativeVisualizerView: UIViewRepresentable {
+struct ProjectMDNativeVisualizerView: UIViewRepresentable, Equatable {
     let isActive: Bool
     let levelProvider: PCMLevelProvider
     let diagnostics: ProjectMDDiagnostics
     let renderStats: ProjectMDRenderStats
     let preset: ProjectMDPreset
+    private let presetIdentity: String
     let textureURL: URL?
     let frameRate: ProjectMDFrameRate
+    let publishesRenderStats: Bool
+    let lyricsEnabled: Bool
+    let lyricsFeed: ProjectMDLyricsFeed?
+
+    init(
+        isActive: Bool,
+        levelProvider: PCMLevelProvider,
+        diagnostics: ProjectMDDiagnostics,
+        renderStats: ProjectMDRenderStats,
+        preset: ProjectMDPreset,
+        textureURL: URL?,
+        frameRate: ProjectMDFrameRate,
+        publishesRenderStats: Bool = true,
+        lyricsEnabled: Bool = false,
+        lyricsFeed: ProjectMDLyricsFeed? = nil
+    ) {
+        self.isActive = isActive
+        self.levelProvider = levelProvider
+        self.diagnostics = diagnostics
+        self.renderStats = renderStats
+        self.preset = preset
+        self.presetIdentity = preset.identifier
+        self.textureURL = textureURL
+        self.frameRate = frameRate
+        self.publishesRenderStats = publishesRenderStats
+        self.lyricsEnabled = lyricsEnabled
+        self.lyricsFeed = lyricsFeed
+    }
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.presetIdentity == rhs.presetIdentity &&
+            lhs.isActive == rhs.isActive &&
+            lhs.lyricsEnabled == rhs.lyricsEnabled &&
+            lhs.frameRate == rhs.frameRate &&
+            lhs.publishesRenderStats == rhs.publishesRenderStats &&
+            lhs.textureURL?.standardizedFileURL.path == rhs.textureURL?.standardizedFileURL.path
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
@@ -20,7 +58,9 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
             diagnostics: diagnostics,
             renderStats: renderStats,
             preset: preset,
-            textureURL: textureURL
+            textureURL: textureURL,
+            lyricsFeed: lyricsFeed,
+            publishesRenderStats: publishesRenderStats
         )
     }
 
@@ -35,17 +75,26 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
         // visualizer is embedded in the scrolling interface, which can corrupt the
         // shared Core Animation frame during a preset change.
         view.enableSetNeedsDisplay = false
-        context.coordinator.attach(to: view, isActive: isActive, frameRate: frameRate.rawValue)
+        context.coordinator.attach(
+            to: view,
+            isActive: isActive,
+            frameRate: frameRate.rawValue,
+            lyricsEnabled: lyricsEnabled,
+            lyricsFeed: lyricsFeed
+        )
         return view
     }
 
     func updateUIView(_ view: GLKView, context: Context) {
+        context.coordinator.updateTextureURL(textureURL)
+        context.coordinator.updatePublishesRenderStats(publishesRenderStats)
+        context.coordinator.updateLyrics(enabled: lyricsEnabled, feed: lyricsFeed)
         context.coordinator.setActive(isActive, frameRate: frameRate.rawValue)
         context.coordinator.updatePreset(preset)
-        context.coordinator.updateTextureURL(textureURL)
     }
 
-    final class Coordinator: NSObject, GLKViewDelegate {
+    @MainActor
+    final class Coordinator: NSObject, @preconcurrency GLKViewDelegate {
         private let levelProvider: PCMLevelProvider
         private let diagnostics: ProjectMDDiagnostics
         private let renderStats: ProjectMDRenderStats
@@ -56,7 +105,11 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
         private var displayLink: CADisplayLink?
         private var active = false
         private var frameRate = 60
+        private var publishesRenderStats = true
         private var lastSize = CGSize.zero
+        private var targetFramebuffer: UInt32?
+        private let maximumDrawableScale: CGFloat = 0.5
+        private var nativeDrawableScale: CGFloat = 1.0
         // projectM 4.1.7 consumes a 480-frame waveform window. Keep the
         // render-side drain bounded to that upstream contract.
         private var nativePCMSamples = Array(repeating: Float(0), count: 960)
@@ -67,8 +120,15 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
         private var timingWallElapsed = 0.0
         private var timingRenderElapsed = 0.0
         private var lastFrameStart = 0.0
-        private var transitionTelemetryFramesRemaining = 0
-        private var transitionTelemetryFrameIndex = 0
+        private var lyricsFeed: ProjectMDLyricsFeed?
+        private var activeLyricKey: String?
+        private var pendingLyricKey: String?
+        private var preparingLyricKey: String?
+        private var preparedLyricKey: String?
+        private var preparedLyricAddress: UInt?
+        private var lyricPreparationTask: Task<Void, Never>?
+        private var lyricPreparationGeneration: UInt = 0
+        private var lyricsEnabled = false
         // SwiftUI can call updateUIView immediately after attach. The native
         // renderer has already loaded its hard-cut initial preset by then,
         // but the first update may still carry the user's persisted preset.
@@ -81,17 +141,29 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
             diagnostics: ProjectMDDiagnostics,
             renderStats: ProjectMDRenderStats,
             preset: ProjectMDPreset,
-            textureURL: URL?
+            textureURL: URL?,
+            lyricsFeed: ProjectMDLyricsFeed?,
+            publishesRenderStats: Bool
         ) {
             self.levelProvider = levelProvider
             self.diagnostics = diagnostics
             self.renderStats = renderStats
             self.preset = preset
             self.textureURL = textureURL
+            self.lyricsFeed = lyricsFeed
+            self.publishesRenderStats = publishesRenderStats
         }
 
-        func attach(to view: GLKView, isActive: Bool, frameRate: Int) {
+        func attach(
+            to view: GLKView,
+            isActive: Bool,
+            frameRate: Int,
+            lyricsEnabled: Bool,
+            lyricsFeed: ProjectMDLyricsFeed?
+        ) {
             self.view = view
+            self.lyricsEnabled = lyricsEnabled
+            self.lyricsFeed = lyricsFeed
             setActive(isActive, frameRate: frameRate)
         }
 
@@ -112,6 +184,7 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
                 displayLink?.invalidate()
                 displayLink = nil
                 releaseRenderer()
+                resetLyricState()
             }
         }
 
@@ -139,6 +212,7 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
             projectmd_native_projectm_destroy(renderer)
             self.renderer = nil
             lastSize = .zero
+            targetFramebuffer = nil
             hasSynchronizedInitialPreset = false
         }
 
@@ -147,7 +221,35 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
             guard let view, let window = view.window, !view.isHidden, view.alpha > 0 else { return }
             let visibleRect = view.convert(view.bounds, to: window)
             guard visibleRect.intersects(window.bounds) else { return }
+            adaptDrawableScaleIfNeeded(view)
             view.display()
+        }
+
+        private func adaptDrawableScaleIfNeeded(_ view: GLKView) {
+            guard nativeDrawableScale != maximumDrawableScale else { return }
+            setDrawableScale(maximumDrawableScale, on: view)
+            diagnostics.record(event: "renderer.native.drawable_scale", fields: [
+                "scale": String(format: "%.2f", maximumDrawableScale),
+                "reason": "fullscreen_main_run_loop_budget"
+            ])
+        }
+
+        private func setDrawableScale(_ scale: CGFloat, on view: GLKView) {
+            guard view.bounds.width > 1, view.bounds.height > 1 else { return }
+            let screenScale = view.window?.screen.scale ?? UIScreen.main.scale
+            let target = CGSize(
+                width: view.bounds.width * screenScale * scale,
+                height: view.bounds.height * screenScale * scale
+            )
+            guard abs(CGFloat(view.drawableWidth) - target.width) > 1 || abs(CGFloat(view.drawableHeight) - target.height) > 1 else {
+                nativeDrawableScale = scale
+                return
+            }
+            // GLKView exposes drawableWidth/Height as read-only. Its drawable
+            // size is controlled by the view's content scale factor.
+            view.contentScaleFactor = screenScale * scale
+            nativeDrawableScale = scale
+            lastSize = .zero
         }
 
         func updatePreset(_ preset: ProjectMDPreset) {
@@ -160,6 +262,21 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
 
         func updateTextureURL(_ textureURL: URL?) {
             self.textureURL = textureURL
+        }
+
+        func updatePublishesRenderStats(_ publishes: Bool) {
+            publishesRenderStats = publishes
+        }
+
+        func updateLyrics(enabled: Bool, feed: ProjectMDLyricsFeed?) {
+            guard lyricsEnabled != enabled || lyricsFeed !== feed else { return }
+            lyricsEnabled = enabled
+            lyricsFeed = feed
+            feed?.update(enabled: enabled)
+            if !enabled, let renderer {
+                projectmd_native_projectm_clear_lyric(renderer)
+                resetLyricState()
+            }
         }
 
         private func updatePreset(_ preset: ProjectMDPreset, smooth: Bool) {
@@ -219,17 +336,113 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
                 return
             }
             if smooth {
-                let expectedFrames = Int(1.0 * Double(max(frameRate, 1)))
-                transitionTelemetryFramesRemaining = max(expectedFrames, 1)
-                transitionTelemetryFrameIndex = 0
                 diagnostics.record(event: "renderer.transition.request", fields: [
                     "preset": preset.identifier,
                     "smooth": "true",
-                    "expected_frames": String(expectedFrames),
+                    "expected_frames": String(max(frameRate, 1)),
                     "duration_seconds": "1.0"
                 ])
             }
             diagnostics.record(event: smooth ? "renderer.transition.begin" : "renderer.native.preset.loaded", fields: ["backend": "projectm-opengles"])
+        }
+
+        private func prepareNativeLyric(renderer: OpaquePointer) {
+            guard lyricsEnabled, let snapshot = lyricsFeed?.snapshot() else {
+                if activeLyricKey != nil || pendingLyricKey != nil || preparedLyricAddress != nil {
+                    projectmd_native_projectm_clear_lyric(renderer)
+                    resetLyricState()
+                }
+                return
+            }
+
+            if activeLyricKey == nil {
+                ensurePrepared(snapshot)
+                if preparedLyricKey == snapshot.key {
+                    applyPreparedLyric(snapshot, renderer: renderer)
+                }
+            } else if activeLyricKey != snapshot.key {
+                ensurePrepared(snapshot)
+                if preparedLyricKey == snapshot.key {
+                    projectmd_native_projectm_set_lyric_progress(renderer, 1)
+                    pendingLyricKey = snapshot.key
+                }
+            } else {
+                projectmd_native_projectm_set_lyric_progress(renderer, snapshot.progress)
+            }
+        }
+
+        private func installPendingLyric(renderer: OpaquePointer) {
+            guard let pendingLyricKey,
+                  let snapshot = lyricsFeed?.snapshot(),
+                  snapshot.key == pendingLyricKey,
+                  preparedLyricKey == pendingLyricKey else { return }
+            self.pendingLyricKey = nil
+            applyPreparedLyric(snapshot, renderer: renderer)
+        }
+
+        private func ensurePrepared(_ snapshot: ProjectMDLyricsFeed.Snapshot) {
+            guard preparedLyricKey != snapshot.key,
+                  preparingLyricKey != snapshot.key else { return }
+            lyricPreparationTask?.cancel()
+            destroyPreparedLyric()
+            let key = snapshot.key
+            let text = snapshot.text
+            lyricPreparationGeneration &+= 1
+            let generation = lyricPreparationGeneration
+            preparingLyricKey = key
+            lyricPreparationTask = Task { [weak self] in
+                let address = await Task.detached(priority: .userInitiated) {
+                    text.withCString { pointer in
+                        projectmd_native_projectm_prepare_lyric(pointer).map { UInt(bitPattern: $0) }
+                    }
+                }.value
+                guard !Task.isCancelled else {
+                    if let address, let pointer = OpaquePointer(bitPattern: address) {
+                        projectmd_native_projectm_destroy_prepared_lyric(pointer)
+                    }
+                    return
+                }
+                guard let self, self.lyricPreparationGeneration == generation else {
+                    if let address, let pointer = OpaquePointer(bitPattern: address) {
+                        projectmd_native_projectm_destroy_prepared_lyric(pointer)
+                    }
+                    return
+                }
+                self.preparingLyricKey = nil
+                self.preparedLyricKey = key
+                self.preparedLyricAddress = address
+            }
+        }
+
+        private func applyPreparedLyric(
+            _ snapshot: ProjectMDLyricsFeed.Snapshot,
+            renderer: OpaquePointer
+        ) {
+            guard preparedLyricKey == snapshot.key,
+                  let address = preparedLyricAddress,
+                  let pointer = OpaquePointer(bitPattern: address) else { return }
+            guard projectmd_native_projectm_apply_prepared_lyric(renderer, pointer) else { return }
+            activeLyricKey = snapshot.key
+            projectmd_native_projectm_set_lyric_progress(renderer, snapshot.progress)
+            preparedLyricKey = nil
+            preparedLyricAddress = nil
+        }
+
+        private func destroyPreparedLyric() {
+            guard let address = preparedLyricAddress,
+                  let pointer = OpaquePointer(bitPattern: address) else { return }
+            projectmd_native_projectm_destroy_prepared_lyric(pointer)
+            preparedLyricAddress = nil
+            preparedLyricKey = nil
+        }
+
+        private func resetLyricState() {
+            lyricPreparationTask?.cancel()
+            lyricPreparationTask = nil
+            destroyPreparedLyric()
+            activeLyricKey = nil
+            pendingLyricKey = nil
+            preparingLyricKey = nil
         }
 
         func glkView(_ view: GLKView, drawIn rect: CGRect) {
@@ -241,71 +454,34 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
                 return
             }
             let size = CGSize(width: view.drawableWidth, height: view.drawableHeight)
-            if size != lastSize {
+            let drawableResized = size != lastSize
+            if drawableResized {
                 lastSize = size
                 projectmd_native_projectm_set_window_size(renderer, Int(size.width), Int(size.height))
             }
-            var targetFramebuffer: GLint = 0
-            glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &targetFramebuffer)
-            projectmd_native_projectm_set_target_framebuffer(renderer, UInt32(max(targetFramebuffer, 0)))
-            let transitionTelemetryActive = transitionTelemetryFramesRemaining > 0
-            let glErrorBefore = glGetError()
-            var viewportBefore = [GLint](repeating: 0, count: 4)
-            var vaoBefore: GLint = 0
-            var framebufferBefore: GLint = 0
-            glGetIntegerv(GLenum(GL_VIEWPORT), &viewportBefore)
-            glGetIntegerv(GLenum(GL_VERTEX_ARRAY_BINDING), &vaoBefore)
-            glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &framebufferBefore)
-            let blendBefore = glIsEnabled(GLenum(GL_BLEND)) != 0
-            let scissorBefore = glIsEnabled(GLenum(GL_SCISSOR_TEST)) != 0
+            // GLKView can recreate its drawable framebuffer when SwiftUI
+            // changes the surrounding hierarchy, even when the drawable size
+            // is unchanged. Controls, favorites, and preset transitions all
+            // cause those updates. Reacquire the current drawable every draw
+            // callback so ProjectM never receives a stale FBO.
+            var framebuffer: GLint = 0
+            glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &framebuffer)
+            let resolved = UInt32(max(framebuffer, 0))
+            targetFramebuffer = resolved
+            projectmd_native_projectm_set_target_framebuffer(renderer, resolved)
             let frameCount = levelProvider.readNativePCM(into: &nativePCMSamples)
             if frameCount > 0 {
                 nativePCMSamples.withUnsafeBufferPointer { samples in
                     projectmd_native_projectm_add_stereo_pcm(renderer, samples.baseAddress, frameCount)
                 }
             }
+            prepareNativeLyric(renderer: renderer)
             if !loggedRenderBegin {
                 loggedRenderBegin = true
                 diagnostics.record(event: "renderer.native.frame.begin", fields: ["width": String(Int(size.width)), "height": String(Int(size.height))])
             }
             projectmd_native_projectm_render(renderer)
-            let glErrorAfter = glGetError()
-            var viewportAfter = [GLint](repeating: 0, count: 4)
-            var vaoAfter: GLint = 0
-            var framebufferAfter: GLint = 0
-            glGetIntegerv(GLenum(GL_VIEWPORT), &viewportAfter)
-            glGetIntegerv(GLenum(GL_VERTEX_ARRAY_BINDING), &vaoAfter)
-            glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &framebufferAfter)
-            let blendAfter = glIsEnabled(GLenum(GL_BLEND)) != 0
-            let scissorAfter = glIsEnabled(GLenum(GL_SCISSOR_TEST)) != 0
-            if transitionTelemetryActive {
-                let telemetryIndex = transitionTelemetryFrameIndex
-                if telemetryIndex % 10 == 0 || glErrorBefore != GLenum(GL_NO_ERROR) || glErrorAfter != GLenum(GL_NO_ERROR) {
-                    diagnostics.record(event: "renderer.transition.frame", fields: [
-                        "index": String(telemetryIndex),
-                        "target_fbo": String(targetFramebuffer),
-                        "before_fbo": String(framebufferBefore),
-                        "after_fbo": String(framebufferAfter),
-                        "before_vao": String(vaoBefore),
-                        "after_vao": String(vaoAfter),
-                        "before_viewport": viewportBefore.map(String.init).joined(separator: ","),
-                        "after_viewport": viewportAfter.map(String.init).joined(separator: ","),
-                        "before_blend": blendBefore ? "true" : "false",
-                        "after_blend": blendAfter ? "true" : "false",
-                        "before_scissor": scissorBefore ? "true" : "false",
-                        "after_scissor": scissorAfter ? "true" : "false",
-                        "gl_error_before": String(glErrorBefore),
-                        "gl_error_after": String(glErrorAfter)
-                    ])
-                }
-                transitionTelemetryFrameIndex += 1
-                transitionTelemetryFramesRemaining -= 1
-                if transitionTelemetryFramesRemaining == 0 {
-                    diagnostics.record(event: "renderer.transition.telemetry.end", fields: [
-                        "frames": String(transitionTelemetryFrameIndex)
-                    ])
-                }
-            }
+            installPendingLyric(renderer: renderer)
             let frameEnd = CACurrentMediaTime()
             let frameElapsed = frameEnd - frameStart
             if lastFrameStart > 0 {
@@ -331,12 +507,14 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
                 let measuredFrameCount = totalFrameCount
                 let averageRenderMilliseconds = timingRenderElapsed
                     / Double(max(timingIntervalCount + 1, 1)) * 1000
-                renderStats.update(
-                    fps: measuredFPS,
-                    frameTimeMilliseconds: averageRenderMilliseconds,
-                    frameCount: measuredFrameCount,
-                    droppedFrames: misses
-                )
+                if publishesRenderStats {
+                    renderStats.update(
+                        fps: measuredFPS,
+                        frameTimeMilliseconds: averageRenderMilliseconds,
+                        frameCount: measuredFrameCount,
+                        droppedFrames: misses
+                    )
+                }
                 timingIntervalCount = 0
                 timingWallElapsed = 0
                 timingRenderElapsed = 0
@@ -349,6 +527,11 @@ struct ProjectMDNativeVisualizerView: UIViewRepresentable {
 
         deinit {
             displayLink?.invalidate()
+            lyricPreparationTask?.cancel()
+            if let address = preparedLyricAddress,
+               let pointer = OpaquePointer(bitPattern: address) {
+                projectmd_native_projectm_destroy_prepared_lyric(pointer)
+            }
             if let renderer {
                 projectmd_native_projectm_destroy(renderer)
             }

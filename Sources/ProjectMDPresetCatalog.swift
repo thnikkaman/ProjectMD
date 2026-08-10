@@ -51,7 +51,13 @@ enum ProjectMDPresetCatalog {
                 fallback: .fractalBloom
             )
         }
-        return focusedChoices + creamOfTheCropChoices()
+        // Keep the live rotation on the small, asset-backed review batch. The
+        // full Cream of the Crop archive contains 9,795 additional presets;
+        // native projectM evaluates their equations, textures, and feedback
+        // passes on every frame, and several of them are too expensive for a
+        // smooth iPhone display cadence. The archive remains bundled and can
+        // still be tested one file at a time through the preset importer.
+        return focusedChoices
     }
 
     private static func creamOfTheCropChoices() -> [ProjectMDPresetChoice] {

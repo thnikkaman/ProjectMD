@@ -24,6 +24,7 @@
 #include "Factory.hpp"
 #include "MilkdropPresetExceptions.hpp"
 #include "PresetFileParser.hpp"
+#include <Renderer/MilkdropText.hpp>
 
 #ifdef MILKDROP_PRESET_DEBUG
 #include <iostream>
@@ -143,7 +144,16 @@ void MilkdropPreset::RenderFrame(const libprojectM::Audio::FrameAudioData& audio
     }
     m_border.Draw(m_perFrameContext);
 
-    // Todo: Song title anim would go here
+    // MilkDrop 2 burns a completed title into the feedback surface at this
+    // exact stage. The next frame's warp and shaders then manipulate the text
+    // as visualization content instead of treating it as a UI overlay.
+    if (renderContext.milkdropText != nullptr &&
+        renderContext.milkdropText->ShouldBurnIntoFeedback())
+    {
+        renderContext.milkdropText->Draw(renderContext.viewportSizeX,
+                                         renderContext.viewportSizeY,
+                                         renderContext.time, 1.0f);
+    }
 
     // y-flip the image for final compositing again
     m_flipTexture.Draw(m_framebuffer.GetColorAttachmentTexture(m_currentFrameBuffer, 0), nullptr, true, false);

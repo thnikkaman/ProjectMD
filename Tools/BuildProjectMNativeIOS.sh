@@ -16,12 +16,11 @@ repo_root="$SRCROOT"
 projectm_root="$repo_root/vendor/projectm/libprojectM-4.1.7"
 build_root="$DERIVED_FILE_DIR/projectm-native"
 generated_root="$build_root/generated"
-object_root="$build_root/objects"
 include_root="$generated_root/include"
 archive="$DERIVED_FILE_DIR/libprojectM-ios.a"
 
 rm -rf "$build_root"
-mkdir -p "$include_root/projectM-4" "$generated_root/milkdrop" "$generated_root/renderer" "$object_root"
+mkdir -p "$include_root/projectM-4" "$generated_root/milkdrop" "$generated_root/renderer"
 
 cat > "$include_root/projectM-4/projectM_export.h" <<'EOF'
 #pragma once
@@ -130,32 +129,38 @@ esac
 # phase, so Xcode's configuration-specific optimization flags are not applied
 # automatically. Keep the vendored renderer optimized in Release builds;
 # projectM performs substantial C/C++ preset evaluation work every frame.
-common_flags="-isysroot $SDKROOT -arch $ARCHS $platform_min_flag $optimization_flags -std=c++17 -include $config -DUSE_GLES -DPROJECTM_STATIC_DEFINE -DGLES_SILENCE_DEPRECATION"
-c_common_flags="-isysroot $SDKROOT -arch $ARCHS $platform_min_flag $optimization_flags -include $config -DUSE_GLES -DPROJECTM_STATIC_DEFINE -DGLES_SILENCE_DEPRECATION"
 includes="-I$include_root -I$generated_root/milkdrop -I$generated_root/renderer -I$projectm_root/src -I$projectm_root/src/api/include -I$projectm_root/src/libprojectM -I$projectm_root/src/libprojectM/MilkdropPreset -I$projectm_root/src/libprojectM/MilkdropPreset/Waveforms -I$projectm_root/src/libprojectM/Renderer -I$projectm_root/src/libprojectM/Audio -I$projectm_root/vendor -I$projectm_root/vendor/hlslparser/src -I$projectm_root/vendor/SOIL2 -I$projectm_root/vendor/projectm-eval -I$projectm_root/vendor/projectm-eval/projectm-eval -I$projectm_root/vendor/projectm-eval/projectm-eval/api"
 
-objects=""
-compile_cpp() {
+archives=""
+for arch in $ARCHS; do
+    object_root="$build_root/objects/$arch"
+    archive_arch="$build_root/libprojectM-$arch.a"
+    mkdir -p "$object_root"
+
+    common_flags="-isysroot $SDKROOT -arch $arch $platform_min_flag $optimization_flags -std=c++17 -include $config -DUSE_GLES -DPROJECTM_STATIC_DEFINE -DGLES_SILENCE_DEPRECATION"
+    c_common_flags="-isysroot $SDKROOT -arch $arch $platform_min_flag $optimization_flags -include $config -DUSE_GLES -DPROJECTM_STATIC_DEFINE -DGLES_SILENCE_DEPRECATION"
+
+    compile_cpp() {
     source="$1"
     base=$(printf '%s' "$source" | sed "s|$projectm_root/||; s|[^A-Za-z0-9]|_|g")
     object="$object_root/${base}.o"
     xcrun clang++ $common_flags $includes -c "$source" -o "$object"
-    objects="$objects $object"
-}
-compile_c() {
+    }
+    compile_c() {
     source="$1"
     base=$(printf '%s' "$source" | sed "s|$projectm_root/||; s|[^A-Za-z0-9]|_|g")
     object="$object_root/${base}.o"
     xcrun clang $c_common_flags -x c $includes -c "$source" -o "$object"
-    objects="$objects $object"
-}
+    }
 
-compile_cpp "$generated_root/milkdrop/MilkdropStaticShaders.cpp"
-find "$projectm_root/vendor/hlslparser/src" -type f -name '*.cpp' -print | sort | while IFS= read -r source; do compile_cpp "$source"; done
-find "$projectm_root/src/libprojectM" -type f -name '*.cpp' -print | sort | while IFS= read -r source; do compile_cpp "$source"; done
-find "$projectm_root/vendor/SOIL2" -maxdepth 1 -type f -name '*.c' -print | sort | while IFS= read -r source; do compile_c "$source"; done
+    compile_cpp "$generated_root/milkdrop/MilkdropStaticShaders.cpp"
+    find "$projectm_root/vendor/hlslparser/src" -type f -name '*.cpp' -print | sort | while IFS= read -r source; do compile_cpp "$source"; done
+    find "$projectm_root/src/libprojectM" -type f -name '*.cpp' -print | sort | while IFS= read -r source; do compile_cpp "$source"; done
+    find "$projectm_root/vendor/SOIL2" -maxdepth 1 -type f -name '*.c' -print | sort | while IFS= read -r source; do compile_c "$source"; done
 
-# The functions above run in subshells when fed by a pipeline, so collect the
-# objects directly for archiving rather than relying on the local accumulator.
-find "$object_root" -type f -name '*.o' -print | sort > "$build_root/object-list"
-xargs /usr/bin/ar -rcs "$archive" < "$build_root/object-list"
+    find "$object_root" -type f -name '*.o' -print | sort > "$build_root/object-list-$arch"
+    xargs /usr/bin/ar -rcs "$archive_arch" < "$build_root/object-list-$arch"
+    archives="$archives $archive_arch"
+done
+
+xcrun lipo -create $archives -output "$archive"

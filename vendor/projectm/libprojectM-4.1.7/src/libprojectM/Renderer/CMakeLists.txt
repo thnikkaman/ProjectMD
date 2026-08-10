@@ -40,6 +40,8 @@ add_library(Renderer OBJECT
         IdleTextures.hpp
         MilkdropNoise.cpp
         MilkdropNoise.hpp
+        MilkdropText.cpp
+        MilkdropText.hpp
         PresetTransition.cpp
         PresetTransition.hpp
         RenderContext.hpp

@@ -27,6 +27,7 @@
 #include <Audio/PCM.hpp>
 
 #include <memory>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,7 @@ class PresetTransition;
 class Renderer;
 class TextureManager;
 class TransitionShaderManager;
+class MilkdropText;
 } // namespace Renderer
 
 class Preset;
@@ -105,6 +107,12 @@ public:
     void RenderFrame();
 
     void SetTargetFramebuffer(unsigned int framebuffer);
+
+    void SetLyricTexture(const uint8_t* rgbaPixels, int width, int height);
+
+    void SetLyricProgress(float progress);
+
+    void ClearLyricTexture();
 
     void SetBeatSensitivity(float sensitivity);
 
@@ -218,10 +226,12 @@ private:
     std::unique_ptr<Renderer::TransitionShaderManager> m_transitionShaderManager; //!< The transition shader manager.
     std::unique_ptr<Renderer::CopyTexture> m_textureCopier;                       //!< Class that copies textures 1:1 to another texture or framebuffer.
     std::unique_ptr<Renderer::Framebuffer> m_outputFramebuffer;                   //!< Complete-frame offscreen composite before presentation.
+    std::unique_ptr<Renderer::MilkdropText> m_milkdropText;                       //!< Original MilkDrop title mesh and feedback injector.
     std::unique_ptr<Preset> m_activePreset;                                       //!< Currently loaded preset.
     std::unique_ptr<Preset> m_transitioningPreset;                                //!< Destination preset when smooth preset switching.
     std::unique_ptr<Renderer::PresetTransition> m_transition;                     //!< Transition effect used for blending.
     bool m_holdOutgoingFrame{false};                                               //!< Keeps the outgoing preset visible for the first transition frame.
+    bool m_transitionFirstCompositePending{false};                                 //!< Records the first composite without synchronously polling GLES errors.
     std::unique_ptr<TimeKeeper> m_timeKeeper;                                     //!< Keeps the different timers used to render and switch presets.
 };
 

@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 typedef struct ProjectMDNativeProjectM ProjectMDNativeProjectM;
+typedef struct ProjectMDPreparedLyric ProjectMDPreparedLyric;
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,11 @@ bool projectmd_native_projectm_load_preset_data(ProjectMDNativeProjectM *rendere
 void projectmd_native_projectm_add_stereo_pcm(ProjectMDNativeProjectM *renderer, const float *samples, size_t frame_count);
 void projectmd_native_projectm_render(ProjectMDNativeProjectM *renderer);
 void projectmd_native_projectm_set_target_framebuffer(ProjectMDNativeProjectM *renderer, unsigned int framebuffer);
+ProjectMDPreparedLyric *projectmd_native_projectm_prepare_lyric(const char *utf8_text);
+bool projectmd_native_projectm_apply_prepared_lyric(ProjectMDNativeProjectM *renderer, const ProjectMDPreparedLyric *prepared);
+void projectmd_native_projectm_destroy_prepared_lyric(ProjectMDPreparedLyric *prepared);
+void projectmd_native_projectm_set_lyric_progress(ProjectMDNativeProjectM *renderer, float progress);
+void projectmd_native_projectm_clear_lyric(ProjectMDNativeProjectM *renderer);
 
 #ifdef __cplusplus
 }

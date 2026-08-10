@@ -72,6 +72,10 @@ final class ProjectMDAppModel: ObservableObject {
         playbackController.progress
     }
 
+    var playbackElapsed: TimeInterval? {
+        playbackController.elapsed
+    }
+
     init(
         playbackController: PlaybackController? = nil,
         visualizerController: VisualizerController? = nil,
@@ -357,6 +361,7 @@ enum RendererState: String {
 protocol PlaybackController {
     var state: PlaybackState { get }
     var progress: Double? { get }
+    var elapsed: TimeInterval? { get }
     var onPlaybackEnded: (() -> Void)? { get set }
     func start(frequency: Double, sweep: Bool, fileURL: URL?, loopFile: Bool)
     func pause()
@@ -372,6 +377,11 @@ final class AppOwnedPlaybackController: NSObject, PlaybackController {
     private(set) var state = PlaybackState.stopped
     var progress: Double? {
         fileStartTime == nil ? nil : currentFileProgress()
+    }
+    var elapsed: TimeInterval? {
+        guard let fileStartTime else { return nil }
+        let now = pauseStartTime ?? ProcessInfo.processInfo.systemUptime
+        return max(now - fileStartTime - accumulatedPause, 0)
     }
     var onPlaybackEnded: (() -> Void)?
     private var sourceNode: AVAudioSourceNode?
@@ -849,7 +859,38 @@ private struct FullscreenControlButton: View {
     }
 }
 
+private struct ProjectMDPlaybackControl: View {
+    @ObservedObject var model: ProjectMDAppModel
+
+    var body: some View {
+        Button {
+            if model.playbackState == .playing {
+                model.pauseProofOfConcept()
+            } else if model.playbackState == .paused {
+                model.resumeProofOfConcept()
+            }
+        } label: {
+            Label(
+                model.playbackState == .playing ? "Pause" : "Play",
+                systemImage: model.playbackState == .playing ? "pause.fill" : "play.fill"
+            )
+            .font(.headline.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.black.opacity(0.72), in: Capsule())
+            .overlay { Capsule().stroke(Color.black, lineWidth: 3) }
+            .shadow(color: .black.opacity(0.85), radius: 3, x: 0, y: 2)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.playbackState != .playing && model.playbackState != .paused)
+        .opacity(model.playbackState == .playing || model.playbackState == .paused ? 1 : 0.5)
+        .accessibilityLabel(model.playbackState == .playing ? "Pause audio" : "Resume audio")
+    }
+}
+
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     private enum ImporterRoute {
         case audio
         case preset
@@ -870,9 +911,11 @@ struct ContentView: View {
     @State private var loopSelectedFile = false
     @State private var isVisualizerFullscreen = false
     @State private var fullscreenControlsVisible = false
+    @State private var nativeVisualizerActive = false
     @State private var lowPerformanceSince: Date?
     @State private var performanceGuardPresetID: String?
-    @AppStorage("projectmd.fullscreenLyricsEnabled") private var fullscreenLyricsEnabled = false
+    @StateObject private var fullscreenLyricsFeed = ProjectMDLyricsFeed()
+    @AppStorage("projectmd.fullscreenLyricsEnabled") private var fullscreenLyricsEnabled = true
     @AppStorage("projectmd.selectedPreset") private var selectedPresetRawValue = "projectmd.fractal-bloom"
     @AppStorage("projectmd.importedPresetPath") private var importedPresetStoredPath = ""
     @AppStorage("projectmd.importedTexturePath") private var importedTextureStoredPath = ""
@@ -1079,6 +1122,64 @@ struct ContentView: View {
         importedPresetName = sourceURL.lastPathComponent
     }
 
+    @ViewBuilder
+    private var fullscreenControlsOverlay: some View {
+        ZStack {
+            VStack {
+                HStack {
+                    ProjectMDPlaybackControl(model: model)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    Spacer()
+                    FullscreenControlButton(
+                        title: fullscreenLyricsEnabled ? "Lyrics On" : "Lyrics Off",
+                        systemImage: "text.quote"
+                    ) {
+                        fullscreenLyricsEnabled.toggle()
+                        model.diagnostics.record(event: "renderer.fullscreen.lyrics.toggle", fields: [
+                            "enabled": fullscreenLyricsEnabled ? "true" : "false"
+                        ])
+                    }
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    Spacer()
+                    FullscreenControlButton(
+                        title: shufflePresets ? "Shuffle On" : "Shuffle Off",
+                        systemImage: "shuffle"
+                    ) {
+                        shufflePresets.toggle()
+                        model.diagnostics.record(event: "renderer.shuffle.toggle", fields: [
+                            "enabled": shufflePresets ? "true" : "false",
+                            "surface": "fullscreen"
+                        ])
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    Spacer()
+                    FullscreenControlButton(
+                        title: selectedPresetIsFavorite ? "Favorited" : "Favorite",
+                        systemImage: selectedPresetIsFavorite ? "star.fill" : "star"
+                    ) {
+                        toggleSelectedPresetFavorite()
+                    }
+                    .disabled(importedPreset != nil)
+                    .opacity(importedPreset == nil ? 1 : 0.5)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+                Spacer()
+                HStack {
+                    Spacer()
+                    FullscreenControlButton(title: "Banish", systemImage: "nosign") {
+                        banishSelectedPreset()
+                    }
+                    .disabled(importedPreset != nil || rotationChoices.count <= 1)
+                    .opacity(importedPreset == nil && rotationChoices.count > 1 ? 1 : 0.5)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 30)
+        }
+        .animation(.easeOut(duration: 0.22), value: fullscreenControlsVisible)
+    }
+
     var body: some View {
         ScrollView(.vertical) {
             VStack(spacing: 12) {
@@ -1092,6 +1193,7 @@ struct ContentView: View {
                     textureURL: activePresetTextureURL,
                     frameRate: frameRate
                 )
+                    .equatable()
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .contentShape(Rectangle())
@@ -1101,10 +1203,12 @@ struct ContentView: View {
                     .accessibilityLabel("Visualization")
                     .accessibilityHint("Tap to fill the screen")
 
-                ProjectMDLiveRendererOverlay(
-                    renderStats: renderStats,
-                    levelProvider: model.pcmAdapter
-                )
+                if !isVisualizerFullscreen {
+                    ProjectMDLiveRendererOverlay(
+                        renderStats: renderStats,
+                        levelProvider: model.pcmAdapter
+                    )
+                }
 
             }
             .accessibilityIdentifier("projectmd.visualizerWithDiagnostics")
@@ -1113,15 +1217,26 @@ struct ContentView: View {
                     Color.black
                         .ignoresSafeArea()
 
+                    ProjectMDLyricsFeedHost(
+                        model: model,
+                        feed: fullscreenLyricsFeed,
+                        enabled: fullscreenLyricsEnabled,
+                        fileURL: selectedAudioURL
+                    )
+
                     ProjectMDNativeVisualizerView(
-                        isActive: true,
+                        isActive: nativeVisualizerActive,
                         levelProvider: model.pcmAdapter,
                         diagnostics: model.diagnostics,
                         renderStats: renderStats,
                         preset: activePreset,
                         textureURL: activePresetTextureURL,
-                        frameRate: frameRate
+                        frameRate: frameRate,
+                        publishesRenderStats: false,
+                        lyricsEnabled: fullscreenLyricsEnabled,
+                        lyricsFeed: fullscreenLyricsFeed
                     )
+                    .equatable()
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -1148,45 +1263,7 @@ struct ContentView: View {
                     )
                     .overlay {
                         if fullscreenControlsVisible {
-                            ZStack {
-                                VStack {
-                                    HStack {
-                                        FullscreenControlButton(
-                                            title: fullscreenLyricsEnabled ? "Lyrics On" : "Lyrics Off",
-                                            systemImage: fullscreenLyricsEnabled ? "text.quote" : "text.quote"
-                                        ) {
-                                            fullscreenLyricsEnabled.toggle()
-                                            model.diagnostics.record(event: "renderer.fullscreen.lyrics.toggle", fields: [
-                                                "enabled": fullscreenLyricsEnabled ? "true" : "false"
-                                            ])
-                                        }
-                                        .transition(.move(edge: .leading).combined(with: .opacity))
-                                        Spacer()
-                                        FullscreenControlButton(
-                                            title: selectedPresetIsFavorite ? "Favorited" : "Favorite",
-                                            systemImage: selectedPresetIsFavorite ? "star.fill" : "star"
-                                        ) {
-                                            toggleSelectedPresetFavorite()
-                                        }
-                                        .disabled(importedPreset != nil)
-                                        .opacity(importedPreset == nil ? 1 : 0.5)
-                                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                                    }
-                                    Spacer()
-                                    HStack {
-                                        Spacer()
-                                        FullscreenControlButton(title: "Banish", systemImage: "nosign") {
-                                            banishSelectedPreset()
-                                        }
-                                        .disabled(importedPreset != nil || rotationChoices.count <= 1)
-                                        .opacity(importedPreset == nil && rotationChoices.count > 1 ? 1 : 0.5)
-                                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                                    }
-                                }
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 30)
-                            }
-                            .animation(.easeOut(duration: 0.22), value: fullscreenControlsVisible)
+                            fullscreenControlsOverlay
                         }
                     }
                     .accessibilityLabel("Fullscreen visualization")
@@ -1530,9 +1607,14 @@ struct ContentView: View {
         }
         .onAppear {
             ProjectMDOrientationPolicy.setFullscreen(isVisualizerFullscreen)
+            nativeVisualizerActive = isVisualizerFullscreen && scenePhase == .active
         }
         .onChange(of: isVisualizerFullscreen) { _, isFullscreen in
             ProjectMDOrientationPolicy.setFullscreen(isFullscreen)
+            nativeVisualizerActive = isFullscreen && scenePhase == .active
+        }
+        .onChange(of: scenePhase) { _, phase in
+            nativeVisualizerActive = isVisualizerFullscreen && phase == .active
         }
     }
 

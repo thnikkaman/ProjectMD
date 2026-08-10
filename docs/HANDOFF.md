@@ -4,11 +4,13 @@
 
 - A single tap in fullscreen reveals animated edge-origin controls; double tap still returns to the regular page.
 - Repeated single taps now toggle those controls in and out, with each group returning toward the edge it entered from.
-- Lyrics is a persisted placeholder toggle for the upcoming lyrics implementation. Favorite persists the active preset in the existing favorite pool used by shuffle/auto-cycle. Banish persists a preset exclusion and prevents the catalog from becoming empty.
+- Lyrics is a persisted toggle backed by the native projectM lyric renderer; selected local audio uses asynchronous
+  LRCLIB lookup for synced or timed plain lyrics. Favorite persists the active preset in the existing favorite pool
+  used by shuffle/auto-cycle. Banish persists a preset exclusion and prevents the catalog from becoming empty.
 - Controls use bold white labels, black outlines, and edge-specific slide transitions for contrast over the visualization.
 - Exact continuation point: manually test single tap, control animation, Lyrics On/Off, Favorite/Favorited, Banish, fullscreen swipe navigation, double-tap exit, and persistence after relaunch. Do not launch automatically.
 
-Last updated: 2026-08-03
+Last updated: 2026-08-08
 
 ## Current state
 
@@ -2664,3 +2666,106 @@ xcrun devicectl list devices
 
 - Banish exclusions are stored in the `projectmd.banishedPresetIDs` AppStorage/UserDefaults value, keyed by each catalog preset's stable ID. Manual and automatic banishment therefore survive relaunch and in-place updates and remain excluded from Next, Shuffle, and Auto-cycle.
 - Clearing app data or uninstalling ProjectMD removes the stored exclusions. Imported one-off presets remain outside the automatic catalog banish guard because they are not part of the rotation catalog.
+
+## Thermal/performance continuation — 2026-08-08
+
+- ProjectMD build 36 was signed and installed in place on SaiyanDenawa; Resonance build 271 was subsequently installed
+  in place; the device was not launched by Codex.
+- Resonance device evidence shows fullscreen projectM rendering at 1206×2622 can fall to roughly 14–29 FPS on heavy
+  presets and trigger repeated 1.0↔0.75 drawable-scale changes. Treat fullscreen rendering as the current thermal
+  hotspot until a physical Energy Log disproves it.
+- Resonance now gates its shared PCM staging buffer to native renderer lifetime; ProjectMD's standalone renderer
+  still owns its own display loop and audio path.
+- Next continuation point: add privacy-safe renderer lifecycle diagnostics, confirm display-link teardown after
+  fullscreen dismissal, then compare a fixed light/heavy preset workload before and after one rendering optimization.
+
+## Standalone Resonance-parity hitch repair — 2026-08-08
+
+- The standalone app now carries the Resonance projectM visualizer additions: native MilkDrop lyric text prepared
+  off the GL draw path, LRCLIB synced/plain lyric lookup for selected local audio, fullscreen Play/Pause, Lyrics,
+  Shuffle, Favorite, and Banish controls, persistent renderer lifetime across banish/transition changes, and a fixed
+  half-resolution native drawable for the shared main-run-loop budget.
+- The exact Resonance hitch repairs from commits `348a5d6` and `d066f67` are now applied to ProjectMD. The native GL
+  view is `Equatable`, so unrelated SwiftUI updates do not re-enter `updateUIView`; the current drawable framebuffer
+  is reacquired inside every draw callback because GLKView can recreate it during SwiftUI hierarchy updates; all
+  remaining per-frame viewport/VAO/blend/scissor/GL-error probes and transition-frame telemetry were removed;
+  fullscreen renderer-stat publications no longer invalidate SwiftUI; the hidden embedded renderer overlay is removed
+  during fullscreen; and unchanged texture search paths are not reset.
+- The standalone lyrics feed now lives inside the fullscreen renderer, receives its enabled state before display-link
+  startup, loads selected security-scoped audio URLs in the feed task, and uses all available AVAsset metadata with
+  identifier fallbacks so LRCLIB can match the same local song metadata used by the player.
+- `Tools/RendererChecks.sh`, `git diff --check`, and an unsigned Debug simulator build passed after the hitch repair.
+  The signed arm64 Release build used the registered standalone bundle override
+  `com.briangarcia.ProjectMD.saiyandenwa`, development team `98CWMFS26R`, and build `40`; strict deep code-signature
+  verification passed. It installed in place on SaiyanDenawa and `devicectl` verified version `0.2.0`, build `40`.
+  The physical app was not launched by Codex. The user reported that build 40 still hitched, so build 40 is not an
+  accepted runtime fix.
+- Build/install warnings remain the existing empty supported-platforms scheme warning, deprecated OpenGLES/GLKView
+  APIs retained by the native renderer, vendored hlslparser/documentation warnings, duplicate `-lc++`, and the
+  harmless AppIntents metadata-skip warning. The new lyrics metadata path no longer emits AVFoundation deprecation
+  warnings.
+- Build 41 reapplies the final Resonance draw-loop behavior: it reacquires the current GLKView drawable framebuffer
+  inside every draw callback because SwiftUI can recreate that framebuffer without changing its size, removes the
+  remaining transition-frame diagnostic writes, disables the hidden embedded renderer overlay during fullscreen, and
+  keeps renderer activation tied to the active scene phase. The standalone lyrics host now resides inside the
+  fullscreen surface, receives lyric state before display-link startup, retains access to security-scoped imported
+  files during metadata/lyrics lookup, and searches all available AVAsset metadata with identifier fallbacks.
+- Build 41 passed `Tools/RendererChecks.sh`, `git diff --check`, unsigned Debug simulator compilation, signed arm64
+  Release compilation, strict deep code-signature verification, and in-place installation on SaiyanDenawa.
+  `devicectl` verified `com.briangarcia.ProjectMD.saiyandenwa`, version `0.2.0`, build `41`; Resonance remained
+  installed at version `2.1`, build `287`. The physical app was not launched by Codex. Known warnings remain the
+  empty supported-platforms scheme warning, deprecated OpenGLES/GLKView APIs, vendored documentation warnings,
+  duplicate `-lc++`, and harmless AppIntents metadata-skip warning.
+- Exact continuation point: manually launch standalone ProjectMD build 41 and select the same local audio file whose
+  lyrics appeared in Resonance. Enter fullscreen, leave Lyrics On, wait for the lookup to complete, and verify lyric
+  text appears over the visualization while paused and playing. Then test the prior hitch workload for several
+  minutes: tap once/twice to show and hide controls, tap Play/Pause, Lyrics, Favorite, and Banish, swipe between
+  presets, use Next/Previous, and allow a transition. Retrieve the fresh credential-free diagnostics log afterward
+  if the hitch remains; do not uninstall first.
+
+## Native preset workload reduction — 2026-08-08
+
+- Build 41's diagnostics file was stale pre-build-40 data, so it did not provide
+  fresh runtime evidence for the installed binary. It did, however, show the
+  native renderer reaching approximately 5–20 FPS on several heavy presets.
+- Source history identified the direct workload expansion: commit `1196918`
+  changed the standalone live rotation from the ten focused MilkDrop3 fixtures
+  to all 9,806 bundled Cream of the Crop presets. Native projectM evaluates
+  those presets on the phone; this is materially different from the earlier
+  smooth Metal subset and from the focused native baseline.
+- The live catalog now returns only the focused fixtures again. The Cream of the
+  Crop files remain bundled and individually importable, so this change reduces
+  the default render workload without removing compatibility or test access.
+- The next build must be tested on SaiyanDenawa with a fresh diagnostics log.
+  Verify startup, fullscreen controls, lyrics, pause/play, favorite, banish,
+  and several focused-preset transitions. If the focused native workload still
+  hitches, the next decision is to restore the pre-native Metal renderer as the
+  standalone default rather than adding more GL instrumentation.
+
+## Build 42 focused native workload — 2026-08-08
+
+- Build 42 changes only the live preset catalog selection: normal rotation now
+  returns the ten focused MilkDrop3 fixtures. The 9,795 additional Cream of the
+  Crop presets remain bundled and individually importable, but are no longer
+  reachable through ordinary Previous/Next, Shuffle, or auto-cycle rotation.
+- `git diff --check` and `Tools/RendererChecks.sh` passed. This checkout does
+  not contain `Tools/RegressionChecks.sh`; attempting that path was a harness
+  error, not an application failure. The unsigned Debug simulator build passed
+  for the configured iPhone 17 Pro simulator.
+- The signed arm64 Release build used bundle override
+  `com.briangarcia.ProjectMD.saiyandenwa`, development team `98CWMFS26R`, and
+  build `42`; strict deep code-signature verification passed. It installed in
+  place on SaiyanDenawa, and a successful retry of `devicectl device info apps`
+  verified ProjectMD version `0.2.0`, build `42`, alongside Resonance `2.1`,
+  build `287`. The first inventory query timed out while establishing the
+  device tunnel and was retried successfully. The physical app was not
+  launched by Codex.
+- Known warnings remain the empty supported-platforms scheme warning,
+  deprecated OpenGLES/GLKView APIs, vendored documentation warnings,
+  duplicate `-lc++`, and harmless AppIntents metadata skipping.
+- Exact continuation point: manually launch build 42 and verify the live
+  position is the ten-entry focused catalog, then test the previous build-41
+  hitch workload with a fresh diagnostics log: enter fullscreen, show/hide
+  controls, tap Play/Pause, Lyrics, Favorite, and Banish, swipe between
+  focused presets, use Next/Previous, and allow a transition. If this still
+  hitches, restore the pre-native Metal renderer as the standalone default.

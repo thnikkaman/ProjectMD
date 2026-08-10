@@ -33,25 +33,13 @@
 
 #include <Renderer/CopyTexture.hpp>
 #include <Renderer/Framebuffer.hpp>
+#include <Renderer/MilkdropText.hpp>
 #include <Renderer/PresetTransition.hpp>
 #include <Renderer/TextureManager.hpp>
 #include <Renderer/TransitionShaderManager.hpp>
 
+
 namespace libprojectM {
-
-#ifdef USE_GLES
-static auto ClearOpenGLErrors() -> GLenum
-{
-    GLenum lastError = GL_NO_ERROR;
-    GLenum error = GL_NO_ERROR;
-    while ((error = glGetError()) != GL_NO_ERROR)
-    {
-        lastError = error;
-    }
-    return lastError;
-}
-
-#endif
 
 ProjectM::ProjectM()
     : m_presetFactoryManager(std::make_unique<PresetFactoryManager>())
@@ -166,7 +154,15 @@ void ProjectM::RenderFrame()
     }
 
     auto renderContext = GetRenderContext();
+    if (m_holdOutgoingFrame && m_milkdropText->ShouldBurnIntoFeedback())
+    {
+        // The destination preset is intentionally not rendered on the held
+        // outgoing frame. Defer the one-time burn until both presets render,
+        // so the lyric survives either side of the transition.
+        renderContext.milkdropText = nullptr;
+    }
 
+    bool renderActivePreset = true;
     if (m_transition != nullptr && m_transitioningPreset != nullptr)
     {
         if (m_transition->IsDone())
@@ -174,16 +170,26 @@ void ProjectM::RenderFrame()
             m_activePreset = std::move(m_transitioningPreset);
             m_transitioningPreset.reset();
             m_transition.reset();
+            m_transitionFirstCompositePending = false;
         }
         else if (!m_holdOutgoingFrame)
         {
+            // The active preset is the outgoing side of a soft transition.
+            // Its output texture already contains a complete frame, so keep
+            // that frame stable while only the incoming preset evolves. This
+            // preserves the transition shader and avoids rendering two full
+            // MilkDrop presets for every displayed transition frame.
             m_transitioningPreset->RenderFrame(audioData, renderContext);
+            renderActivePreset = false;
         }
     }
 
 
     // ToDo: Call the to-be-implemented render method in Renderer
-    m_activePreset->RenderFrame(audioData, renderContext);
+    if (renderActivePreset)
+    {
+        m_activePreset->RenderFrame(audioData, renderContext);
+    }
 
     // Compose the complete frame away from the GLKView drawable. On iOS the
     // drawable is a tile-based presentation surface; drawing a transition
@@ -216,27 +222,14 @@ void ProjectM::RenderFrame()
 #ifdef USE_GLES
         else
         {
-        // A newly loaded preset can leave one of its first internal GLES
-        // passes with an incomplete framebuffer on iOS. Do not expose the
-        // resulting partial/slanted composite. The new preset has already
-        // rendered into its own output texture, so use that clean texture for
-        // this frame and let the transition resume on the next frame.
-        const auto renderError = ClearOpenGLErrors();
-        if (renderError != GL_NO_ERROR)
+        // The output framebuffer is explicitly bound above. The prior check
+        // read stale errors left by the incoming preset before the compositor
+        // ran, then forced synchronous GPU/CPU round trips. Draw directly and
+        // retain only an asynchronous first-composite boundary.
+        m_transition->Draw(*m_activePreset, *m_transitioningPreset, renderContext, audioData);
+        if (m_transitionFirstCompositePending)
         {
-            // A failed transition composite must preserve the outgoing image.
-            // Copying the incoming texture here is the visible one-frame flash
-            // reported on the phone.
-            m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
-        }
-        else
-        {
-            m_transition->Draw(*m_activePreset, *m_transitioningPreset, renderContext, audioData);
-            const auto transitionError = ClearOpenGLErrors();
-            if (transitionError != GL_NO_ERROR)
-            {
-                m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
-            }
+            m_transitionFirstCompositePending = false;
         }
         }
 #else
@@ -251,6 +244,23 @@ void ProjectM::RenderFrame()
         m_textureCopier->Draw(m_activePreset->OutputTexture(), false, false);
     }
 
+    // During the active title animation, MilkDrop 2 drew the text mesh after
+    // the final composite so it stayed legible. Completion is handled inside
+    // MilkdropPreset above, where the same mesh is burned into feedback.
+    if (m_milkdropText->IsVisible())
+    {
+        m_outputFramebuffer->Bind(0);
+        glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
+#ifdef USE_GLES
+        drawBuffer = GL_COLOR_ATTACHMENT0;
+        glDrawBuffers(1, &drawBuffer);
+#endif
+        m_milkdropText->Draw(renderContext.viewportSizeX,
+                             renderContext.viewportSizeY,
+                             renderContext.time,
+                             m_milkdropText->Progress());
+    }
+
     // Make exactly one complete-frame copy into the presentation drawable.
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_targetFramebuffer);
     glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
@@ -260,6 +270,12 @@ void ProjectM::RenderFrame()
 #endif
     m_textureCopier->Draw(m_outputFramebuffer->GetColorAttachmentTexture(0, 0), false, false);
 
+    if (renderContext.milkdropText != nullptr &&
+        m_milkdropText->ShouldBurnIntoFeedback())
+    {
+        m_milkdropText->MarkBurned();
+    }
+
     m_frameCount++;
     m_previousFrameVolume = audioData.vol;
 }
@@ -267,6 +283,21 @@ void ProjectM::RenderFrame()
 void ProjectM::SetTargetFramebuffer(unsigned int framebuffer)
 {
     m_targetFramebuffer = framebuffer;
+}
+
+void ProjectM::SetLyricTexture(const uint8_t* rgbaPixels, int width, int height)
+{
+    m_milkdropText->SetTexture(rgbaPixels, width, height);
+}
+
+void ProjectM::SetLyricProgress(float progress)
+{
+    m_milkdropText->SetProgress(progress);
+}
+
+void ProjectM::ClearLyricTexture()
+{
+    m_milkdropText->Clear();
 }
 
 void ProjectM::Initialize()
@@ -288,6 +319,7 @@ void ProjectM::Initialize()
     m_textureCopier = std::make_unique<Renderer::CopyTexture>();
     m_outputFramebuffer = std::make_unique<Renderer::Framebuffer>();
     m_outputFramebuffer->CreateColorAttachment(0, 0);
+    m_milkdropText = std::make_unique<Renderer::MilkdropText>();
 
     m_presetFactoryManager->initialize();
 
@@ -339,6 +371,7 @@ void ProjectM::StartPresetTransition(std::unique_ptr<Preset>&& preset, bool hard
     {
         m_activePreset = std::move(preset);
         m_timeKeeper->StartPreset();
+        m_transitionFirstCompositePending = false;
     }
     else
     {
@@ -346,6 +379,7 @@ void ProjectM::StartPresetTransition(std::unique_ptr<Preset>&& preset, bool hard
         m_timeKeeper->StartSmoothing();
         m_transition = std::make_unique<Renderer::PresetTransition>(m_transitionShaderManager->RandomTransition(), m_softCutDuration);
         m_holdOutgoingFrame = true;
+        m_transitionFirstCompositePending = true;
     }
 }
 
@@ -533,6 +567,7 @@ auto ProjectM::GetRenderContext() -> Renderer::RenderContext
     ctx.perPixelMeshX = static_cast<int>(m_meshX);
     ctx.perPixelMeshY = static_cast<int>(m_meshY);
     ctx.textureManager = m_textureManager.get();
+    ctx.milkdropText = m_milkdropText.get();
 
     return ctx;
 }

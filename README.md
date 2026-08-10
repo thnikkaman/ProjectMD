@@ -21,8 +21,11 @@ isolation, not an accepted architecture.
 The repository now contains a buildable SwiftUI iOS shell, the vendored
 projectM 4.1.7 OpenGL ES renderer built as an app-local static archive, and a
 native GLKView hosting surface. The old translated Metal shader source has
-been removed from the target. Native runtime and physical-device acceptance
-remain outstanding. See
+been removed from the target. The standalone validation branch also includes
+the native MilkDrop lyric renderer, asynchronous LRCLIB lyric lookup for
+selected local audio, and the fullscreen control surface used to isolate
+Resonance's projectM behavior. Physical-device runtime acceptance remains a
+manual step. See
 [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
 [docs/HANDOFF.md](docs/HANDOFF.md) for the authoritative continuation point.
 
@@ -61,12 +64,15 @@ the PCM levels clear, and the completion is recorded diagnostically.
 Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
-The renderer bundles the projectM preset catalog. The picker presents the
-focused MilkDrop3 fixtures followed by the full bundled human-made catalog
-(9,806 `.milk` files) through the same Previous/Next, favorites, shuffle, and
-optional auto-cycle controls. Catalog entries are discovered without parsing
-their contents at launch; only the active preset is parsed and cached. It
-presents curated
+The renderer bundles the projectM preset catalog. The live picker presents the
+focused MilkDrop3 fixtures through the Previous/Next, favorites, shuffle, and
+optional auto-cycle controls. The full bundled human-made catalog remains
+available as individual `.milk` imports, but is intentionally excluded from
+live rotation because native projectM evaluates each preset's equations,
+textures, and feedback passes on every frame; the full catalog can therefore
+make an iPhone renderer hitch or run at a low frame rate. Catalog entries are
+discovered without parsing their contents at launch; only the active preset is
+parsed and cached. It presents curated
 built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—plus
 incremental feature fixtures, beginning with Offset Wave and the restored
 100 Square projectM parser test. It now also includes Fractal Bloom, a
@@ -87,6 +93,11 @@ Renderer diagnostics expose measured FPS, CPU encode time, frame count, and
 cumulative drops in a compact overlay on the visualizer.
 Long gaps caused by scrolling the visualizer off-screen are excluded from the
 dropped-frame count.
+The native GL view reacquires the current drawable framebuffer at each draw so
+GLKView hierarchy changes cannot leave projectM targeting a stale drawable. It
+is also Equatable at the SwiftUI boundary, preventing unnecessary
+representable updates from competing with control animations and preset
+transitions.
 The current adaptation presets are loaded from bundled `.milk`-style metadata
 through a catalog service with safe fallback values. The loader now accepts
 standard MilkDrop scalar aliases such as `fDecay`, `rot`, `wave_r`, `fWaveScale`,
