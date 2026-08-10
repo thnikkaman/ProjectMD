@@ -2769,3 +2769,22 @@ xcrun devicectl list devices
   controls, tap Play/Pause, Lyrics, Favorite, and Banish, swipe between
   focused presets, use Next/Previous, and allow a transition. If this still
   hitches, restore the pre-native Metal renderer as the standalone default.
+
+## Public GitHub publication — 2026-08-10
+
+- ProjectMD is now public at https://github.com/thnikkaman/ProjectMD. The
+  public default branch is `main`, currently at commit `e0be152`.
+- The current renderer, lyrics, preset-catalog, and documentation changes
+  were committed and pushed to both `main` and
+  `agent/projectmd-renderer-shell-and-preset-catalog`.
+- Local build products, DerivedData directories, diagnostics, logs, and debug
+  screenshots are excluded by `.gitignore` and were not published. A scan of
+  the tracked tree found no credential files, signing files, or authenticated
+  URLs.
+- `git diff --check`, `Tools/RendererChecks.sh`, shell syntax validation, and
+  a clean unsigned Debug build for the generic iOS Simulator destination
+  passed. The build script now produces separate arm64/x86_64 projectM
+  archives and combines them for simulator builds.
+- Exact continuation point: clone the public repository or pull `main` when
+  sharing the source, then continue the manual ProjectMD build-42 runtime
+  checklist above. Do not publish local diagnostics or private music.
