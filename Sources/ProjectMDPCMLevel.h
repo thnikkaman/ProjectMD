@@ -1,8 +1,9 @@
 #ifndef PROJECT_MD_PCM_LEVEL_H
 #define PROJECT_MD_PCM_LEVEL_H
 
+#include <stddef.h>
+
 #include "ProjectMDProjectMBridge.h"
-#include "ProjectMDNativeProjectMBridge.h"
 
 typedef struct ProjectMDPCMLevel ProjectMDPCMLevel;
 
@@ -18,5 +19,23 @@ void projectmd_pcm_level_reset(ProjectMDPCMLevel *store);
 float projectmd_pcm_level_read_bass(const ProjectMDPCMLevel *store);
 float projectmd_pcm_level_read_mid(const ProjectMDPCMLevel *store);
 float projectmd_pcm_level_read_treble(const ProjectMDPCMLevel *store);
+float projectmd_pcm_level_read_bass_att(const ProjectMDPCMLevel *store);
+float projectmd_pcm_level_read_mid_att(const ProjectMDPCMLevel *store);
+float projectmd_pcm_level_read_treble_att(const ProjectMDPCMLevel *store);
+
+// Analysis runs on the renderer/analysis queue, never on the audio tap.
+void projectmd_pcm_level_analyze(ProjectMDPCMLevel *store);
+// Frame-aware variant matching projectM's UpdateFrameAudioData contract.
+// seconds_since_last_frame and frame control the rate-adjusted loudness
+// averages; the compatibility wrapper above uses a 60 Hz default.
+void projectmd_pcm_level_analyze_frame(
+    ProjectMDPCMLevel *store,
+    float seconds_since_last_frame,
+    unsigned int frame
+);
+size_t projectmd_pcm_level_read_waveform(const ProjectMDPCMLevel *store, float *samples, size_t max_sample_count);
+size_t projectmd_pcm_level_read_stereo_waveform(const ProjectMDPCMLevel *store, float *samples, size_t max_sample_count);
+size_t projectmd_pcm_level_read_spectrum(const ProjectMDPCMLevel *store, float *samples, size_t max_sample_count);
+size_t projectmd_pcm_level_read_stereo_spectrum(const ProjectMDPCMLevel *store, float *samples, size_t max_sample_count);
 
 #endif

@@ -1,6 +1,88 @@
 import Foundation
 import simd
 
+private enum ProjectMDMilkdropParsing {
+    private static let numericPrefixExpression = try! NSRegularExpression(
+        pattern: #"^[[:space:]]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"#
+    )
+
+    static func float(_ raw: String?) -> Float? {
+        guard let raw else { return nil }
+        let range = NSRange(raw.startIndex..<raw.endIndex, in: raw)
+        guard let match = numericPrefixExpression.firstMatch(in: raw, range: range),
+              let tokenRange = Range(match.range, in: raw) else {
+            return nil
+        }
+        return Float(String(raw[tokenRange]).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    static func integer(_ raw: String?) -> Int? {
+        guard let value = float(raw) else { return nil }
+        return Int(value)
+    }
+
+    static func codeBlock(_ values: [String: String], prefix: String) -> String {
+        var lines: [String] = []
+        lines.reserveCapacity(16)
+        for index in 1...99_999 {
+            guard let raw = values["\(prefix)\(index)"] else { break }
+            var line = raw
+            if line.first == "`" {
+                line.removeFirst()
+            }
+            lines.append(line)
+        }
+        guard !lines.isEmpty else { return "" }
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
+
+/// Lossless, bounded description of one MilkDrop custom waveform slot.
+struct ProjectMDWaveSlot {
+    let index: Int
+    var enabled: Float = 0
+    var samples: Float = 512
+    var separation: Float = 0
+    var scaling: Float = 1
+    // Matches projectM's CustomWaveform default.  This is distinct from the
+    // global preset wave smoothing default (0.75).
+    var smoothing: Float = 0.5
+    var mode: Float = 0
+    var spectrum: Float = 0
+    var dots: Float = 0
+    var thick: Float = 0
+    var additive: Float = 0
+    var color = SIMD4<Float>(1, 1, 1, 1)
+    var position = SIMD2<Float>(0.5, 0.5)
+    var initSource = ""
+    var perFrameSource = ""
+    var perPointSource = ""
+}
+
+/// Four custom-shape slots are part of the projectM contract. The first two
+/// scalar vectors remain mirrored by legacy Metal uniforms; this slot model
+/// drives the complete CPU geometry path.
+struct ProjectMDShapeSlot {
+    let index: Int
+    // Defaults mirror CustomShape.cpp: a disabled four-sided shape at the
+    // center, with the upstream red-to-green color gradient.
+    var geometry = SIMD4<Float>(0, 4, 0.5, 0.5) // enabled, sides, x, y
+    var color = SIMD4<Float>(1, 0, 0, 1)
+    var color2 = SIMD4<Float>(0, 1, 0, 0)
+    var border = SIMD4<Float>(1, 1, 1, 0)
+    var instances: Float = 1
+    var radius: Float = 0.1
+    var angle: Float = 0
+    var textureAngle: Float = 0
+    var textureZoom: Float = 1
+    var additive: Float = 0
+    var textured: Float = 0
+    var thick: Float = 0
+    var image = ""
+    var initSource = ""
+    var perFrameSource = ""
+}
+
 /// Original, bundled renderer parameters. This is a Metal adaptation fixture,
 /// not a third-party MilkDrop preset or a claim of projectM preset support.
 struct ProjectMDPreset {
@@ -25,14 +107,15 @@ struct ProjectMDPreset {
     var waveScale: Float
     var waveX: Float
     var waveY: Float
-    let waveAdditive: Float
-    let waveDots: Float
-    let waveThick: Float
+    var waveMystery: Float
+    var waveAdditive: Float
+    var waveDots: Float
+    var waveThick: Float
     let waveSpectrum: Float
-    let innerShape: SIMD4<Float>
-    let innerShapeColor: SIMD4<Float>
-    let outerShape: SIMD4<Float>
-    let outerShapeColor: SIMD4<Float>
+    var innerShape: SIMD4<Float>
+    var innerShapeColor: SIMD4<Float>
+    var outerShape: SIMD4<Float>
+    var outerShapeColor: SIMD4<Float>
     var shapeCode: SIMD4<Float>
     var shapeCodeColor: SIMD4<Float>
     var shapeCodeBorder: SIMD4<Float>
@@ -40,30 +123,34 @@ struct ProjectMDPreset {
     var shapeCode1Color: SIMD4<Float>
     var shapeCode1Border: SIMD4<Float>
     let shapeInstances: SIMD4<Float>
-    let darkenCenter: Float
+    var waveCodeSlots: [ProjectMDWaveSlot]
+    var shapeSlots: [ProjectMDShapeSlot]
+    var perFrameInitSources: [String]
+    var darkenCenter: Float
     let motionVectors: Float
     let redBlueStereo: Float
-    let textureWrap: Float
-    let invertColors: Float
-    let solarizeColors: Float
-    let blurFeedback: Float
-    let brightenColors: Float
-    let darkenColors: Float
+    var textureWrap: Float
+    var invertColors: Float
+    var solarizeColors: Float
+    var blurFeedback: Float
+    var brightenColors: Float
+    var darkenColors: Float
     let mirrorFeedback: Float
-    let echoOrientation: Float
-    let waveMode: Float
+    var echoOrientation: Float
+    var waveMode: Float
     let modWaveAlphaByVolume: Float
     let modWaveScaleByVolume: Float
     let modWaveAlphaStart: Float
     let modWaveAlphaEnd: Float
     let modWaveScaleStart: Float
     let modWaveScaleEnd: Float
-    let zoomExponent: Float
+    var zoomExponent: Float
     let waveSmoothing: Float
-    let scaleX: Float
-    let scaleY: Float
+    var scaleX: Float
+    var scaleY: Float
     let warpScale: Float
-    let gammaAdjustment: Float
+    let warpAnimSpeed: Float
+    var gammaAdjustment: Float
     let waveCodeEnabled: Float
     let waveCodeScaling: Float
     let waveCodeSmoothing: Float
@@ -80,7 +167,7 @@ struct ProjectMDPreset {
     let waveCodeAlpha: Float
     let waveCodeX: Float
     let waveCodeY: Float
-    let maximizeWaveColor: Float
+    var maximizeWaveColor: Float
     let waveCodeMode: Float
     let waveCodeSamples: Float
     let waveCode0Separation: Float
@@ -88,11 +175,42 @@ struct ProjectMDPreset {
     let waveCode2Separation: Float
     let compositeMode: Float
     let shaderMode: Float
+    /// Raw projectM shader programs are retained losslessly at the preset
+    /// boundary.  Translation/compilation is a renderer concern; reducing a
+    /// program to a boolean `shaderMode` silently discards the source and made
+    /// it impossible to produce a corpus verdict for arbitrary warp/comp
+    /// bodies.
+    var warpShaderVersion: Int = 0
+    var compositeShaderVersion: Int = 0
+    var warpShaderSource: String = ""
+    var compositeShaderSource: String = ""
     let perPointWarp: Float
     let perPixelWarp: Float
     let styleMode: Float
     var echoAlpha: Float
     var echoZoom: Float
+    var motionVectorX: Float
+    var motionVectorY: Float
+    var motionVectorDX: Float
+    var motionVectorDY: Float
+    var motionVectorLength: Float
+    var motionVectorRed: Float
+    var motionVectorGreen: Float
+    var motionVectorBlue: Float
+    var motionVectorAlpha: Float
+    var meshX: Float
+    var meshY: Float
+    var pixelsX: Float
+    var pixelsY: Float
+    var aspectX: Float
+    var aspectY: Float
+    var blur1Min: Float
+    var blur2Min: Float
+    var blur3Min: Float
+    var blur1Max: Float
+    var blur2Max: Float
+    var blur3Max: Float
+    var blur1EdgeDarken: Float
     let frameEquations: [ProjectMDFrameEquation]
     let waveEquations: [ProjectMDWaveEquation]
     let shapeEquations: [ProjectMDShapeEquation]
@@ -100,6 +218,25 @@ struct ProjectMDPreset {
     let shapePerFrameSources: [String]
     let pixelEquations: [ProjectMDPixelEquation]
     let vertexEquations: [ProjectMDPixelEquation]
+
+    /// The projectM-Eval source assembled from parsed per-frame equations.
+    /// The Swift evaluator remains available for compatibility fields, while
+    /// the vendored evaluator executes this source for reference semantics.
+    var projectMPerFrameSource: String {
+        frameEquations.map(\.source).joined(separator: ";")
+    }
+
+    var projectMPerFrameInitSource: String {
+        perFrameInitSources.joined(separator: ";")
+    }
+
+    /// The vendored projectM-Eval per-pixel program. MilkDrop stores several
+    /// `per_pixel_*` keys, each of which may contain multiple assignments;
+    /// preserve their source order and let the upstream evaluator handle the
+    /// assignment/evaluation semantics.
+    var projectMPerPixelSource: String {
+        pixelEquations.map(\.source).joined(separator: ";")
+    }
 
     var renderFamilyName: String {
         switch styleMode {
@@ -130,6 +267,17 @@ struct ProjectMDPreset {
         }
         if shaderMode > 0.5 { capabilities.append("comp-shader") }
         if perPixelWarp > 0.001 { capabilities.append("pixel-warp") }
+        if motionVectors > 0.5 || motionVectorAlpha > 0.001 {
+            capabilities.append("motion-vectors")
+        }
+        if blurFeedback > 0.001 || [blur1Min, blur1Max, blur2Min, blur2Max,
+                                    blur3Min, blur3Max].contains(where: { abs($0) > 0.001 }) {
+            capabilities.append("blur-chain-approximation")
+        }
+        if innerShape.x > 0.001 || outerShape.x > 0.001 {
+            capabilities.append("frame-borders")
+        }
+        if darkenCenter > 0.001 { capabilities.append("darken-center") }
         return capabilities.joined(separator: " · ")
     }
 
@@ -155,6 +303,7 @@ struct ProjectMDPreset {
         waveScale: Float = 1.0,
         waveX: Float = 0.5,
         waveY: Float = 0.5,
+        waveMystery: Float = 0,
         waveAdditive: Float = 0,
         waveDots: Float = 0,
         waveThick: Float = 0,
@@ -193,6 +342,7 @@ struct ProjectMDPreset {
         scaleX: Float = 1,
         scaleY: Float = 1,
         warpScale: Float = 1,
+        warpAnimSpeed: Float = 1,
         gammaAdjustment: Float = 1,
         waveCodeEnabled: Float = 0,
         waveCodeScaling: Float = 1,
@@ -218,18 +368,47 @@ struct ProjectMDPreset {
         waveCode2Separation: Float = 0,
         compositeMode: Float = 0,
         shaderMode: Float = 0,
+        warpShaderVersion: Int = 0,
+        compositeShaderVersion: Int = 0,
+        warpShaderSource: String = "",
+        compositeShaderSource: String = "",
         perPointWarp: Float = 0,
         perPixelWarp: Float = 0,
         styleMode: Float = 0,
         echoAlpha: Float = 0.0,
         echoZoom: Float = 1.0,
+        motionVectorX: Float = 0,
+        motionVectorY: Float = 0,
+        motionVectorDX: Float = 0,
+        motionVectorDY: Float = 0,
+        motionVectorLength: Float = 0,
+        motionVectorRed: Float = 0,
+        motionVectorGreen: Float = 0,
+        motionVectorBlue: Float = 0,
+        motionVectorAlpha: Float = 0,
+        meshX: Float = 32,
+        meshY: Float = 24,
+        pixelsX: Float = 1,
+        pixelsY: Float = 1,
+        aspectX: Float = 1,
+        aspectY: Float = 1,
+        blur1Min: Float = 0,
+        blur2Min: Float = 0,
+        blur3Min: Float = 0,
+        blur1Max: Float = 0,
+        blur2Max: Float = 0,
+        blur3Max: Float = 0,
+        blur1EdgeDarken: Float = 0,
         frameEquations: [ProjectMDFrameEquation] = [],
         waveEquations: [ProjectMDWaveEquation] = [],
         shapeEquations: [ProjectMDShapeEquation] = [],
         shapeInitSources: [String] = [],
         shapePerFrameSources: [String] = [],
         pixelEquations: [ProjectMDPixelEquation] = [],
-        vertexEquations: [ProjectMDPixelEquation] = []
+        vertexEquations: [ProjectMDPixelEquation] = [],
+        waveCodeSlots: [ProjectMDWaveSlot] = [],
+        shapeSlots: [ProjectMDShapeSlot] = [],
+        perFrameInitSources: [String] = []
     ) {
         self.identifier = identifier
         self.displayName = displayName
@@ -252,6 +431,7 @@ struct ProjectMDPreset {
         self.waveScale = waveScale
         self.waveX = waveX
         self.waveY = waveY
+        self.waveMystery = waveMystery
         self.waveAdditive = waveAdditive
         self.waveDots = waveDots
         self.waveThick = waveThick
@@ -267,6 +447,28 @@ struct ProjectMDPreset {
         self.shapeCode1Color = shapeCode1Color
         self.shapeCode1Border = shapeCode1Border
         self.shapeInstances = shapeInstances
+        self.waveCodeSlots = waveCodeSlots.isEmpty
+            ? Self.makeDefaultWaveSlots(
+                enabled: [waveCodeEnabled, waveCode1Enabled, waveCode2Enabled, 0],
+                scaling: [waveCodeScaling, waveCode1Scaling, waveCode2Scaling, 1],
+                smoothing: [waveCodeSmoothing, waveCode1Smoothing, waveCode2Smoothing, 0],
+                mode: waveCodeMode,
+                samples: waveCodeSamples,
+                color: SIMD4<Float>(waveCodeRed, waveCodeGreen, waveCodeBlue, waveCodeAlpha),
+                position: SIMD2<Float>(waveCodeX, waveCodeY),
+                separation: [waveCode0Separation, waveCode1Separation, waveCode2Separation, 0]
+            )
+            : waveCodeSlots
+        self.shapeSlots = shapeSlots.isEmpty
+            ? Self.makeDefaultShapeSlots(
+                shapeCode: shapeCode, shapeCodeColor: shapeCodeColor,
+                shapeCodeBorder: shapeCodeBorder, shapeCode1: shapeCode1,
+                shapeCode1Color: shapeCode1Color, shapeCode1Border: shapeCode1Border,
+                shapeInstances: shapeInstances, initSources: shapeInitSources,
+                perFrameSources: shapePerFrameSources
+            )
+            : shapeSlots
+        self.perFrameInitSources = perFrameInitSources
         self.darkenCenter = darkenCenter
         self.motionVectors = motionVectors
         self.redBlueStereo = redBlueStereo
@@ -290,6 +492,7 @@ struct ProjectMDPreset {
         self.scaleX = scaleX
         self.scaleY = scaleY
         self.warpScale = warpScale
+        self.warpAnimSpeed = warpAnimSpeed
         self.gammaAdjustment = gammaAdjustment
         self.waveCodeEnabled = waveCodeEnabled
         self.waveCodeScaling = waveCodeScaling
@@ -315,11 +518,37 @@ struct ProjectMDPreset {
         self.waveCode2Separation = waveCode2Separation
         self.compositeMode = compositeMode
         self.shaderMode = shaderMode
+        self.warpShaderVersion = warpShaderVersion
+        self.compositeShaderVersion = compositeShaderVersion
+        self.warpShaderSource = warpShaderSource
+        self.compositeShaderSource = compositeShaderSource
         self.perPointWarp = perPointWarp
         self.perPixelWarp = perPixelWarp
         self.styleMode = styleMode
         self.echoAlpha = echoAlpha
         self.echoZoom = echoZoom
+        self.motionVectorX = motionVectorX
+        self.motionVectorY = motionVectorY
+        self.motionVectorDX = motionVectorDX
+        self.motionVectorDY = motionVectorDY
+        self.motionVectorLength = motionVectorLength
+        self.motionVectorRed = motionVectorRed
+        self.motionVectorGreen = motionVectorGreen
+        self.motionVectorBlue = motionVectorBlue
+        self.motionVectorAlpha = motionVectorAlpha
+        self.meshX = meshX
+        self.meshY = meshY
+        self.pixelsX = pixelsX
+        self.pixelsY = pixelsY
+        self.aspectX = aspectX
+        self.aspectY = aspectY
+        self.blur1Min = blur1Min
+        self.blur2Min = blur2Min
+        self.blur3Min = blur3Min
+        self.blur1Max = blur1Max
+        self.blur2Max = blur2Max
+        self.blur3Max = blur3Max
+        self.blur1EdgeDarken = blur1EdgeDarken
         self.frameEquations = frameEquations
         self.waveEquations = waveEquations
         self.shapeEquations = shapeEquations
@@ -329,161 +558,226 @@ struct ProjectMDPreset {
         self.vertexEquations = vertexEquations
     }
 
+    private static func makeDefaultWaveSlots(
+        enabled: [Float], scaling: [Float], smoothing: [Float], mode: Float,
+        samples: Float, color: SIMD4<Float>, position: SIMD2<Float>, separation: [Float]
+    ) -> [ProjectMDWaveSlot] {
+        (0..<4).map { index in
+            var slot = ProjectMDWaveSlot(index: index)
+            slot.enabled = enabled.count > index ? enabled[index] : 0
+            slot.scaling = scaling.count > index ? scaling[index] : 1
+            slot.smoothing = smoothing.count > index ? smoothing[index] : 0
+            slot.mode = mode
+            slot.samples = samples
+            slot.color = color
+            slot.position = position
+            slot.separation = separation.count > index ? separation[index] : 0
+            return slot
+        }
+    }
+
+    private static func makeDefaultShapeSlots(
+        shapeCode: SIMD4<Float>, shapeCodeColor: SIMD4<Float>, shapeCodeBorder: SIMD4<Float>,
+        shapeCode1: SIMD4<Float>, shapeCode1Color: SIMD4<Float>, shapeCode1Border: SIMD4<Float>,
+        shapeInstances: SIMD4<Float>, initSources: [String], perFrameSources: [String]
+    ) -> [ProjectMDShapeSlot] {
+        var slots = (0..<4).map { ProjectMDShapeSlot(index: $0) }
+        slots[0].geometry = shapeCode
+        slots[0].color = shapeCodeColor
+        slots[0].border = shapeCodeBorder
+        slots[0].instances = shapeInstances.x
+        slots[0].radius = shapeInstances.z
+        slots[0].initSource = initSources.count > 0 ? initSources[0] : ""
+        slots[0].perFrameSource = perFrameSources.count > 0 ? perFrameSources[0] : ""
+        slots[1].geometry = shapeCode1
+        slots[1].color = shapeCode1Color
+        slots[1].border = shapeCode1Border
+        slots[1].instances = shapeInstances.y
+        slots[1].radius = shapeInstances.w
+        slots[1].initSource = initSources.count > 1 ? initSources[1] : ""
+        slots[1].perFrameSource = perFrameSources.count > 1 ? perFrameSources[1] : ""
+        return slots
+    }
+
     init(values: [String: String], fallback: ProjectMDPreset) {
         func firstValue(_ keys: [String]) -> String? {
             keys.lazy.compactMap { values[$0] }.first
         }
         func number(_ key: String, _ defaultValue: Float) -> Float {
-            values[key].flatMap(Float.init) ?? defaultValue
+            ProjectMDMilkdropParsing.float(values[key]) ?? defaultValue
         }
         func aliasedNumber(_ defaultValue: Float, _ keys: String...) -> Float {
-            firstValue(keys).flatMap(Float.init) ?? defaultValue
+            ProjectMDMilkdropParsing.float(firstValue(keys)) ?? defaultValue
         }
         func flag(_ defaultValue: Float, _ keys: String...) -> Float {
-            guard let raw = firstValue(keys)?.lowercased() else { return defaultValue }
-            return ["1", "true", "yes", "on"].contains(raw) ? 1 : 0
+            guard let value = ProjectMDMilkdropParsing.integer(firstValue(keys)) else {
+                return defaultValue
+            }
+            return value > 0 ? 1 : 0
         }
         identifier = values["identifier"] ?? fallback.identifier
         displayName = values["display_name"] ?? fallback.displayName
-        version = values["version"].flatMap(Int.init) ?? fallback.version
-        zoom = aliasedNumber(fallback.zoom, "zoom")
-        rotation = aliasedNumber(fallback.rotation, "rotation", "rot")
-        decay = aliasedNumber(fallback.decay, "decay", "fDecay", "fdecay")
-        warp = aliasedNumber(fallback.warp, "warp")
-        waveAlpha = aliasedNumber(fallback.waveAlpha, "wave_alpha", "fWaveAlpha")
-        waveScale = aliasedNumber(fallback.waveScale, "wave_scale", "fWaveScale")
-        waveX = aliasedNumber(fallback.waveX, "wave_x", "fWaveX")
-        waveY = aliasedNumber(fallback.waveY, "wave_y", "fWaveY")
-        waveAdditive = flag(fallback.waveAdditive, "bAdditive", "bAdditiveWaves", "wave_additive")
-        waveDots = flag(fallback.waveDots, "bUseDots", "bWaveDots", "wave_dots")
-        waveThick = flag(fallback.waveThick, "bDrawThick", "bWaveThick", "wave_thick")
-        waveSpectrum = flag(fallback.waveSpectrum, "bSpectrum", "wave_spectrum")
+        version = values["version"].flatMap(Int.init)
+            ?? ProjectMDMilkdropParsing.integer(values["MILKDROP_PRESET_VERSION"])
+            ?? 100
+        // These defaults are the values initialized by projectM's
+        // MilkdropPreset::PresetState, rather than the visualizer fallback
+        // preset.  Keeping the two domains separate is essential when an
+        // imported .milk file omits a legal scalar key.
+        zoom = aliasedNumber(1.0, "zoom")
+        rotation = aliasedNumber(0.0, "rotation", "rot")
+        decay = aliasedNumber(0.98, "decay", "fDecay", "fdecay")
+        warp = aliasedNumber(1.0, "warp")
+        waveAlpha = aliasedNumber(0.8, "wave_alpha", "fWaveAlpha")
+        waveScale = aliasedNumber(1.0, "wave_scale", "fWaveScale")
+        waveX = aliasedNumber(0.5, "wave_x", "fWaveX")
+        waveY = aliasedNumber(0.5, "wave_y", "fWaveY")
+        waveMystery = aliasedNumber(0.0, "wave_mystery", "fWaveParam")
+        waveAdditive = flag(0, "bAdditive", "bAdditiveWaves", "wave_additive")
+        waveDots = flag(0, "bUseDots", "bWaveDots", "wave_dots")
+        waveThick = flag(0, "bDrawThick", "bWaveThick", "wave_thick")
+        waveSpectrum = flag(0, "bSpectrum", "wave_spectrum")
         innerShape = SIMD4<Float>(
-            aliasedNumber(fallback.innerShape.x, "ib_size", "inner_shape_size"),
-            aliasedNumber(fallback.innerShape.y, "ib_a", "inner_shape_alpha"),
+            aliasedNumber(0.01, "ib_size", "inner_shape_size"),
+            aliasedNumber(0, "ib_a", "inner_shape_alpha"),
             0, 0
         )
         innerShapeColor = SIMD4<Float>(
-            aliasedNumber(fallback.innerShapeColor.x, "ib_r", "inner_shape_r"),
-            aliasedNumber(fallback.innerShapeColor.y, "ib_g", "inner_shape_g"),
-            aliasedNumber(fallback.innerShapeColor.z, "ib_b", "inner_shape_b"),
-            0
+            aliasedNumber(0.25, "ib_r", "inner_shape_r"),
+            aliasedNumber(0.25, "ib_g", "inner_shape_g"),
+            aliasedNumber(0.25, "ib_b", "inner_shape_b"),
+            aliasedNumber(0, "ib_a", "inner_shape_alpha")
         )
         outerShape = SIMD4<Float>(
-            aliasedNumber(fallback.outerShape.x, "ob_size", "outer_shape_size"),
-            aliasedNumber(fallback.outerShape.y, "ob_a", "outer_shape_alpha"),
+            aliasedNumber(0.01, "ob_size", "outer_shape_size"),
+            aliasedNumber(0, "ob_a", "outer_shape_alpha"),
             0, 0
         )
         outerShapeColor = SIMD4<Float>(
-            aliasedNumber(fallback.outerShapeColor.x, "ob_r", "outer_shape_r"),
-            aliasedNumber(fallback.outerShapeColor.y, "ob_g", "outer_shape_g"),
-            aliasedNumber(fallback.outerShapeColor.z, "ob_b", "outer_shape_b"),
-            0
+            aliasedNumber(0, "ob_r", "outer_shape_r"),
+            aliasedNumber(0, "ob_g", "outer_shape_g"),
+            aliasedNumber(0, "ob_b", "outer_shape_b"),
+            aliasedNumber(0, "ob_a", "outer_shape_alpha")
         )
         shapeCode = SIMD4<Float>(
-            flag(fallback.shapeCode.x, "shapecode_0_enabled"),
-            min(max(aliasedNumber(fallback.shapeCode.y, "shapecode_0_sides"), 3), 100),
-            min(max(aliasedNumber(fallback.shapeCode.z, "shapecode_0_x"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode.w, "shapecode_0_y"), 0), 1)
+            flag(0, "shapecode_0_enabled"),
+            min(max(aliasedNumber(4, "shapecode_0_sides"), 3), 100),
+            min(max(aliasedNumber(0.5, "shapecode_0_x"), 0), 1),
+            min(max(aliasedNumber(0.5, "shapecode_0_y"), 0), 1)
         )
         shapeCodeColor = SIMD4<Float>(
-            min(max(aliasedNumber(fallback.shapeCodeColor.x, "shapecode_0_r"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCodeColor.y, "shapecode_0_g"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCodeColor.z, "shapecode_0_b"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCodeColor.w, "shapecode_0_a"), 0), 1)
+            min(max(aliasedNumber(1, "shapecode_0_r"), 0), 1),
+            min(max(aliasedNumber(0, "shapecode_0_g"), 0), 1),
+            min(max(aliasedNumber(0, "shapecode_0_b"), 0), 1),
+            min(max(aliasedNumber(1, "shapecode_0_a"), 0), 1)
         )
         shapeCodeBorder = SIMD4<Float>(
-            min(max(aliasedNumber(fallback.shapeCodeBorder.x, "shapecode_0_border_r"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCodeBorder.y, "shapecode_0_border_g"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCodeBorder.z, "shapecode_0_border_b"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCodeBorder.w, "shapecode_0_border_a"), 0), 1)
+            min(max(aliasedNumber(1, "shapecode_0_border_r"), 0), 1),
+            min(max(aliasedNumber(1, "shapecode_0_border_g"), 0), 1),
+            min(max(aliasedNumber(1, "shapecode_0_border_b"), 0), 1),
+            min(max(aliasedNumber(0, "shapecode_0_border_a"), 0), 1)
         )
         shapeCode1 = SIMD4<Float>(
-            max(flag(fallback.shapeCode1.x, "shapecode_1_enabled"),
+            max(flag(0, "shapecode_1_enabled"),
                 aliasedNumber(0, "shapecode_1_num_inst") > 0 ? 1 : 0),
-            min(max(aliasedNumber(fallback.shapeCode1.y, "shapecode_1_sides"), 3), 100),
-            min(max(aliasedNumber(fallback.shapeCode1.z, "shapecode_1_x"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1.w, "shapecode_1_y"), 0), 1)
+            min(max(aliasedNumber(4, "shapecode_1_sides"), 3), 100),
+            min(max(aliasedNumber(0.5, "shapecode_1_x"), 0), 1),
+            min(max(aliasedNumber(0.5, "shapecode_1_y"), 0), 1)
         )
         shapeCode1Color = SIMD4<Float>(
-            min(max(aliasedNumber(fallback.shapeCode1Color.x, "shapecode_1_r"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1Color.y, "shapecode_1_g"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1Color.z, "shapecode_1_b"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1Color.w, "shapecode_1_a"), 0), 1)
+            min(max(aliasedNumber(1, "shapecode_1_r"), 0), 1),
+            min(max(aliasedNumber(0, "shapecode_1_g"), 0), 1),
+            min(max(aliasedNumber(0, "shapecode_1_b"), 0), 1),
+            min(max(aliasedNumber(1, "shapecode_1_a"), 0), 1)
         )
         shapeCode1Border = SIMD4<Float>(
-            min(max(aliasedNumber(fallback.shapeCode1Border.x, "shapecode_1_border_r"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1Border.y, "shapecode_1_border_g"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1Border.z, "shapecode_1_border_b"), 0), 1),
-            min(max(aliasedNumber(fallback.shapeCode1Border.w, "shapecode_1_border_a"), 0), 1)
+            min(max(aliasedNumber(1, "shapecode_1_border_r"), 0), 1),
+            min(max(aliasedNumber(1, "shapecode_1_border_g"), 0), 1),
+            min(max(aliasedNumber(1, "shapecode_1_border_b"), 0), 1),
+            min(max(aliasedNumber(0, "shapecode_1_border_a"), 0), 1)
         )
         shapeInstances = SIMD4<Float>(
-            min(max(aliasedNumber(fallback.shapeInstances.x, "shapecode_0_num_inst"), 1), 4096),
-            min(max(aliasedNumber(fallback.shapeInstances.y, "shapecode_1_num_inst"), 1), 4096),
-            min(max(aliasedNumber(fallback.shapeInstances.z, "shapecode_0_rad"), 0.01), 0.4),
-            min(max(aliasedNumber(fallback.shapeInstances.w, "shapecode_1_rad"), 0.01), 0.5)
+            min(max(aliasedNumber(1, "shapecode_0_num_inst"), 1), 4096),
+            min(max(aliasedNumber(1, "shapecode_1_num_inst"), 1), 4096),
+            min(max(aliasedNumber(0.1, "shapecode_0_rad"), 0.001), 4),
+            min(max(aliasedNumber(0.1, "shapecode_1_rad"), 0.001), 4)
         )
-        darkenCenter = flag(fallback.darkenCenter, "bDarkenCenter", "darken_center")
-        let importedMotionVectorStrength = values["nMotionVectorsX"].flatMap(Float.init)
-            .map { min(max($0 / 64, 0), 1) }
-        motionVectors = max(
-            flag(fallback.motionVectors, "bMotionVectors", "motion_vectors"),
-            importedMotionVectorStrength ?? 0
-        )
-        redBlueStereo = flag(fallback.redBlueStereo, "bRedBlueStereo", "red_blue_stereo")
-        textureWrap = flag(fallback.textureWrap, "bTexWrap", "texture_wrap")
-        invertColors = flag(fallback.invertColors, "bInvert", "invert_colors")
-        solarizeColors = flag(fallback.solarizeColors, "bSolarize", "solarize_colors")
-        blurFeedback = flag(fallback.blurFeedback, "bBlur", "blur_feedback")
-        brightenColors = flag(fallback.brightenColors, "bBrighten", "brighten_colors")
-        darkenColors = flag(fallback.darkenColors, "bDarken", "darken_colors")
-        mirrorFeedback = flag(fallback.mirrorFeedback, "bMirror", "mirror_feedback")
-        echoOrientation = min(max(aliasedNumber(fallback.echoOrientation, "nVideoEchoOrientation", "echo_orientation"), 0), 3)
-        waveMode = min(max(aliasedNumber(fallback.waveMode, "nWaveMode", "wave_mode"), 0), 7)
-        modWaveAlphaByVolume = flag(fallback.modWaveAlphaByVolume, "bModWaveAlphaByVolume", "mod_wave_alpha_by_volume")
-        modWaveScaleByVolume = flag(fallback.modWaveScaleByVolume, "bModWaveScaleByVolume", "mod_wave_scale_by_volume")
-        modWaveAlphaStart = min(max(aliasedNumber(fallback.modWaveAlphaStart, "fModWaveAlphaStart", "mod_wave_alpha_start"), 0), 1)
-        modWaveAlphaEnd = min(max(aliasedNumber(fallback.modWaveAlphaEnd, "fModWaveAlphaEnd", "mod_wave_alpha_end"), 0), 1)
-        modWaveScaleStart = min(max(aliasedNumber(fallback.modWaveScaleStart, "fModWaveScaleStart", "mod_wave_scale_start"), 0), 1)
-        modWaveScaleEnd = min(max(aliasedNumber(fallback.modWaveScaleEnd, "fModWaveScaleEnd", "mod_wave_scale_end"), 0), 1)
-        zoomExponent = min(max(aliasedNumber(fallback.zoomExponent, "fZoomExponent", "zoom_exponent"), 0.5), 2)
-        waveSmoothing = min(max(aliasedNumber(fallback.waveSmoothing, "fWaveSmoothing", "wave_smoothing"), 0), 1)
-        scaleX = min(max(aliasedNumber(fallback.scaleX, "sx", "scale_x"), 0.5), 1.5)
-        scaleY = min(max(aliasedNumber(fallback.scaleY, "sy", "scale_y"), 0.5), 1.5)
-        warpScale = min(max(aliasedNumber(fallback.warpScale, "fWarpScale", "warp_scale"), 0.1), 3)
-        gammaAdjustment = min(max(aliasedNumber(fallback.gammaAdjustment, "fGammaAdj", "gamma_adjustment"), 0.5), 2.5)
-        waveCodeEnabled = flag(fallback.waveCodeEnabled, "wavecode_0_enabled", "wavecode_enabled")
-        waveCodeScaling = min(max(aliasedNumber(fallback.waveCodeScaling, "wavecode_0_scaling", "wavecode_scaling"), 0), 4)
-        waveCodeSmoothing = min(max(aliasedNumber(fallback.waveCodeSmoothing, "wavecode_0_smoothing", "wavecode_smoothing"), 0), 1)
-        waveCode1Enabled = flag(fallback.waveCode1Enabled, "wavecode_1_enabled")
-        waveCode1Scaling = min(max(aliasedNumber(fallback.waveCode1Scaling, "wavecode_1_scaling"), 0), 4)
-        waveCode1Smoothing = min(max(aliasedNumber(fallback.waveCode1Smoothing, "wavecode_1_smoothing"), 0), 1)
-        waveCode2Enabled = flag(fallback.waveCode2Enabled, "wavecode_2_enabled")
-        waveCode2Scaling = min(max(aliasedNumber(fallback.waveCode2Scaling, "wavecode_2_scaling"), 0), 4)
-        waveCode2Smoothing = min(max(aliasedNumber(fallback.waveCode2Smoothing, "wavecode_2_smoothing"), 0), 1)
-        waveCode2Additive = flag(fallback.waveCode2Additive, "wavecode_2_bAdditive")
-        waveCodeRed = min(max(aliasedNumber(fallback.waveCodeRed, "wavecode_0_r", "wavecode_r"), 0), 1)
-        waveCodeGreen = min(max(aliasedNumber(fallback.waveCodeGreen, "wavecode_0_g", "wavecode_g"), 0), 1)
-        waveCodeBlue = min(max(aliasedNumber(fallback.waveCodeBlue, "wavecode_0_b", "wavecode_b"), 0), 1)
-        waveCodeAlpha = min(max(aliasedNumber(fallback.waveCodeAlpha, "wavecode_0_a", "wavecode_a"), 0), 1)
-        waveCodeX = min(max(aliasedNumber(fallback.waveCodeX, "wavecode_0_x", "wavecode_x"), 0), 1)
-        waveCodeY = min(max(aliasedNumber(fallback.waveCodeY, "wavecode_0_y", "wavecode_y"), 0), 1)
-        maximizeWaveColor = flag(fallback.maximizeWaveColor, "bMaximizeWaveColor", "maximize_wave_color")
-        waveCodeMode = min(max(aliasedNumber(fallback.waveCodeMode, "wavecode_0_mode", "wavecode_mode"), 0), 3)
-        waveCodeSamples = min(max(aliasedNumber(fallback.waveCodeSamples, "wavecode_0_samples", "wavecode_samples"), 8), 96)
-        waveCode0Separation = min(max(aliasedNumber(fallback.waveCode0Separation, "wavecode_0_sep"), -1), 1)
-        waveCode1Separation = min(max(aliasedNumber(fallback.waveCode1Separation, "wavecode_1_sep"), -1), 1)
-        waveCode2Separation = min(max(aliasedNumber(fallback.waveCode2Separation, "wavecode_2_sep"), -1), 1)
+        darkenCenter = flag(0, "bDarkenCenter", "darken_center")
+        motionVectors = flag(0, "bMotionVectors", "motion_vectors")
+        redBlueStereo = flag(0, "bRedBlueStereo", "red_blue_stereo")
+        textureWrap = flag(1, "bTexWrap", "texture_wrap")
+        invertColors = flag(0, "bInvert", "invert_colors")
+        solarizeColors = flag(0, "bSolarize", "solarize_colors")
+        blurFeedback = 0
+        brightenColors = flag(0, "bBrighten", "brighten_colors")
+        darkenColors = flag(0, "bDarken", "darken_colors")
+        mirrorFeedback = 0
+        echoOrientation = min(max(aliasedNumber(0, "nVideoEchoOrientation", "echo_orientation"), 0), 3)
+        // projectM 4.1.7 exposes sixteen built-in waveform modes (0...15).
+        // The old translated subset clipped imported values at 7, which made
+        // every Milkdrop2077/vector waveform silently become a different
+        // waveform before the renderer ever saw it.
+        waveMode = min(max(aliasedNumber(0, "nWaveMode", "wave_mode"), 0), 15)
+        modWaveAlphaByVolume = flag(0, "bModWaveAlphaByVolume", "mod_wave_alpha_by_volume")
+        modWaveScaleByVolume = 0
+        modWaveAlphaStart = min(max(aliasedNumber(0.75, "fModWaveAlphaStart", "mod_wave_alpha_start"), 0), 1)
+        modWaveAlphaEnd = min(max(aliasedNumber(0.95, "fModWaveAlphaEnd", "mod_wave_alpha_end"), 0), 1)
+        modWaveScaleStart = 0
+        modWaveScaleEnd = 1
+        zoomExponent = min(max(aliasedNumber(1, "fZoomExponent", "zoom_exponent"), 0.5), 2)
+        waveSmoothing = min(max(aliasedNumber(0.75, "fWaveSmoothing", "wave_smoothing"), 0), 1)
+        scaleX = min(max(aliasedNumber(1, "sx", "scale_x"), 0.5), 1.5)
+        scaleY = min(max(aliasedNumber(1, "sy", "scale_y"), 0.5), 1.5)
+        warpScale = min(max(aliasedNumber(1, "fWarpScale", "warp_scale"), 0.1), 3)
+        warpAnimSpeed = aliasedNumber(1, "fWarpAnimSpeed", "warp_anim_speed")
+        gammaAdjustment = min(max(aliasedNumber(2, "fGammaAdj", "gamma_adjustment"), 0.5), 2.5)
+        waveCodeEnabled = flag(0, "wavecode_0_enabled", "wavecode_enabled")
+        waveCodeScaling = min(max(aliasedNumber(1, "wavecode_0_scaling", "wavecode_scaling"), 0), 8)
+        waveCodeSmoothing = min(max(aliasedNumber(0.5, "wavecode_0_smoothing", "wavecode_smoothing"), 0), 1)
+        waveCode1Enabled = flag(0, "wavecode_1_enabled")
+        waveCode1Scaling = min(max(aliasedNumber(1, "wavecode_1_scaling"), 0), 8)
+        waveCode1Smoothing = min(max(aliasedNumber(0.5, "wavecode_1_smoothing"), 0), 1)
+        waveCode2Enabled = flag(0, "wavecode_2_enabled")
+        waveCode2Scaling = min(max(aliasedNumber(1, "wavecode_2_scaling"), 0), 8)
+        waveCode2Smoothing = min(max(aliasedNumber(0.5, "wavecode_2_smoothing"), 0), 1)
+        waveCode2Additive = flag(0, "wavecode_2_bAdditive")
+        waveCodeRed = min(max(aliasedNumber(1, "wavecode_0_r", "wavecode_r"), 0), 1)
+        waveCodeGreen = min(max(aliasedNumber(1, "wavecode_0_g", "wavecode_g"), 0), 1)
+        waveCodeBlue = min(max(aliasedNumber(1, "wavecode_0_b", "wavecode_b"), 0), 1)
+        waveCodeAlpha = min(max(aliasedNumber(1, "wavecode_0_a", "wavecode_a"), 0), 1)
+        waveCodeX = min(max(aliasedNumber(0.5, "wavecode_0_x", "wavecode_x"), 0), 1)
+        waveCodeY = min(max(aliasedNumber(0.5, "wavecode_0_y", "wavecode_y"), 0), 1)
+        maximizeWaveColor = flag(1, "bMaximizeWaveColor", "maximize_wave_color")
+        waveCodeMode = min(max(aliasedNumber(0, "wavecode_0_mode", "wavecode_mode"), 0), 3)
+        waveCodeSamples = min(max(aliasedNumber(512, "wavecode_0_samples", "wavecode_samples"), 1), 512)
+        waveCode0Separation = min(max(aliasedNumber(0, "wavecode_0_sep"), -1), 1)
+        waveCode1Separation = min(max(aliasedNumber(0, "wavecode_1_sep"), -1), 1)
+        waveCode2Separation = min(max(aliasedNumber(0, "wavecode_2_sep"), -1), 1)
         compositeMode = min(max(aliasedNumber(fallback.compositeMode, "comp_1", "composite_mode"), 0), 3)
-        let compositeSource = values["comp_1"]?.lowercased() ?? ""
-        shaderMode = compositeSource.contains("sampler") || compositeSource.contains("tex2d")
-            || compositeSource.contains("shader") ? 1 : (compositeSource.contains("blur") ? 2 : 0)
+        let shaderDefaultVersion = version < 200 ? 0 : 2
+        if version == 200 {
+            warpShaderVersion = ProjectMDMilkdropParsing.integer(values["PSVERSION"])
+                ?? shaderDefaultVersion
+            compositeShaderVersion = ProjectMDMilkdropParsing.integer(values["PSVERSION"])
+                ?? shaderDefaultVersion
+        } else {
+            warpShaderVersion = ProjectMDMilkdropParsing.integer(values["PSVERSION_WARP"])
+                ?? shaderDefaultVersion
+            compositeShaderVersion = ProjectMDMilkdropParsing.integer(values["PSVERSION_COMP"])
+                ?? shaderDefaultVersion
+        }
+        warpShaderSource = ProjectMDMilkdropParsing.codeBlock(values, prefix: "warp_")
+        compositeShaderSource = ProjectMDMilkdropParsing.codeBlock(values, prefix: "comp_")
+        shaderMode = compositeShaderVersion > 0 || warpShaderVersion > 0
+            ? (compositeShaderSource.lowercased().contains("blur") ? 2 : 1)
+            : 0
         perPointWarp = values.keys.contains { $0.lowercased().hasPrefix("wave_0_per_point") }
             ? 1 : fallback.perPointWarp
         perPixelWarp = values.keys.contains { $0.lowercased().hasPrefix("per_pixel_") }
             ? 1 : fallback.perPixelWarp
-        let explicitStyleMode = firstValue(["style_mode", "geometry_style", "render_family"])
-            .flatMap(Float.init)
+        let explicitStyleMode = ProjectMDMilkdropParsing.float(
+            firstValue(["style_mode", "geometry_style", "render_family"])
+        )
         if explicitStyleMode != nil {
             styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 14)
         } else {
@@ -498,11 +792,11 @@ struct ProjectMDPreset {
             ].contains { key in
                 values[key].flatMap(Float.init).map { abs($0) > 0.001 } ?? false
             }
-            let motionVectorCount = values["nMotionVectorsX"].flatMap(Float.init) ?? 0
-            let importedWaveMode = values["nWaveMode"].flatMap(Float.init) ?? 0
-            let importedEchoAlpha = values["fVideoEchoAlpha"].flatMap(Float.init) ?? 0
-            let importedEchoOrientation = values["nVideoEchoOrientation"].flatMap(Float.init) ?? 0
-            let wavecodeEnabled = values["wavecode_0_enabled"].flatMap(Float.init) ?? 0
+            let motionVectorCount = ProjectMDMilkdropParsing.float(values["nMotionVectorsX"]) ?? 0
+            let importedWaveMode = ProjectMDMilkdropParsing.float(values["nWaveMode"]) ?? 0
+            let importedEchoAlpha = ProjectMDMilkdropParsing.float(values["fVideoEchoAlpha"]) ?? 0
+            let importedEchoOrientation = ProjectMDMilkdropParsing.float(values["nVideoEchoOrientation"]) ?? 0
+            let wavecodeEnabled = ProjectMDMilkdropParsing.float(values["wavecode_0_enabled"]) ?? 0
 
             if motionVectorCount >= 80 {
                 styleMode = 14 // Depth Mesh: high-density perspective geometry.
@@ -528,8 +822,30 @@ struct ProjectMDPreset {
                 styleMode = fallback.styleMode
             }
         }
-        echoAlpha = aliasedNumber(fallback.echoAlpha, "echo_alpha", "fVideoEchoAlpha")
-        echoZoom = aliasedNumber(fallback.echoZoom, "echo_zoom", "fVideoEchoZoom")
+        echoAlpha = aliasedNumber(0, "echo_alpha", "fVideoEchoAlpha")
+        echoZoom = aliasedNumber(2, "echo_zoom", "fVideoEchoZoom")
+        motionVectorX = aliasedNumber(12, "mv_x")
+        motionVectorY = aliasedNumber(9, "mv_y")
+        motionVectorDX = aliasedNumber(0, "mv_dx")
+        motionVectorDY = aliasedNumber(0, "mv_dy")
+        motionVectorLength = aliasedNumber(0.9, "mv_l")
+        motionVectorRed = aliasedNumber(1, "mv_r")
+        motionVectorGreen = aliasedNumber(1, "mv_g")
+        motionVectorBlue = aliasedNumber(1, "mv_b")
+        motionVectorAlpha = aliasedNumber(0, "mv_a")
+        meshX = aliasedNumber(64, "meshx")
+        meshY = aliasedNumber(48, "meshy")
+        pixelsX = aliasedNumber(fallback.pixelsX, "pixelsx")
+        pixelsY = aliasedNumber(fallback.pixelsY, "pixelsy")
+        aspectX = aliasedNumber(1, "aspectx")
+        aspectY = aliasedNumber(1, "aspecty")
+        blur1Min = aliasedNumber(0, "blur1_min", "b1n")
+        blur2Min = aliasedNumber(0, "blur2_min", "b2n")
+        blur3Min = aliasedNumber(0, "blur3_min", "b3n")
+        blur1Max = aliasedNumber(1, "blur1_max", "b1x")
+        blur2Max = aliasedNumber(1, "blur2_max", "b2x")
+        blur3Max = aliasedNumber(1, "blur3_max", "b3x")
+        blur1EdgeDarken = aliasedNumber(0.25, "blur1_edge_darken", "b1ed")
         // Standard MilkDrop files do not have ProjectMD's ring/orbit fields.
         // Derive stable motion from their wave/echo scalars so catalog entries
         // remain visibly distinct before equation/shader execution exists.
@@ -541,66 +857,117 @@ struct ProjectMDPreset {
         ringSpeed = number("ring_speed", derivedRingSpeed)
         orbitFrequency = number("orbit_frequency", derivedOrbitFrequency)
         orbitSpeed = number("orbit_speed", derivedOrbitSpeed)
-        centerX = aliasedNumber(fallback.centerX, "cx", "center_x", "fCenterX")
-        centerY = aliasedNumber(fallback.centerY, "cy", "center_y", "fCenterY")
-        translateX = aliasedNumber(fallback.translateX, "dx", "translate_x", "fVideoEchoX")
-        translateY = aliasedNumber(fallback.translateY, "dy", "translate_y", "fVideoEchoY")
+        centerX = aliasedNumber(0.5, "cx", "center_x", "fCenterX")
+        centerY = aliasedNumber(0.5, "cy", "center_y", "fCenterY")
+        translateX = aliasedNumber(0, "dx", "translate_x", "fVideoEchoX")
+        translateY = aliasedNumber(0, "dy", "translate_y", "fVideoEchoY")
         tint = SIMD4<Float>(
             aliasedNumber(fallback.tint.x, "tint_r", "wave_r"),
             aliasedNumber(fallback.tint.y, "tint_g", "wave_g"),
             aliasedNumber(fallback.tint.z, "tint_b", "wave_b"),
-            fallback.tint.w
+            1
         )
-        frameEquations = values
-            .filter {
-                let key = $0.key.lowercased()
-                return key.hasPrefix("per_frame_")
-            }
-            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-            .flatMap { ProjectMDFrameEquation.parseMany(source: $0.value) }
+        let perFrameCode = ProjectMDMilkdropParsing.codeBlock(values, prefix: "per_frame_")
+        frameEquations = ProjectMDFrameEquation.parseMany(source: perFrameCode)
         waveEquations = values
             .filter { $0.key.lowercased().hasPrefix("wavecode_") && $0.key.range(of: "_enabled$") == nil && $0.key.range(of: "_samples$") == nil }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
             .flatMap { ProjectMDWaveEquation.parseMany(source: $0.value) }
-        pixelEquations = values
-            .filter { $0.key.lowercased().hasPrefix("per_pixel_") }
-            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-            .compactMap { ProjectMDPixelEquation(key: $0.key, source: $0.value) }
-        vertexEquations = values
-            .filter { $0.key.lowercased().hasPrefix("per_vertex_") }
-            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-            .compactMap { ProjectMDPixelEquation(key: $0.key, source: $0.value) }
-        shapeEquations = (0...1).flatMap { shapeIndex in
-            values
-                .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_per_frame") }
-                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-                .flatMap { ProjectMDShapeEquation.parseMany(shapeIndex: shapeIndex, source: $0.value) }
+        let perPixelCode = ProjectMDMilkdropParsing.codeBlock(values, prefix: "per_pixel_")
+        let perVertexCode = ProjectMDMilkdropParsing.codeBlock(values, prefix: "per_vertex_")
+        pixelEquations = perPixelCode.isEmpty
+            ? [] : [ProjectMDPixelEquation(key: "per_pixel", source: perPixelCode)].compactMap { $0 }
+        vertexEquations = perVertexCode.isEmpty
+            ? [] : [ProjectMDPixelEquation(key: "per_vertex", source: perVertexCode)].compactMap { $0 }
+        func sourceFragments(prefix: String) -> String {
+            ProjectMDMilkdropParsing.codeBlock(values, prefix: prefix)
         }
-        shapeInitSources = (0...1).map { shapeIndex in
-            let fragments = values
-                .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_init") }
-                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-                .map { $0.value.replacingOccurrences(of: "\r", with: "") }
-                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            return fragments.reduce(into: "") { result, fragment in
-                if !result.isEmpty && !result.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(",") {
-                    result.append(";")
-                }
-                result.append(fragment)
-            }
+        let perFrameInitCode = ProjectMDMilkdropParsing.codeBlock(values, prefix: "per_frame_init_")
+        perFrameInitSources = perFrameInitCode.isEmpty ? [] : [perFrameInitCode]
+        shapeEquations = (0...3).flatMap { shapeIndex in
+            ProjectMDShapeEquation.parseMany(
+                shapeIndex: shapeIndex,
+                source: sourceFragments(prefix: "shape_\(shapeIndex)_per_frame")
+            )
         }
-        shapePerFrameSources = (0...1).map { shapeIndex in
-            let fragments = values
-                .filter { $0.key.lowercased().hasPrefix("shape_\(shapeIndex)_per_frame") }
-                .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-                .map { $0.value.replacingOccurrences(of: "\r", with: "") }
-                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            return fragments.reduce(into: "") { result, fragment in
-                if !result.isEmpty && !result.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix(",") {
-                    result.append(";")
-                }
-                result.append(fragment)
-            }
+        let parsedShapeInitSources = (0...3).map { sourceFragments(prefix: "shape_\($0)_init") }
+        let parsedShapePerFrameSources = (0...3).map { sourceFragments(prefix: "shape_\($0)_per_frame") }
+        shapeInitSources = parsedShapeInitSources
+        shapePerFrameSources = parsedShapePerFrameSources
+        waveCodeSlots = (0...3).map { index in
+            var slot = ProjectMDWaveSlot(index: index)
+            // CustomWaveform.cpp owns these defaults; do not inherit the
+            // app's procedural fixture values for an imported MilkDrop slot.
+            let fallbackSlot = ProjectMDWaveSlot(index: index)
+            let prefix = "wavecode_\(index)_"
+            slot.enabled = flag(fallbackSlot.enabled, "\(prefix)enabled")
+            slot.samples = min(max(aliasedNumber(fallbackSlot.samples, "\(prefix)samples"), 1), 512)
+            slot.separation = aliasedNumber(fallbackSlot.separation, "\(prefix)sep")
+            slot.scaling = min(max(aliasedNumber(fallbackSlot.scaling, "\(prefix)scaling"), 0), 8)
+            slot.smoothing = min(max(aliasedNumber(fallbackSlot.smoothing, "\(prefix)smoothing"), 0), 1)
+            slot.mode = min(max(aliasedNumber(fallbackSlot.mode, "\(prefix)mode"), 0), 3)
+            slot.spectrum = flag(fallbackSlot.spectrum, "\(prefix)bSpectrum")
+            slot.dots = flag(fallbackSlot.dots, "\(prefix)bUseDots")
+            slot.thick = flag(fallbackSlot.thick, "\(prefix)bDrawThick")
+            slot.additive = flag(fallbackSlot.additive, "\(prefix)bAdditive")
+            slot.color = SIMD4<Float>(
+                min(max(aliasedNumber(fallbackSlot.color.x, "\(prefix)r"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color.y, "\(prefix)g"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color.z, "\(prefix)b"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color.w, "\(prefix)a"), 0), 1)
+            )
+            slot.position = SIMD2<Float>(
+                min(max(aliasedNumber(fallbackSlot.position.x, "\(prefix)x"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.position.y, "\(prefix)y"), 0), 1)
+            )
+            slot.initSource = sourceFragments(prefix: "wave_\(index)_init")
+            slot.perFrameSource = sourceFragments(prefix: "wave_\(index)_per_frame")
+            slot.perPointSource = sourceFragments(prefix: "wave_\(index)_per_point")
+            return slot
+        }
+        shapeSlots = (0...3).map { index in
+            // CustomShape.cpp owns these defaults; imported files must start
+            // from that state even when the UI fallback is procedural.
+            let fallbackSlot = ProjectMDShapeSlot(index: index)
+            var slot = ProjectMDShapeSlot(index: index)
+            let prefix = "shapecode_\(index)_"
+            slot.geometry = SIMD4<Float>(
+                max(flag(fallbackSlot.geometry.x, "\(prefix)enabled"),
+                    aliasedNumber(0, "\(prefix)num_inst") > 0 ? 1 : 0),
+                min(max(aliasedNumber(fallbackSlot.geometry.y, "\(prefix)sides"), 3), 100),
+                min(max(aliasedNumber(fallbackSlot.geometry.z, "\(prefix)x"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.geometry.w, "\(prefix)y"), 0), 1)
+            )
+            slot.color = SIMD4<Float>(
+                min(max(aliasedNumber(fallbackSlot.color.x, "\(prefix)r"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color.y, "\(prefix)g"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color.z, "\(prefix)b"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color.w, "\(prefix)a"), 0), 1)
+            )
+            slot.color2 = SIMD4<Float>(
+                min(max(aliasedNumber(fallbackSlot.color2.x, "\(prefix)r2"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color2.y, "\(prefix)g2"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color2.z, "\(prefix)b2"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.color2.w, "\(prefix)a2"), 0), 1)
+            )
+            slot.border = SIMD4<Float>(
+                min(max(aliasedNumber(fallbackSlot.border.x, "\(prefix)border_r"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.border.y, "\(prefix)border_g"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.border.z, "\(prefix)border_b"), 0), 1),
+                min(max(aliasedNumber(fallbackSlot.border.w, "\(prefix)border_a"), 0), 1)
+            )
+            slot.instances = min(max(aliasedNumber(fallbackSlot.instances, "\(prefix)num_inst"), 1), 4096)
+            slot.radius = min(max(aliasedNumber(fallbackSlot.radius, "\(prefix)rad"), 0.001), 4)
+            slot.angle = aliasedNumber(fallbackSlot.angle, "\(prefix)ang")
+            slot.textureAngle = aliasedNumber(fallbackSlot.textureAngle, "\(prefix)tex_ang")
+            slot.textureZoom = min(max(aliasedNumber(fallbackSlot.textureZoom, "\(prefix)tex_zoom"), 0.01), 64)
+            slot.additive = flag(fallbackSlot.additive, "\(prefix)additive")
+            slot.textured = flag(fallbackSlot.textured, "\(prefix)textured")
+            slot.thick = flag(fallbackSlot.thick, "\(prefix)thickOutline")
+            slot.image = values["\(prefix)image"] ?? fallbackSlot.image
+            slot.initSource = parsedShapeInitSources[index]
+            slot.perFrameSource = parsedShapePerFrameSources[index]
+            return slot
         }
     }
 
@@ -1740,7 +2107,7 @@ struct ProjectMDPreset {
                 min(max(motionVectors, 0), 1),
                 min(max(waveScale / 4, 0), 1),
                 min(max(echoAlpha, 0), 1),
-                min(max(waveMode / 7, 0), 1)
+                min(max(waveMode / 15, 0), 1)
             )
         )
     }
@@ -1753,6 +2120,9 @@ struct ProjectMDPreset {
         bass: Float,
         mid: Float,
         treble: Float,
+        bassAtt: Float,
+        midAtt: Float,
+        trebleAtt: Float,
         transition: Float,
         registers: [Float]
     ) -> ProjectMDMilkdropFrameUniforms {
@@ -1766,6 +2136,12 @@ struct ProjectMDPreset {
         let variation = Float(variationHash % 1000) / 999.0
         return ProjectMDMilkdropFrameUniforms(
             timeAudio: SIMD4<Float>(time, min(max(bass, 0), 1), min(max(mid, 0), 1), min(max(treble, 0), 1)),
+            attenuatedAudio: SIMD4<Float>(
+                min(max(bassAtt, 0), 1),
+                min(max(midAtt, 0), 1),
+                min(max(trebleAtt, 0), 1),
+                min(max((bassAtt + midAtt + trebleAtt) / 3, 0), 1)
+            ),
             motion: SIMD4<Float>(zoom, rotation, decay, warp),
             center: SIMD4<Float>(centerX, centerY, translateX, translateY),
             color: SIMD4<Float>(tint.x, tint.y, tint.z, 0.24),
@@ -1803,14 +2179,14 @@ struct ProjectMDPreset {
             , wavecodePosition: SIMD4<Float>(waveCodeAlpha, waveCodeX, waveCodeY, maximizeWaveColor)
             , wavecodeSeparation: SIMD4<Float>(waveCode0Separation, waveCode1Separation, waveCode2Separation, 0)
             , advanced: SIMD4<Float>(compositeMode, perPointWarp, perPixelWarp, shaderMode)
-            , style: SIMD4<Float>(styleMode, variation, waveScale / 4, waveMode / 7)
+            , style: SIMD4<Float>(styleMode, variation, waveScale / 4, waveMode / 15)
             , family: SIMD4<Float>(
                 min(max(motionVectors, 0), 1),
                 min(max(waveScale / 4, 0), 1),
                 min(max(echoAlpha, 0), 1),
                 shapePerFrameSources.contains {
                     !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                } ? -1 : min(max(waveMode / 7, 0), 1)
+                } ? -1 : min(max(waveMode / 15, 0), 1)
             )
             , registers0: SIMD4<Float>(
                 registers.count > 0 ? registers[0] : 0, registers.count > 1 ? registers[1] : 0,
@@ -1821,7 +2197,93 @@ struct ProjectMDPreset {
                 registers.count > 6 ? registers[6] : 0, registers.count > 7 ? registers[7] : 0
             )
             , textureInput: SIMD4<Float>(repeating: 0)
+            , frameExtras: SIMD4<Float>(waveMystery, waveMode, maximizeWaveColor,
+                motionVectorAlpha)
+            , motionVectors: SIMD4<Float>(motionVectorX, motionVectorY, motionVectorDX, motionVectorDY)
+            , motionVectorColor: SIMD4<Float>(motionVectorLength, motionVectorRed,
+                motionVectorGreen, motionVectorBlue)
+            , blur1: SIMD4<Float>(blur1Min, blur1Max, blur1EdgeDarken, 0)
+            , blur2: SIMD4<Float>(blur2Min, blur2Max, 0, 0)
+            , blur3: SIMD4<Float>(blur3Min, blur3Max, 0, 0)
+            , renderContext: SIMD4<Float>(1, 1, 1, 1)
+            , builtInWaveformGeometry: version >= 100 && waveCodeSlots.allSatisfy { slot in
+                slot.enabled <= 0.5
+                    && slot.initSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && slot.perFrameSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && slot.perPointSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            } && shapeSlots.allSatisfy { slot in
+                slot.geometry.x <= 0.5
+                    && slot.initSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && slot.perFrameSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            } ? 1 : 0
+            , warpAnimSpeed: warpAnimSpeed
         )
+    }
+
+    func applying(projectMFrame state: ProjectMDFrameEvaluation) -> ProjectMDPreset {
+        var result = self
+        result.zoom = state.zoom
+        result.zoomExponent = state.zoomExponent
+        result.rotation = state.rotation
+        result.warp = state.warp
+        result.centerX = state.centerX
+        result.centerY = state.centerY
+        result.translateX = state.translateX
+        result.translateY = state.translateY
+        result.scaleX = state.scaleX
+        result.scaleY = state.scaleY
+        result.decay = state.decay
+        result.waveAlpha = state.waveAlpha
+        result.tint = SIMD4<Float>(state.waveRed, state.waveGreen, state.waveBlue, tint.w)
+        result.waveX = state.waveX
+        result.waveY = state.waveY
+        result.waveMystery = state.waveMystery
+        result.waveMode = state.waveMode
+        result.maximizeWaveColor = state.waveBrighten
+        result.outerShape.x = state.outerBorderSize
+        result.outerShapeColor = simd_clamp(
+            state.outerBorderColor, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1)
+        )
+        result.innerShape.x = state.innerBorderSize
+        result.innerShapeColor = simd_clamp(
+            state.innerBorderColor, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1)
+        )
+        result.echoZoom = state.echoZoom
+        result.echoAlpha = state.echoAlpha
+        result.echoOrientation = state.echoOrientation
+        result.waveDots = state.waveDots
+        result.waveThick = state.waveThick
+        result.waveAdditive = state.waveAdditive
+        result.darkenCenter = state.darkenCenter
+        result.gammaAdjustment = state.gamma
+        result.textureWrap = state.wrap
+        result.invertColors = state.invert
+        result.brightenColors = state.brighten
+        result.darkenColors = state.darken
+        result.solarizeColors = state.solarize
+        result.motionVectorX = state.motionVectorX
+        result.motionVectorY = state.motionVectorY
+        result.motionVectorDX = state.motionVectorDX
+        result.motionVectorDY = state.motionVectorDY
+        result.motionVectorLength = state.motionVectorLength
+        result.motionVectorRed = state.motionVectorRed
+        result.motionVectorGreen = state.motionVectorGreen
+        result.motionVectorBlue = state.motionVectorBlue
+        result.motionVectorAlpha = state.motionVectorAlpha
+        result.meshX = state.meshX
+        result.meshY = state.meshY
+        result.pixelsX = state.pixelsX
+        result.pixelsY = state.pixelsY
+        result.aspectX = state.aspectX
+        result.aspectY = state.aspectY
+        result.blur1Min = state.blur1Min
+        result.blur2Min = state.blur2Min
+        result.blur3Min = state.blur3Min
+        result.blur1Max = state.blur1Max
+        result.blur2Max = state.blur2Max
+        result.blur3Max = state.blur3Max
+        result.blur1EdgeDarken = state.blur1EdgeDarken
+        return result
     }
 
     func animated(
@@ -1840,10 +2302,21 @@ struct ProjectMDPreset {
             .translateX: translateX, .translateY: translateY,
             .waveRed: tint.x, .waveGreen: tint.y, .waveBlue: tint.z,
             .waveAlpha: waveAlpha, .waveScale: waveScale,
-            .waveX: waveX, .waveY: waveY,
+            .waveX: waveX, .waveY: waveY, .waveMystery: waveMystery,
+            .waveMode: waveMode, .waveBrighten: maximizeWaveColor,
             .ringFrequency: ringFrequency, .ringSpeed: ringSpeed,
             .orbitFrequency: orbitFrequency, .orbitSpeed: orbitSpeed,
-            .echoAlpha: echoAlpha, .echoZoom: echoZoom
+            .echoAlpha: echoAlpha, .echoZoom: echoZoom,
+            .motionVectorX: motionVectorX, .motionVectorY: motionVectorY,
+            .motionVectorDX: motionVectorDX, .motionVectorDY: motionVectorDY,
+            .motionVectorLength: motionVectorLength,
+            .motionVectorRed: motionVectorRed, .motionVectorGreen: motionVectorGreen,
+            .motionVectorBlue: motionVectorBlue, .motionVectorAlpha: motionVectorAlpha,
+            .meshX: meshX, .meshY: meshY, .pixelsX: pixelsX, .pixelsY: pixelsY,
+            .aspectX: aspectX, .aspectY: aspectY,
+            .blur1Min: blur1Min, .blur2Min: blur2Min, .blur3Min: blur3Min,
+            .blur1Max: blur1Max, .blur2Max: blur2Max, .blur3Max: blur3Max,
+            .blur1EdgeDarken: blur1EdgeDarken
         ]
         for (name, value) in frameVariables {
             values[.variable(name)] = value
@@ -1902,6 +2375,9 @@ struct ProjectMDPreset {
         }
         seedShape(0, code: shapeCode, color: shapeCodeColor, border: shapeCodeBorder)
         seedShape(1, code: shapeCode1, color: shapeCode1Color, border: shapeCode1Border)
+        for slot in shapeSlots where slot.index >= 2 {
+            seedShape(slot.index, code: slot.geometry, color: slot.color, border: slot.border)
+        }
         for equation in shapeEquations {
             let result = equation.expression.evaluate(variables: variables, fields: values, memory: memory)
             if let assignment = equation.memoryAssignment {
@@ -1932,6 +2408,31 @@ struct ProjectMDPreset {
         animatedPreset.waveScale = values[.waveScale] ?? waveScale
         animatedPreset.waveX = values[.waveX] ?? waveX
         animatedPreset.waveY = values[.waveY] ?? waveY
+        animatedPreset.waveMystery = values[.waveMystery] ?? waveMystery
+        animatedPreset.waveMode = values[.waveMode] ?? waveMode
+        animatedPreset.maximizeWaveColor = values[.waveBrighten] ?? maximizeWaveColor
+        animatedPreset.motionVectorX = values[.motionVectorX] ?? motionVectorX
+        animatedPreset.motionVectorY = values[.motionVectorY] ?? motionVectorY
+        animatedPreset.motionVectorDX = values[.motionVectorDX] ?? motionVectorDX
+        animatedPreset.motionVectorDY = values[.motionVectorDY] ?? motionVectorDY
+        animatedPreset.motionVectorLength = values[.motionVectorLength] ?? motionVectorLength
+        animatedPreset.motionVectorRed = values[.motionVectorRed] ?? motionVectorRed
+        animatedPreset.motionVectorGreen = values[.motionVectorGreen] ?? motionVectorGreen
+        animatedPreset.motionVectorBlue = values[.motionVectorBlue] ?? motionVectorBlue
+        animatedPreset.motionVectorAlpha = values[.motionVectorAlpha] ?? motionVectorAlpha
+        animatedPreset.meshX = values[.meshX] ?? meshX
+        animatedPreset.meshY = values[.meshY] ?? meshY
+        animatedPreset.pixelsX = values[.pixelsX] ?? pixelsX
+        animatedPreset.pixelsY = values[.pixelsY] ?? pixelsY
+        animatedPreset.aspectX = values[.aspectX] ?? aspectX
+        animatedPreset.aspectY = values[.aspectY] ?? aspectY
+        animatedPreset.blur1Min = values[.blur1Min] ?? blur1Min
+        animatedPreset.blur2Min = values[.blur2Min] ?? blur2Min
+        animatedPreset.blur3Min = values[.blur3Min] ?? blur3Min
+        animatedPreset.blur1Max = values[.blur1Max] ?? blur1Max
+        animatedPreset.blur2Max = values[.blur2Max] ?? blur2Max
+        animatedPreset.blur3Max = values[.blur3Max] ?? blur3Max
+        animatedPreset.blur1EdgeDarken = values[.blur1EdgeDarken] ?? blur1EdgeDarken
         animatedPreset.echoAlpha = values[.echoAlpha] ?? echoAlpha
         animatedPreset.echoZoom = values[.echoZoom] ?? echoZoom
         func shapeValue(_ index: Int, _ field: ProjectMDShapeField, _ fallback: Float) -> Float {
@@ -1965,6 +2466,34 @@ struct ProjectMDPreset {
         )
         animatedPreset.shapeCode1Color = simd_clamp(shape1Color, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
         animatedPreset.shapeCode1Border = simd_clamp(shape1Border, SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
+        if animatedPreset.shapeSlots.count < 4 {
+            animatedPreset.shapeSlots = (0..<4).map { ProjectMDShapeSlot(index: $0) }
+        }
+        animatedPreset.shapeSlots[0].geometry = animatedPreset.shapeCode
+        animatedPreset.shapeSlots[0].color = animatedPreset.shapeCodeColor
+        animatedPreset.shapeSlots[0].border = animatedPreset.shapeCodeBorder
+        animatedPreset.shapeSlots[1].geometry = animatedPreset.shapeCode1
+        animatedPreset.shapeSlots[1].color = animatedPreset.shapeCode1Color
+        animatedPreset.shapeSlots[1].border = animatedPreset.shapeCode1Border
+        for index in 2..<4 {
+            let base = shapeSlots.count > index ? shapeSlots[index] : ProjectMDShapeSlot(index: index)
+            var slot = animatedPreset.shapeSlots[index]
+            slot.geometry = SIMD4<Float>(
+                base.geometry.x,
+                min(max(shapeValue(index, .sides, base.geometry.y), 3), 100),
+                min(max(shapeValue(index, .x, base.geometry.z), 0), 1),
+                min(max(shapeValue(index, .y, base.geometry.w), 0), 1)
+            )
+            slot.color = simd_clamp(SIMD4<Float>(
+                shapeValue(index, .red, base.color.x), shapeValue(index, .green, base.color.y),
+                shapeValue(index, .blue, base.color.z), shapeValue(index, .alpha, base.color.w)
+            ), SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
+            slot.border = simd_clamp(SIMD4<Float>(
+                shapeValue(index, .borderRed, base.border.x), shapeValue(index, .borderGreen, base.border.y),
+                shapeValue(index, .borderBlue, base.border.z), shapeValue(index, .borderAlpha, base.border.w)
+            ), SIMD4<Float>(repeating: 0), SIMD4<Float>(repeating: 1))
+            animatedPreset.shapeSlots[index] = slot
+        }
         return animatedPreset
     }
 }
@@ -1979,6 +2508,7 @@ struct ProjectMDFrameUniforms {
 
 struct ProjectMDMilkdropFrameUniforms {
     var timeAudio: SIMD4<Float>
+    var attenuatedAudio: SIMD4<Float>
     var motion: SIMD4<Float>
     var center: SIMD4<Float>
     var color: SIMD4<Float>
@@ -2015,12 +2545,31 @@ struct ProjectMDMilkdropFrameUniforms {
     var registers0: SIMD4<Float>
     var registers1: SIMD4<Float>
     var textureInput: SIMD4<Float>
+    var frameExtras: SIMD4<Float>
+    var motionVectors: SIMD4<Float>
+    var motionVectorColor: SIMD4<Float>
+    var blur1: SIMD4<Float>
+    var blur2: SIMD4<Float>
+    var blur3: SIMD4<Float>
+    // x/y are direct aspect; z/w are their inverses.  Keeping this at the
+    // end preserves the ABI of the existing translated stages while allowing
+    // the semantic Metal warp vertex stage to consume the live RenderContext.
+    var renderContext: SIMD4<Float>
+    // When set, the CPU emits projectM's exact built-in waveform geometry and
+    // the fullscreen waveform shader suppresses its procedural approximation.
+    var builtInWaveformGeometry: Float
+    var warpAnimSpeed: Float
 }
 
 enum ProjectMDFrameTarget: Hashable {
     case zoom, rotation, warp, decay, centerX, centerY, translateX, translateY
-    case waveRed, waveGreen, waveBlue, waveAlpha, waveScale, waveX, waveY
+    case waveRed, waveGreen, waveBlue, waveAlpha, waveScale, waveX, waveY, waveMystery
+    case waveMode, waveBrighten
     case ringFrequency, ringSpeed, orbitFrequency, orbitSpeed, echoAlpha, echoZoom
+    case motionVectorX, motionVectorY, motionVectorDX, motionVectorDY, motionVectorLength
+    case motionVectorRed, motionVectorGreen, motionVectorBlue, motionVectorAlpha
+    case meshX, meshY, pixelsX, pixelsY, aspectX, aspectY
+    case blur1Min, blur2Min, blur3Min, blur1Max, blur2Max, blur3Max, blur1EdgeDarken
     case register(Int)
     case variable(String)
 
@@ -2041,12 +2590,37 @@ enum ProjectMDFrameTarget: Hashable {
         case "wave_scale", "fwave_scale": self = .waveScale
         case "wave_x", "fwavex": self = .waveX
         case "wave_y", "fwavey": self = .waveY
+        case "wave_mystery", "fwaveparam": self = .waveMystery
+        case "wave_mode": self = .waveMode
+        case "wave_brighten": self = .waveBrighten
         case "ring_frequency": self = .ringFrequency
         case "ring_speed": self = .ringSpeed
         case "orbit_frequency": self = .orbitFrequency
         case "orbit_speed": self = .orbitSpeed
         case "echo_alpha", "fvideoechoalpha": self = .echoAlpha
         case "echo_zoom", "fvideoechozoom": self = .echoZoom
+        case "mv_x": self = .motionVectorX
+        case "mv_y": self = .motionVectorY
+        case "mv_dx": self = .motionVectorDX
+        case "mv_dy": self = .motionVectorDY
+        case "mv_l": self = .motionVectorLength
+        case "mv_r": self = .motionVectorRed
+        case "mv_g": self = .motionVectorGreen
+        case "mv_b": self = .motionVectorBlue
+        case "mv_a": self = .motionVectorAlpha
+        case "meshx": self = .meshX
+        case "meshy": self = .meshY
+        case "pixelsx": self = .pixelsX
+        case "pixelsy": self = .pixelsY
+        case "aspectx": self = .aspectX
+        case "aspecty": self = .aspectY
+        case "blur1_min": self = .blur1Min
+        case "blur2_min": self = .blur2Min
+        case "blur3_min": self = .blur3Min
+        case "blur1_max": self = .blur1Max
+        case "blur2_max": self = .blur2Max
+        case "blur3_max": self = .blur3Max
+        case "blur1_edge_darken": self = .blur1EdgeDarken
         case "q1": self = .register(0)
         case "q2": self = .register(1)
         case "q3": self = .register(2)
@@ -2061,6 +2635,7 @@ enum ProjectMDFrameTarget: Hashable {
 }
 
 struct ProjectMDFrameEquation {
+    let source: String
     let target: ProjectMDFrameTarget
     let expression: ProjectMDExpression
     let memoryAssignment: ProjectMDMemoryAssignment?
@@ -2069,13 +2644,14 @@ struct ProjectMDFrameEquation {
         let parts = source.split(separator: "=", maxSplits: 1).map(String.init)
         guard parts.count == 2, let target = ProjectMDFrameTarget(name: parts[0]),
               let expression = ProjectMDExpression(source: parts[1]) else { return nil }
+        self.source = source
         self.target = target
         self.expression = expression
         self.memoryAssignment = ProjectMDMemoryAssignment(source: parts[0])
     }
 
     static func parseMany(source: String) -> [ProjectMDFrameEquation] {
-        source.split(separator: ";", omittingEmptySubsequences: true)
+        source.split(omittingEmptySubsequences: true, whereSeparator: { $0 == ";" || $0.isNewline })
             .compactMap { ProjectMDFrameEquation(source: String($0)) }
     }
 }
@@ -2094,7 +2670,7 @@ struct ProjectMDWaveEquation {
     }
 
     static func parseMany(source: String) -> [ProjectMDWaveEquation] {
-        source.split(separator: ";", omittingEmptySubsequences: true)
+        source.split(omittingEmptySubsequences: true, whereSeparator: { $0 == ";" || $0.isNewline })
             .compactMap { ProjectMDWaveEquation(source: String($0)) }
     }
 }
@@ -2173,7 +2749,7 @@ struct ProjectMDShapeEquation {
     }
 
     static func parseMany(shapeIndex: Int, source: String) -> [ProjectMDShapeEquation] {
-        source.split(separator: ";", omittingEmptySubsequences: true)
+        source.split(omittingEmptySubsequences: true, whereSeparator: { $0 == ";" || $0.isNewline })
             .compactMap { ProjectMDShapeEquation(shapeIndex: shapeIndex, source: String($0)) }
     }
 }
@@ -2181,13 +2757,16 @@ struct ProjectMDShapeEquation {
 struct ProjectMDPixelEquation {
     let key: String
     let source: String
-    let expression: ProjectMDExpression
+    let expression: ProjectMDExpression?
 
     init?(key: String, source: String) {
-        guard let expression = ProjectMDExpression(source: source) else { return nil }
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         self.key = key
         self.source = source
-        self.expression = expression
+        // Legacy fixtures sometimes store a single scalar expression. Keep
+        // that parsed form as a fallback, while multi-assignment MilkDrop
+        // blocks are owned by projectM-Eval through projectMPerPixelSource.
+        self.expression = ProjectMDExpression(source: source)
     }
 }
 

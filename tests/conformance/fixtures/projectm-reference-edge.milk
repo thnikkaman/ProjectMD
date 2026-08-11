@@ -1,0 +1,12 @@
+[preset00]
+duplicate=first value wins
+duplicate=second value is ignored
+fDecay=0.91 trailing tokens are accepted by stof
+bTexWrap 0
+per_frame_init_1=q1=0.25; q2=0.5;
+per_frame_1=q1=q1+1; zoom=zoom+q1;
+per_frame_2=q2=q2+time; warp=warp+q2;
+per_frame_3=q3=q3+0;
+per_pixel_1=zoom=zoom+x; sy=sy+q2;
+warp_1=`float4 sample_color = tex2D(sampler_main, uv);`
+warp_2=`return sample_color;`

@@ -17,8 +17,8 @@ the app.
 - Create an Xcode iOS app target on the Mac.
 - Build projectM as an arm64 static library or embedded framework.
 - Exclude the desktop SDL frontend and use an iOS-owned view.
-- Start with OpenGL ES only if it materially shortens the proof of concept;
-  isolate it behind `VisualizerRenderer` so it can be replaced.
+- Use Metal as the iOS renderer from the first validated target; keep the
+  backend behind `MetalVisualizerView`/`MetalPreviewRenderer` boundaries.
 - Bundle a small, legally cleared preset and texture set.
 - Use `AVAudioEngine` or an app-owned decoder/player to produce PCM frames.
 - Convert the audio callback data into projectM's expected channel/sample
@@ -35,15 +35,26 @@ the app.
 - Move preset and texture lookup into an asset/resource service.
 - Add graceful fallback behavior for incompatible presets.
 
-## Milestone 3 — native Metal path
+## Milestone 3 — Metal cutover and projectM parity
 
-- Inventory the projectM renderer's OpenGL operations and shader stages.
+- The initial Metal cutover is implemented: `MTKView` owns the display path,
+  the translated MSL is in the Xcode target, and the iOS target no longer
+  links the OpenGL host or archive.
+- The signed Metal build has launched on Daniel’s paired iPhone; the remaining
+  physical gates are sustained performance, memory, thermal, latency, and
+  interaction coverage.
+- Continue inventorying the projectM renderer's OpenGL operations and shader
+  stages as the reference for semantic parity.
 - Define a renderer-neutral frame/resource interface.
 - Implement Metal textures, render targets, blending, feedback buffers, and
   command-buffer submission.
 - Translate or compile projectM-generated shader programs for Metal.
 - Compare Metal output against the OpenGL reference using fixed audio fixtures.
-- Remove the OpenGL prototype from the release target once parity is proven.
+- Complete feature-corpus, signed physical-device, performance, and thermal
+  gates before calling the Metal path projectM-compatible.
+- Execute the dependency-aware work packages and acceptance protocols in
+  [`PROJECTM_PARITY_AND_QUALIFICATION_PLAN.md`](PROJECTM_PARITY_AND_QUALIFICATION_PLAN.md)
+  before making a full-parity or sustained-performance claim.
 
 ## Milestone 4 — music-player integration
 

@@ -18,12 +18,20 @@ isolation, not an accepted architecture.
 
 ## Current status
 
-The repository now contains a buildable SwiftUI iOS shell, the vendored
-projectM 4.1.7 OpenGL ES renderer built as an app-local static archive, and a
-native GLKView hosting surface. The old translated Metal shader source has
-been removed from the target. Native runtime and physical-device acceptance
-remain outstanding. See
+The repository now routes the iOS app through a Metal `MTKView` renderer. The
+translated Metal shader library is part of the target, and the old OpenGL ES
+host, bridge, archive build phase, and OpenGLES linker settings have been
+removed from the app target. The current Metal path is a bounded projectM /
+MilkDrop feature subset, not full projectM parity. Simulator and unsigned
+arm64 device-target builds pass. A prior signed development build was installed
+and smoke-tested on Daniel’s paired iPhone; the current source’s signed build
+remains gated by the Mac mini login-keychain `errSecInternalComponent` failure.
+See
 [docs/ROADMAP.md](docs/ROADMAP.md) for the staged implementation plan and
+[docs/METAL_PORT_PLAN.md](docs/METAL_PORT_PLAN.md) for the cutover/parity
+gates and current evidence,
+[docs/PROJECTM_PARITY_AND_QUALIFICATION_PLAN.md](docs/PROJECTM_PARITY_AND_QUALIFICATION_PLAN.md)
+for the full parity and sustained physical-device qualification program. See
 [docs/HANDOFF.md](docs/HANDOFF.md) for the authoritative continuation point.
 
 ## First technical target
@@ -36,10 +44,11 @@ The first working app should:
 4. Render one selected `.milk` preset at a stable display cadence.
 5. Allow the user to pause, resume, and choose another preset.
 
-The native bridge loads `.milk` files with projectM's own parser and requests
-projectM's own smooth preset transition. The audio bridge exposes stereo PCM
-input for the same app-owned stream used by the analyzer; transport of the
-raw tap buffer into the native renderer is the next integration step.
+The C projectM-Eval bridge evaluates the frame, per-pixel, wave, and shape
+contexts used by the Metal subset. Preset loading, transitions, and rendering
+are owned by the app's Metal path. The PCM adapter exposes stereo input for
+the same app-owned stream used by the analyzer without doing graphics work in
+the audio callback.
 
 Audio Diagnostic Mode freezes synthetic animation and displays the live PCM
 RMS and three band measurements, making the audio-to-visualizer control path
@@ -61,10 +70,12 @@ the PCM levels clear, and the completion is recorded diagnostically.
 Selected files can optionally loop for continuous visualization sessions.
 Selected-file playback also exposes a determinate progress bar that follows
 elapsed duration, pauses with playback, and resets at loop boundaries.
-The renderer bundles the projectM preset catalog, but test builds present only
-the feature fixtures currently under review. The full bundled human-made
-catalog remains importable for later compatibility work and is not included in
-test rotation. It presents curated
+The renderer bundles the projectM preset catalog. The picker presents the
+focused feature fixtures followed by the full bundled human-made catalog
+(9,795 `.milk` files) through the same Previous/Next, favorites, Shuffle, and
+optional auto-cycle controls. Catalog entries are discovered without parsing
+their contents at launch; only the active preset is parsed and cached. It
+presents curated
 built-in major styles—Concentric Feedback, Aurora Pulse, and Ember Spiral—plus
 incremental feature fixtures, beginning with Offset Wave and the restored
 100 Square projectM parser test. It now also includes Fractal Bloom, a
@@ -103,10 +114,11 @@ Audio-file and preset importing share one routed picker so either button remains
 usable. Imported presets stay active in the renderer and temporarily pause
 auto-cycling until **Use built-in** is selected. The imported file is copied to
 app-owned storage and restored after relaunch.
-The PCM tap follows Resonance's channel-safe RMS convention for interleaved and
-non-interleaved buffers while retaining ProjectMD's three Goertzel visualization
-bands. ProjectMD remains a standalone validation harness until this path is
-accepted for Resonance integration.
+The PCM tap follows Resonance's channel-safe ingress convention for interleaved
+and non-interleaved buffers and runs the projectM-compatible 576/480/1024
+waveform, FFT, alignment, and loudness analysis off the audio callback.
+ProjectMD remains a standalone validation harness until this path is accepted
+for Resonance integration.
 The complete control surface is vertically scrollable so the visualizer and
 diagnostics remain reachable on shorter screens.
 

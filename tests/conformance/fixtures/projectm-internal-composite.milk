@@ -1,0 +1,9 @@
+[preset00]
+version=200
+PSVERSION=2
+fDecay=0.96
+comp_1=`sampler2D sampler_fc_main;
+comp_2=shader_body
+comp_3={
+comp_4=ret = tex2D(sampler_fc_main, uv).rgb;
+comp_5=}

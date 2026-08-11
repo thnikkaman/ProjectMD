@@ -1,21 +1,70 @@
 # ProjectMD development handoff
 
-Last updated: 2026-08-03
+Last updated: 2026-08-09
 
 ## Current state
 
+### Current Metal-port checkpoint — 2026-08-09
+
+The working tree now contains the OpenGL-to-Metal target cutover described in
+[`docs/METAL_PORT_PLAN.md`](METAL_PORT_PLAN.md). `ContentView` uses the
+`MTKView` path, the restored MSL and shape shaders are target members, and the
+native OpenGL host/bridge/archive build phase are removed. Renderer checks pass
+locally and on `dan@macmini`; XcodeBuildMCP built and launched the app on the
+iPhone 17 Pro simulator at about 60 FPS, and separated screenshots differed.
+An unsigned arm64 iOS target build and product inspection also passed.
+The remaining full-parity and physical qualification program is specified in
+[`docs/PROJECTM_PARITY_AND_QUALIFICATION_PLAN.md`](PROJECTM_PARITY_AND_QUALIFICATION_PLAN.md).
+
+Latest current-source evidence: local renderer contracts pass; the remote
+simulator and unsigned arm64 device builds pass with Xcode 26.6/iOS SDK 26.5;
+the `simulator-v5-30s` run produced 2,775 valid samples over 46.248 seconds
+(CPU p95 2.905 ms, GPU p95 0.306 ms, interval p95 16.735 ms, memory slope
+0.223 MB/min, nominal thermal, zero command errors). The PCM implementation
+now uses projectM's 576/480/512 audio boundaries, MilkdropFFT
+envelope/equalization, waveform alignment, and loudness averaging. The bridge
+also has a raw projectM-Eval per-pixel context for the upstream x/y/rad/ang
+and ten mutable warp fields. The selected simulator preset still produces a
+largely flat field, so this is performance/runtime evidence and not visual
+parity evidence. The latest signed-device attempt, before the v5 scale-plane
+source update, failed at the first CodeSign step with
+`errSecInternalComponent` even though Xcode selects the valid development
+identity/profile; this is a Mac mini keychain-unlock prerequisite, not a
+source compile failure. A fresh signed v5 physical run is still required.
+
+The latest current-source `simulator-v5-30s` run is retained under
+`tests/artifacts/qualification/simulator-v5/`: 2,775 valid samples over
+46.248 seconds, CPU p95 2.905 ms, GPU p95 0.306 ms, interval p95 16.735 ms,
+memory slope 0.223 MB/min, zero command errors, and zero serious/critical
+thermal samples under explicit interim simulator budgets. The matching
+unsigned `iphoneos` arm64 build passed after the per-pixel scale-plane upload
+fix. This is still not physical thermal or full visual-parity evidence.
+
+Daniel's paired iPhone now has the signed bundle version `24` installed. The
+project selects personal team `GKR8ZY2KBN`, Xcode generated the app-development
+profile, and strict code-signature verification passed. After the one-time
+Developer App trust action, `xcrun devicectl device process launch` returned
+`RC:0` and the app process remained alive. A QuickTime capture of the physical
+screen is retained as [`ProjectMD-iphone.png`](../ProjectMD-iphone.png); its
+diagnostics read `59.8 FPS`, `4.56 ms`, and `Estimated misses: 0`. Appium
+WebDriverAgent signing was attempted but hit the SSH keychain error
+`errSecInternalComponent`, so direct Xcode/devicectl launch plus the physical
+screen capture are the completed smoke evidence. Full parity and sustained
+performance/thermal qualification remain open.
+
 - Project: ProjectMD
-- Current release: `0.2.0` (build `2`), release tag `v0.2.0`.
+- Current release: `0.2.0` (build `2`), release tag `v0.2.0`; current signed
+  development bundle: build `24`.
 - Purpose: iPhone MilkDrop/projectM visualizer that can later live inside a
   music player.
 - Host used for scaffold: SaiyanServer, Windows.
-- Mac checkout: `/Users/brian/ProjectMD` on `main`, cloned from
+- Mac checkout: `/Users/macos/Documents/ProjectMD` on `main`, cloned from
   `https://github.com/thnikkaman/ProjectMD.git`.
 - Repository state: standalone iOS visualizer harness with the translated
   Metal MilkDrop subset, persisted imported presets, the official Cream of the
   Crop catalog, bounded per-frame equation support, and a channel-safe PCM
-  analyzer aligned with Resonance. The current iteration is ready to commit
-  and push from the ProjectMD feature branch.
+  analyzer aligned with Resonance. The current Metal-port iteration remains
+  uncommitted in the working tree for review.
 - Toolchain evidence: Xcode 26.6 (17F113), Swift 6.3.3, deployment target
   iOS 17.0, Swift language mode 5.0.
 - Validation evidence: `xcodebuild -list` succeeded; unsigned Debug builds
@@ -27,12 +76,13 @@ Last updated: 2026-08-03
 - Build warnings: Xcode reports the existing empty supported-platforms
   destination warning; AppIntents metadata extraction is skipped because the
   target has no AppIntents dependency. Neither blocked compilation.
-- Runtime state: the updated Debug build is installed, but not launched, on
+- Runtime state: the updated Debug build is installed and has been launched on
   the iPhone 17 Pro simulator
-  (`75BAB492-8B4C-4496-889C-020C7E746243`). The installed bundle is
-  `com.thnikkaman.ProjectMD`, build `1`. The launch-time Metal feedback
-  fallback remains available; pressing the proof-of-concept button selects the
-  translated MilkDrop subset and starts the generated audio source.
+  (`75BAB492-8B4C-4496-889C-020C7E746243`). The physical device also has
+  `com.thnikkaman.ProjectMD`, version `0.2.0`, build `24`, installed and
+  running. The launch-time Metal feedback fallback remains available; pressing
+  the proof-of-concept button selects the translated MilkDrop subset and starts
+  the generated audio source.
 - Diagnostics: the app now has opt-in local structured logging at
   `Documents/ProjectMD-Diagnostics.log`, with a 512 KiB bound and a UI preview.
   Events cover launch, playback state, PCM-adapter readiness, renderer state,
@@ -44,9 +94,9 @@ Last updated: 2026-08-03
   OpenGL ES builds, so no projectM binary is claimed yet.
 - Bridge status: `CProjectMBridge` is wired through the bridging header and
   links the upstream C-only projectM-Eval component. It reports
-  `projectm-eval-ready+metal-milkdrop-subset` after the deterministic
-  expression probe, then enables the translated Metal stage; the upstream
-  OpenGL projectM renderer is not linked.
+  `projectm-eval-frame-pixel-wave-shape+metal-milkdrop-subset` after the
+  deterministic expression probe, then enables the translated Metal stage;
+  the upstream OpenGL projectM renderer is not linked.
 - Renderer: a first Metal-backed feedback preview now runs at a preferred
   60 FPS without audio. It owns two rotating RGBA render textures, a
   fullscreen warp/feedback fragment, a translated MilkDrop subset fragment, a
@@ -55,11 +105,12 @@ Last updated: 2026-08-03
   `Concentric Feedback` preset supplies both the fallback parameters and the
   subset's typed time/audio, motion, center, and color uniforms. It is not the
   upstream projectM engine.
-- PCM transport: `ProjectMDPCMLevel.c` uses a C11 atomic float so the audio
-  tap can publish RMS level without Swift locks, queues, file I/O, or UI work.
-  It now publishes RMS plus three atomic Goertzel measurements centered at
-  220 Hz, 880 Hz, and 3520 Hz. The Metal renderer reads those levels on its
-  display callback.
+- PCM transport: `ProjectMDPCMLevel.c` uses C11 atomics so the audio tap can
+  publish level data without Swift locks, queues, file I/O, or UI work. The
+  frame analyzer now follows projectM's 576-sample input, 480-sample waveform,
+  512-bin spectrum, MilkdropFFT envelope/equalization, waveform alignment, and
+  current/attenuated loudness average boundaries. The Metal renderer consumes
+  bounded downsampled views of that frame data on its display callback.
 - Simulator evidence: the Metal feedback build was installed and launched on
   the iPhone 17 Pro simulator. A screenshot visually confirmed animated
   concentric feedback rings before audio started. Diagnostics recorded the
@@ -78,8 +129,9 @@ Last updated: 2026-08-03
   unsigned Debug physical-device-target compilation passed. The simulator
   build was installed in place without launching it. The new subset takeover
   uses a bounded transition parameter, and the waveform overlay has a separate
-  texture/pipeline lifecycle. Its waveform is procedural and driven by the
-  existing RMS-derived test levels, not a real FFT buffer. Xcode retained the known
+  texture/pipeline lifecycle. Historical notes in this handoff describe the
+  earlier procedural/RMS waveform; the current path uploads analyzer-derived
+  waveform and spectrum textures. Xcode retained the known
   harmless AppIntents metadata-skip warning because the target has no
   `AppIntents.framework` dependency.
 - Frequency-response iteration: the PCM tap now computes bounded bass/mid/

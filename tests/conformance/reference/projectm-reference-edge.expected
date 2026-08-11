@@ -1,0 +1,7 @@
+parser duplicate=first value wins
+parser fDecay=0.91 trailing tokens are accepted by stof
+code per_frame_init_=q1=0.25; q2=0.5;\n
+code per_frame_=q1=q1+1; zoom=zoom+q1;\nq2=q2+time; warp=warp+q2;\nq3=q3+0;\n
+frame 0 q1=1.250000 q2=1.000000 zoom=2.250000 warp=2.000000 wave_a=0.800000 ib_r=0.250000
+frame 1 q1=1.250000 q2=2.000000 zoom=2.250000 warp=3.000000 wave_a=0.800000 ib_r=0.250000
+pixel zoom=2.450000 sy=3.000000 q2=2.000000

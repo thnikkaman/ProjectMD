@@ -3,8 +3,10 @@ import simd
 
 /// Loads the app-owned, metadata-only preset subset from bundled `.milk`
 /// resources. It accepts both ProjectMD metadata and standard MilkDrop-style
-/// `[preset00]` scalar fields; arbitrary equations and shaders remain a future
-/// parser phase. Resource I/O never occurs in the renderer or audio callback.
+/// `[preset00]` scalar fields plus the bounded projectM-Eval frame, wave, and
+/// shape programs used by the Metal runtime. Full custom composite-shader
+/// translation and resource-semantic closure remain explicit parity work.
+/// Resource I/O never occurs in the renderer or audio callback.
 enum ProjectMDPresetCatalog {
     private final class PresetBox: NSObject {
         let value: ProjectMDPreset
@@ -20,6 +22,27 @@ enum ProjectMDPresetCatalog {
     private static let parsedPresetCache = NSCache<NSURL, PresetBox>()
 
     static func choices() -> [ProjectMDPresetChoice] {
+        // Keep the built-in experience usable even when the optional
+        // MilkDrop3 review archive has not been staged into the app bundle.
+        // These entries are the deterministic Metal smoke-test set and also
+        // provide a safe fallback for a fresh install with no imported file.
+        let builtInChoices = [
+            ProjectMDPresetChoice(id: "concentricFeedback", displayName: "Concentric Feedback", fallback: .concentricFeedback),
+            ProjectMDPresetChoice(id: "auroraPulse", displayName: "Aurora Pulse", fallback: .auroraPulse),
+            ProjectMDPresetChoice(id: "emberSpiral", displayName: "Ember Spiral", fallback: .emberSpiral),
+            ProjectMDPresetChoice(id: "positionedWave", displayName: "Offset Wave", fallback: .positionedWave),
+            ProjectMDPresetChoice(
+                id: "projectm-test-100-square",
+                displayName: "100 Square (projectM test)",
+                url: Bundle.main.url(forResource: "100-square", withExtension: "milk"),
+                fallback: .concentricFeedback
+            ),
+            ProjectMDPresetChoice(id: "additiveWave", displayName: "Additive Wave", fallback: .additiveWave),
+            ProjectMDPresetChoice(id: "dottedWave", displayName: "Dotted Wave", fallback: .dottedWave),
+            ProjectMDPresetChoice(id: "thickWave", displayName: "Thick Wave", fallback: .thickWave),
+            ProjectMDPresetChoice(id: "spectrumWave", displayName: "Spectrum Wave", fallback: .spectrumWave),
+            ProjectMDPresetChoice(id: "projectmd.fractal-bloom", displayName: "Fractal Bloom", fallback: .fractalBloom)
+        ]
         let humanFixtures: [(String, String)] = [
             ("MilkDrop2077.034 The Escargot 006f", "Escargot 006f · wavecode + shapes"),
             ("MilkDrop2077.040 Sand Rose 3", "Sand Rose 3 · sprite"),
@@ -35,7 +58,8 @@ enum ProjectMDPresetCatalog {
         // This is a focused, asset-backed review batch generated from
         // Downloads/milkdrop3.zip. The archive's dependent textures, sprites,
         // shapes, waves, and data files are bundled beside these presets.
-        return humanFixtures.compactMap { resourceName, displayName in
+        let bundledFixtures: [ProjectMDPresetChoice] = humanFixtures.compactMap { entry in
+            let (resourceName, displayName) = entry
             guard let url = Bundle.main.url(
                 forResource: resourceName,
                 withExtension: "milk",
@@ -45,6 +69,41 @@ enum ProjectMDPresetCatalog {
             }
             return ProjectMDPresetChoice(
                 id: "projectmd.milkdrop3.\(resourceName)",
+                displayName: displayName,
+                url: url,
+                fallback: .fractalBloom
+            )
+        }
+        return builtInChoices + bundledFixtures + creamOfTheCropChoices()
+    }
+
+    /// Enumerate the bundled Cream of the Crop files without opening or
+    /// parsing them. Catalog discovery runs off the main actor; only the
+    /// active choice is parsed and cached by `ProjectMDPresetChoice.preset`.
+    private static func creamOfTheCropChoices() -> [ProjectMDPresetChoice] {
+        guard let root = Bundle.main.url(forResource: "CreamOfTheCrop", withExtension: nil) else {
+            return []
+        }
+        let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
+        let urls = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        )?.compactMap { $0 as? URL }
+            .filter { url in
+                guard url.pathExtension.lowercased() == "milk" else { return false }
+                return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+            }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending } ?? []
+
+        return urls.map { url in
+            let relativePath = String(url.path.dropFirst(rootPath.count))
+            let relativeComponents = relativePath.split(separator: "/").map(String.init)
+            let filename = url.deletingPathExtension().lastPathComponent
+            let category = relativeComponents.dropLast().joined(separator: " / ")
+            let displayName = category.isEmpty ? filename : "\(category) · \(filename)"
+            return ProjectMDPresetChoice(
+                id: "projectmd.cream-of-the-crop.\(relativePath)",
                 displayName: displayName,
                 url: url,
                 fallback: .fractalBloom
@@ -65,7 +124,9 @@ enum ProjectMDPresetCatalog {
               let values = parse(text) else {
             return nil
         }
-        return ProjectMDPreset(values: values, fallback: fallback)
+        var parsed = ProjectMDPreset(values: values, fallback: fallback)
+        parsed.sourceURL = url.standardizedFileURL
+        return parsed
     }
 
     static func cachedPreset(url: URL, fallback: ProjectMDPreset) -> ProjectMDPreset? {
@@ -82,23 +143,19 @@ enum ProjectMDPresetCatalog {
 
     private static func parse(_ text: String) -> [String: String]? {
         var values: [String: String] = [:]
-        var inPresetSection = false
         for rawLine in text.split(whereSeparator: \.isNewline) {
-            let line = String(rawLine).trimmingCharacters(in: .whitespacesAndNewlines)
-            if line.hasPrefix("[") {
-                let section = line.lowercased()
-                inPresetSection = section == "[projectmd]" || section.hasPrefix("[preset")
+            let line = String(rawLine)
+            guard let separator = line.firstIndex(where: { $0 == " " || $0 == "=" }),
+                  separator != line.startIndex else {
                 continue
             }
-            guard inPresetSection, !line.isEmpty, !line.hasPrefix("#"), !line.hasPrefix("//"), let separator = line.firstIndex(of: "=") else {
-                continue
-            }
-            let key = String(line[..<separator]).trimmingCharacters(in: .whitespaces)
+            let key = String(line[..<separator])
             let value = String(line[line.index(after: separator)...])
-                .components(separatedBy: "//").first?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .trimmingCharacters(in: CharacterSet(charactersIn: ";")) ?? ""
-            values[key] = value
+            // Upstream PresetFileParser keeps the first occurrence, which is
+            // observable for duplicate MilkDrop keys and code fragments.
+            if values[key] == nil {
+                values[key] = value
+            }
         }
         return values.isEmpty ? nil : values
     }
@@ -175,6 +232,7 @@ struct ProjectMDPresetChoice: Identifiable {
             waveScale: parsed.waveScale,
             waveX: parsed.waveX,
             waveY: parsed.waveY,
+            waveMystery: parsed.waveMystery,
             waveAdditive: parsed.waveAdditive,
             waveDots: parsed.waveDots,
             waveThick: parsed.waveThick,
@@ -237,25 +295,64 @@ struct ProjectMDPresetChoice: Identifiable {
             waveCode2Separation: parsed.waveCode2Separation,
             compositeMode: parsed.compositeMode,
             shaderMode: parsed.shaderMode,
+            warpShaderVersion: parsed.warpShaderVersion,
+            compositeShaderVersion: parsed.compositeShaderVersion,
+            warpShaderSource: parsed.warpShaderSource,
+            compositeShaderSource: parsed.compositeShaderSource,
             perPointWarp: parsed.perPointWarp,
             perPixelWarp: parsed.perPixelWarp,
             styleMode: catalogStyleMode,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
+            motionVectorX: parsed.motionVectorX,
+            motionVectorY: parsed.motionVectorY,
+            motionVectorDX: parsed.motionVectorDX,
+            motionVectorDY: parsed.motionVectorDY,
+            motionVectorLength: parsed.motionVectorLength,
+            motionVectorRed: parsed.motionVectorRed,
+            motionVectorGreen: parsed.motionVectorGreen,
+            motionVectorBlue: parsed.motionVectorBlue,
+            motionVectorAlpha: parsed.motionVectorAlpha,
+            meshX: parsed.meshX,
+            meshY: parsed.meshY,
+            pixelsX: parsed.pixelsX,
+            pixelsY: parsed.pixelsY,
+            aspectX: parsed.aspectX,
+            aspectY: parsed.aspectY,
+            blur1Min: parsed.blur1Min,
+            blur2Min: parsed.blur2Min,
+            blur3Min: parsed.blur3Min,
+            blur1Max: parsed.blur1Max,
+            blur2Max: parsed.blur2Max,
+            blur3Max: parsed.blur3Max,
+            blur1EdgeDarken: parsed.blur1EdgeDarken,
             frameEquations: parsed.frameEquations,
             waveEquations: parsed.waveEquations,
             shapeEquations: parsed.shapeEquations,
             shapeInitSources: parsed.shapeInitSources,
             shapePerFrameSources: parsed.shapePerFrameSources,
             pixelEquations: parsed.pixelEquations,
-            vertexEquations: parsed.vertexEquations
+            vertexEquations: parsed.vertexEquations,
+            waveCodeSlots: parsed.waveCodeSlots,
+            shapeSlots: parsed.shapeSlots,
+            perFrameInitSources: parsed.perFrameInitSources
         )
     }
 
     /// Resolve the first image asset named by a bundled MilkDrop preset.
     /// A manually imported texture still takes precedence in the view layer.
     var assetTextureURL: URL? {
-        guard let url, url.path.contains("/MilkDrop3Test/") else { return nil }
+        guard let url else { return nil }
+        return ProjectMDPresetChoice.assetTextureURL(for: url)
+    }
+
+    static func assetTextureURL(for preset: ProjectMDPreset) -> URL? {
+        guard let url = preset.sourceURL else { return nil }
+        return assetTextureURL(for: url)
+    }
+
+    private static func assetTextureURL(for url: URL) -> URL? {
+        guard url.path.contains("/MilkDrop3Test/") else { return nil }
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         // MilkDrop3 presets commonly use a separate warp sampler for the
         // feedback background and a SpriteName for custom shapes. The native

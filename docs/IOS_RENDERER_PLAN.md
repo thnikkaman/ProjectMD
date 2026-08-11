@@ -1,8 +1,11 @@
 # iOS renderer boundary
 
-ProjectMD pins projectM `v4.1.7`, but that release's upstream CMake logic
-rejects OpenGL ES when the platform is iOS. The app therefore keeps two
-separate boundaries:
+ProjectMD pins projectM `v4.1.7`. The iOS target now uses one app renderer
+boundary: Metal owns presentation, while the renderer-independent C bridge
+retains the projectM-Eval expression/shape runtime. The vendored upstream
+OpenGL source remains reference material and is not linked into the app.
+
+The boundaries are:
 
 1. `ProjectMBridge` owns the future C-compatible projectM calls and PCM feed.
    The current `CProjectMBridge` crosses the Swift/C boundary, links the
@@ -74,6 +77,7 @@ putting parser or C++ ownership into SwiftUI.
 
 The next projectM integration work must inventory the upstream renderer's
 OpenGL calls, shader assumptions, feedback textures, and framebuffer lifecycle
-before selecting a platform strategy. A Metal implementation should be added
-behind the same renderer ownership boundary and compared against fixed audio
-fixtures. The current blue pulse is a diagnostic preview, not projectM output.
+as the reference for semantic parity. The current Metal output is a bounded
+translated subset, not full upstream projectM output. Full parity and signed
+physical-device acceptance remain separate gates in
+`docs/METAL_PORT_PLAN.md`.

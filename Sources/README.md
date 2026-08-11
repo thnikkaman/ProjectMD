@@ -1,12 +1,17 @@
-# Source layout placeholder
+# Source layout
 
-The first Mac-side implementation should add these targets:
+The iOS target is a SwiftUI/UIKit application with a Metal renderer:
 
-- `ProjectMDApp`: SwiftUI/UIKit application and user interface.
-- `ProjectMBridge`: Objective-C++/C wrapper around the projectM C API.
-- `ProjectMRenderer`: renderer backend and iOS display-surface integration.
-- `ProjectMAudio`: PCM buffering and audio-session adapter.
+- `ProjectMDApp.swift`: SwiftUI/UIKit controls, preset runtime, Metal host,
+  and renderer coordination.
+- `ProjectMDProjectMBridge.c/.h`: C projectM-Eval frame, per-pixel, wave, and
+  shape bridge used by the translated Metal path.
+- `ProjectMDPCMLevel.c/.h`: app-owned PCM transport and projectM-shaped audio
+  analysis: 576-sample rolling window, 480-sample waveform, 512-bin spectrum,
+  MilkdropFFT envelope/equalization, waveform alignment, and loudness averages.
+- `ProjectMDRenderer.metal`: fullscreen, feedback, procedural-family,
+  waveform, and presentation shaders.
+- `ProjectMDRendererShapes.metal`: shape geometry and texture overlay shaders.
 
-This placeholder is intentional until the target platform can be compiled with
-Xcode; it prevents a non-buildable desktop scaffold from being mistaken for a
-validated iOS application.
+The target no longer links the upstream OpenGL renderer. Vendored upstream
+sources remain available for provenance and future semantic-parity work.
