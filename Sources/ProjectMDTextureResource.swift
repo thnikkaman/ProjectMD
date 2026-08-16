@@ -63,20 +63,26 @@ enum ProjectMDTextureResourceResolver {
             break
         }
 
-        let builtinName = resource.normalizedName.lowercased()
+        // projectM's two-letter sampler qualifier is addressing state, not
+        // part of the asset filename.  Keep this normalization in the
+        // resolver as well as the translator so resources assembled by an
+        // older cached program cannot accidentally search for `fw_clouds`.
+        let builtinName = unqualifiedSamplerName(resource.normalizedName)
         if ["noise_lq", "noise_lq_lite", "noise_mq", "noise_hq",
-            "noisevol_lq", "noisevol_hq"].contains(builtinName) {
+            "noisevol_lq", "noisevol_hq"].contains(builtinName)
+            || builtinName.range(of: #"^rand(?:0[0-9]|1[0-5])$"#, options: .regularExpression) != nil {
             return ProjectMDTextureResourceResolution(
                 sourceName: resource.sourceName,
                 normalizedName: resource.normalizedName,
                 className: resource.className,
                 status: .internalNoise,
                 url: nil,
-                message: "projectM deterministic built-in noise resource"
+                message: "projectM generated noise/random resource"
             )
         }
 
-        guard isSafeResourceStem(resource.normalizedName) else {
+        let resourceStem = unqualifiedSamplerName(resource.normalizedName)
+        guard isSafeResourceStem(resourceStem) else {
             return ProjectMDTextureResourceResolution(
                 sourceName: resource.sourceName,
                 normalizedName: resource.normalizedName,
@@ -95,7 +101,7 @@ enum ProjectMDTextureResourceResolver {
             let presetDirectory = presetURL.deletingLastPathComponent()
             let presetRoot = presetDirectory.deletingLastPathComponent()
             candidates.append(contentsOf: candidateURLs(
-                stem: resource.normalizedName,
+                stem: resourceStem,
                 directories: [
                     presetDirectory,
                     presetDirectory.appendingPathComponent("textures", isDirectory: true),
@@ -105,7 +111,7 @@ enum ProjectMDTextureResourceResolver {
                 ]
             ))
         }
-        candidates.append(contentsOf: bundleURLs(stem: resource.normalizedName, bundle: bundle))
+        candidates.append(contentsOf: bundleURLs(stem: resourceStem, bundle: bundle))
 
         var sawOversized = false
         for candidate in uniqueURLs(candidates) {
@@ -149,6 +155,15 @@ enum ProjectMDTextureResourceResolver {
         }
     }
 
+    private static func unqualifiedSamplerName(_ name: String) -> String {
+        let lower = name.lowercased()
+        let prefixes = ["fc_", "cf_", "fw_", "wf_", "pc_", "cp_", "pw_", "wp_"]
+        for prefix in prefixes where lower.hasPrefix(prefix) {
+            return String(name.dropFirst(prefix.count))
+        }
+        return name
+    }
+
     private static func candidateURLs(stem: String, directories: [URL]) -> [URL] {
         directories.flatMap { directory in
             supportedExtensions.map { directory.appendingPathComponent(stem).appendingPathExtension($0) }
@@ -156,7 +171,27 @@ enum ProjectMDTextureResourceResolver {
     }
 
     private static func bundleURLs(stem: String, bundle: Bundle) -> [URL] {
-        supportedExtensions.compactMap { bundle.url(forResource: stem, withExtension: $0) }
+        // The OpenGL reference gives projectM a stable texture-root list. The
+        // iOS bundle keeps the same roots under MilkDrop3Test, so a sampler
+        // such as `sampler_cells` must not be limited to the bundle's top
+        // level. Keep the search bounded to the packaged roots rather than
+        // walking the full preset catalog for every translated program.
+        let subdirectories = [
+            "MilkDrop3Test/textures",
+            "MilkDrop3Test/sprites",
+            "MilkDrop3Test",
+            "textures",
+            "sprites"
+        ]
+        var urls = supportedExtensions.compactMap {
+            bundle.url(forResource: stem, withExtension: $0)
+        }
+        for subdirectory in subdirectories {
+            urls.append(contentsOf: supportedExtensions.compactMap {
+                bundle.url(forResource: stem, withExtension: $0, subdirectory: subdirectory)
+            })
+        }
+        return urls
     }
 
     private static func uniqueURLs(_ urls: [URL]) -> [URL] {

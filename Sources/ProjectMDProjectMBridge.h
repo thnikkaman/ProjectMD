@@ -317,6 +317,23 @@ int projectmd_projectm_bridge_evaluate_wave_frame(
     float frame
 );
 
+// Evaluate one custom waveform's per-frame program and return the mutable
+// state that projectM carries into its per-point context and draw pass.
+int projectmd_projectm_bridge_evaluate_wave_frame_state(
+    ProjectMDProjectMBridge *bridge,
+    int wave_index,
+    float time,
+    float bass,
+    float mid,
+    float treble,
+    float bass_att,
+    float mid_att,
+    float treble_att,
+    float fps,
+    float frame,
+    ProjectMDWaveState *state
+);
+
 int projectmd_projectm_bridge_evaluate_wave_point(
     ProjectMDProjectMBridge *bridge,
     int wave_index,

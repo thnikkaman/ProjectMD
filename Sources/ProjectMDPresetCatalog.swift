@@ -71,7 +71,7 @@ enum ProjectMDPresetCatalog {
                 id: "projectmd.milkdrop3.\(resourceName)",
                 displayName: displayName,
                 url: url,
-                fallback: .fractalBloom
+                fallback: .concentricFeedback
             )
         }
         return builtInChoices + bundledFixtures + creamOfTheCropChoices()
@@ -106,7 +106,7 @@ enum ProjectMDPresetCatalog {
                 id: "projectmd.cream-of-the-crop.\(relativePath)",
                 displayName: displayName,
                 url: url,
-                fallback: .fractalBloom
+                fallback: .concentricFeedback
             )
         }
     }
@@ -119,6 +119,22 @@ enum ProjectMDPresetCatalog {
         return preset
     }
 
+    /// projectM renders this exact idle preset before handing a newly loaded
+    /// MilkDrop preset the outgoing framebuffer. Keeping the source bundled
+    /// makes the Metal transition begin with the same authored feedback field
+    /// as the OpenGL reference instead of a procedural substitute.
+    static func projectMIdlePreset() -> ProjectMDPreset? {
+        guard let url = Bundle.main.url(forResource: "ProjectMIdle", withExtension: "milk"),
+              let parsed = preset(url: url, fallback: .concentricFeedback) else {
+            return nil
+        }
+        var idle = parsed
+        idle.identifier = "projectm.idle"
+        idle.displayName = "projectM Idle"
+        idle.sourceURL = nil
+        return idle
+    }
+
     static func preset(url: URL, fallback: ProjectMDPreset) -> ProjectMDPreset? {
         guard let text = try? String(contentsOf: url, encoding: .utf8),
               let values = parse(text) else {
@@ -126,6 +142,21 @@ enum ProjectMDPresetCatalog {
         }
         var parsed = ProjectMDPreset(values: values, fallback: fallback)
         parsed.sourceURL = url.standardizedFileURL
+        // A raw .milk file commonly has no ProjectMD identifier or display
+        // name, so ProjectMDPreset(values:fallback:) necessarily inherits
+        // the fallback's identity.  That makes an imported file look like
+        // the built-in preset to renderer state, temporal seeds, and UI.
+        // Give source-only imports an identity derived from the canonical
+        // copied path while preserving explicit metadata when present.
+        if values["identifier"] == nil {
+            let hash = url.standardizedFileURL.path.utf8.reduce(UInt32(2_166_136_261)) { value, byte in
+                (value ^ UInt32(byte)) &* 16_777_619
+            }
+            parsed.identifier = String(format: "projectmd.imported.%08x", hash)
+        }
+        if values["display_name"] == nil {
+            parsed.displayName = url.deletingPathExtension().lastPathComponent
+        }
         return parsed
     }
 
@@ -177,35 +208,6 @@ struct ProjectMDPresetChoice: Identifiable {
     var preset: ProjectMDPreset {
         guard let url, let parsed = ProjectMDPresetCatalog.cachedPreset(url: url, fallback: fallback) else {
             return fallback
-        }
-        // Standard MilkDrop files do not carry ProjectMD's render-family
-        // selector. Their scalar features often infer the same family even
-        // when the catalog section represents a genuinely different visual
-        // style. Use the official catalog taxonomy as a deterministic family
-        // hint so the bundled library exercises distinct geometry pipelines;
-        // ProjectMD-native presets still use their explicit style directly.
-        let catalogPath = url.path
-        let catalogStyleMode: Float
-        if catalogPath.contains("/Particles/") {
-            catalogStyleMode = 5
-        } else if catalogPath.contains("/Reaction/Maze/") {
-            catalogStyleMode = 6
-        } else if catalogPath.contains("/Geometric/") {
-            catalogStyleMode = 7
-        } else if catalogPath.contains("/Waveform/") {
-            catalogStyleMode = 8
-        } else if catalogPath.contains("/Reaction/Automata/") {
-            catalogStyleMode = 9
-        } else if catalogPath.contains("/Fractal/") || catalogPath.contains("/Reaction/Cloudy/") {
-            catalogStyleMode = 10
-        } else if catalogPath.contains("/Dancer/") {
-            catalogStyleMode = 12
-        } else if catalogPath.contains("/Sparkle/") {
-            catalogStyleMode = 13
-        } else if catalogPath.contains("/Reaction/Rorschach/") {
-            catalogStyleMode = 14
-        } else {
-            catalogStyleMode = parsed.styleMode
         }
         // Give every catalog entry a stable identity even when the source file
         // omits ProjectMD metadata and the parser falls back to its defaults.
@@ -301,7 +303,7 @@ struct ProjectMDPresetChoice: Identifiable {
             compositeShaderSource: parsed.compositeShaderSource,
             perPointWarp: parsed.perPointWarp,
             perPixelWarp: parsed.perPixelWarp,
-            styleMode: catalogStyleMode,
+            styleMode: parsed.styleMode,
             echoAlpha: parsed.echoAlpha,
             echoZoom: parsed.echoZoom,
             motionVectorX: parsed.motionVectorX,
@@ -327,6 +329,7 @@ struct ProjectMDPresetChoice: Identifiable {
             blur3Max: parsed.blur3Max,
             blur1EdgeDarken: parsed.blur1EdgeDarken,
             frameEquations: parsed.frameEquations,
+            projectMPerFrameSourceOverride: parsed.projectMPerFrameSourceOverride,
             waveEquations: parsed.waveEquations,
             shapeEquations: parsed.shapeEquations,
             shapeInitSources: parsed.shapeInitSources,

@@ -28,13 +28,41 @@ struct ShaderTranslationChecks {
         require(translated.resources.count == 1, "main sampler should produce one resource")
         require(translated.resources[0].className == "main", "main sampler class")
         require(translated.metalSource.contains("projectmd_sample_0"), "sample helper should be emitted")
-        require(translated.metalSource.contains("sampler projectmd_sampler [[sampler(0)]],"), "texture argument list must be comma separated")
+        require(translated.metalSource.contains("sampler projectmd_sampler_0 [[sampler(0)]],"), "sampler argument list must be emitted with the resource ABI")
         require(translated.metalSource.contains("projectmd_dynamic_warp_vertex"), "warp vertex wrapper should be emitted")
         require(translated.metalSource.contains("#define aspect projectmd_uniforms.c0"), "aspect binding should be emitted")
         require(translated.metalSource.contains("#define q1 projectmd_uniforms.register0.x"), "q binding should be emitted")
         require(translated.metalSource.contains("float3x4 rot_d1"), "projectM rotation matrix ABI should be emitted")
         require(translated.metalSource.contains("#define rot_d1 projectmd_uniforms.rot_d1"), "rotation matrix alias should be emitted")
         require(translated.metalSource.contains("projectmd_mul(float3 lhs, float3x4 rhs)"), "rotation matrix multiplication overload should be emitted")
+
+        let graphOwnedBlur = ProjectMDShaderTranslator.translate(
+            stage: .composite,
+            version: 3,
+            source: """
+            sampler2D sampler_main;
+            sampler sampler_noise_lq;
+            float4 texsize_main;
+            float4 texsize_noise_lq;
+            shader_body {
+                float3 blur1 = GetBlur1(uv);
+                float3 blur2 = GetBlur2(uv);
+                float3 blur3 = GetBlur3(uv);
+                ret = tex2D(sampler_main, uv) + blur1 + blur2 + blur3
+                    + tex2D(sampler_noise_lq, uv).xyz * texsize_noise_lq.z;
+            }
+            """
+        )
+        require(graphOwnedBlur.status == .translated, "graph-owned blur fixture should translate")
+        require(graphOwnedBlur.resources.contains { $0.className == "blur1" && $0.textureIndex == 16 }, "GetBlur1 must reserve texture 16")
+        require(graphOwnedBlur.resources.contains { $0.className == "blur2" && $0.textureIndex == 17 }, "GetBlur2 must reserve texture 17")
+        require(graphOwnedBlur.resources.contains { $0.className == "blur3" && $0.textureIndex == 18 }, "GetBlur3 must reserve texture 18")
+        require(graphOwnedBlur.metalSource.contains("sampler projectmd_sampler_13 [[sampler(13)]]"), "blur1 sampler must stay in Metal's legal sampler range")
+        require(graphOwnedBlur.metalSource.contains("sampler projectmd_sampler_14 [[sampler(14)]]"), "blur2 sampler must stay in Metal's legal sampler range")
+        require(graphOwnedBlur.metalSource.contains("sampler projectmd_sampler_15 [[sampler(15)]]"), "blur3 sampler must stay in Metal's legal sampler range")
+        require(graphOwnedBlur.metalSource.contains("projectmd_texture_18 [[texture(18)]]"), "blur3 texture binding must be emitted")
+        require(graphOwnedBlur.metalSource.contains("projectmd_uniforms.texture_size1"), "per-resource texture dimensions must be emitted")
+        require(!graphOwnedBlur.metalSource.contains("1.0 - (value).y"), "translated stages must not apply a second feedback Y flip")
 
         let returnForm = ProjectMDShaderTranslator.translate(
             stage: .warp,
@@ -700,7 +728,9 @@ struct ShaderTranslationChecks {
         require(aliasedSamplers.status == .translated, "sampler aliases should translate")
         require(aliasedSamplers.normalizedSource.contains("projectmd_sample_"), "aliased texture call should lower")
         require(!aliasedSamplers.normalizedSource.contains("#define main"), "main alias must not rewrite Metal entry point")
-        require(aliasedSamplers.diagnostics.contains { $0.code == "PMD-SHADER-EXTERNAL-RESOURCE" }, "aliased external resource diagnostic")
+        let aliasedNoise = aliasedSamplers.resources.first { $0.normalizedName == "noise_lq" }
+        require(aliasedNoise?.usesNearestFilter == true, "pw sampler must preserve nearest filtering")
+        require(aliasedNoise?.usesClampToEdge == false, "pw sampler must preserve repeat addressing")
 
         let volume = ProjectMDShaderTranslator.translate(
             stage: .composite,

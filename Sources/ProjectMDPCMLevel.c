@@ -31,7 +31,8 @@ struct ProjectMDPCMLevel {
     // projectM keeps a 576-sample analysis window independently of the
     // ingress queue. The larger SPSC ring above remains available to the
     // diagnostic/native-PCM reader, while this bounded mirror preserves the
-    // upstream CopyNewWaveformData boundary for frame analysis.
+    // upstream CopyNewWaveformData boundary for frame analysis. analysis_start
+    // is the oldest sample currently retained, not the next write position.
     _Atomic size_t analysis_start;
     atomic_flag analysis_lock;
     float stereo_ring[PROJECTMD_PCM_RING_CAPACITY * 2u];
@@ -168,8 +169,13 @@ static void projectmd_pcm_level_push(ProjectMDPCMLevel *store, float left, float
     size_t analysisSlot = writeIndex % PROJECTMD_PCM_AUDIO_BUFFER_SAMPLES;
     atomic_store_explicit(&store->analysis_left[analysisSlot], left, memory_order_relaxed);
     atomic_store_explicit(&store->analysis_right[analysisSlot], right, memory_order_relaxed);
-    atomic_store_explicit(&store->analysis_start, writeIndex + 1u, memory_order_release);
-    atomic_store_explicit(&store->write_index, writeIndex + 1u, memory_order_release);
+    size_t nextWriteIndex = writeIndex + 1u;
+    size_t analysisStart = atomic_load_explicit(&store->analysis_start, memory_order_relaxed);
+    if (nextWriteIndex - analysisStart > PROJECTMD_PCM_AUDIO_BUFFER_SAMPLES) {
+        analysisStart = nextWriteIndex - PROJECTMD_PCM_AUDIO_BUFFER_SAMPLES;
+        atomic_store_explicit(&store->analysis_start, analysisStart, memory_order_release);
+    }
+    atomic_store_explicit(&store->write_index, nextWriteIndex, memory_order_release);
 }
 
 void projectmd_pcm_level_write_stereo_planar(ProjectMDPCMLevel *store, const float *left, const float *right, size_t frame_count) {
@@ -184,6 +190,72 @@ void projectmd_pcm_level_write_stereo_interleaved(ProjectMDPCMLevel *store, cons
     for (size_t frame = 0; frame < frame_count; frame++) {
         const float *sample = samples + frame * channel_count;
         projectmd_pcm_level_push(store, sample[0], channel_count > 1u ? sample[1] : sample[0]);
+    }
+}
+
+void projectmd_pcm_level_write_stereo_int16_planar(
+    ProjectMDPCMLevel *store,
+    const int16_t *left,
+    const int16_t *right,
+    size_t frame_count
+) {
+    if (store == NULL || left == NULL || right == NULL) return;
+    for (size_t frame = 0; frame < frame_count; frame++) {
+        projectmd_pcm_level_push(
+            store,
+            (float)left[frame] / 32768.0f,
+            (float)right[frame] / 32768.0f
+        );
+    }
+}
+
+void projectmd_pcm_level_write_stereo_int16_interleaved(
+    ProjectMDPCMLevel *store,
+    const int16_t *samples,
+    size_t frame_count,
+    size_t channel_count
+) {
+    if (store == NULL || samples == NULL || channel_count == 0) return;
+    for (size_t frame = 0; frame < frame_count; frame++) {
+        const int16_t *sample = samples + frame * channel_count;
+        projectmd_pcm_level_push(
+            store,
+            (float)sample[0] / 32768.0f,
+            (float)(channel_count > 1u ? sample[1] : sample[0]) / 32768.0f
+        );
+    }
+}
+
+void projectmd_pcm_level_write_stereo_int32_planar(
+    ProjectMDPCMLevel *store,
+    const int32_t *left,
+    const int32_t *right,
+    size_t frame_count
+) {
+    if (store == NULL || left == NULL || right == NULL) return;
+    for (size_t frame = 0; frame < frame_count; frame++) {
+        projectmd_pcm_level_push(
+            store,
+            (float)left[frame] / 2147483648.0f,
+            (float)right[frame] / 2147483648.0f
+        );
+    }
+}
+
+void projectmd_pcm_level_write_stereo_int32_interleaved(
+    ProjectMDPCMLevel *store,
+    const int32_t *samples,
+    size_t frame_count,
+    size_t channel_count
+) {
+    if (store == NULL || samples == NULL || channel_count == 0) return;
+    for (size_t frame = 0; frame < frame_count; frame++) {
+        const int32_t *sample = samples + frame * channel_count;
+        projectmd_pcm_level_push(
+            store,
+            (float)sample[0] / 2147483648.0f,
+            (float)(channel_count > 1u ? sample[1] : sample[0]) / 2147483648.0f
+        );
     }
 }
 
@@ -448,8 +520,15 @@ static float projectmd_pcm_update_loudness(
     *average = *average * rate + current * (1.0f - rate);
     rate = projectmd_pcm_rate(frame < 50u ? 0.9f : 0.992f, seconds);
     *longAverage = *longAverage * rate + current * (1.0f - rate);
-    float currentRelative = fabsf(*longAverage) < 0.001f ? 1.0f : current / *longAverage;
-    *attenuated = fabsf(*longAverage) < 0.001f ? 1.0f : *average / *longAverage;
+    // A newly reset analyzer has no established long-term average. Treating
+    // that state as maximum audio makes silence look like a sustained beat
+    // and masks whether an imported file is reaching the tap at all.
+    float currentRelative = fabsf(*longAverage) < 0.001f
+        ? (current > 0.001f ? current : 0.0f)
+        : current / *longAverage;
+    *attenuated = fabsf(*longAverage) < 0.001f
+        ? (fabsf(*average) > 0.001f ? *average : 0.0f)
+        : *average / *longAverage;
     return currentRelative;
 }
 

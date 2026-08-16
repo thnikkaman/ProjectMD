@@ -215,6 +215,74 @@ int main(void) {
     require_near(wa0, 1.0f, 0.001f, "wave 0 alpha");
     require_near(wa1, 0.5f, 0.001f, "wave 1 alpha");
 
+    // Frame, shape, and wave contexts must share projectM's gmegabuf.  A
+    // large class of Cream of the Crop presets writes geometry in the frame
+    // program and consumes it from a custom shape on the same render frame.
+    projectmd_projectm_bridge_reset_preset(bridge);
+    projectmd_projectm_bridge_prepare_frame(
+        bridge,
+        "i=0; loop(4,gmegabuf(i)=i+1; i=i+1;);",
+        "q1=gmegabuf(0); q2=gmegabuf(1);"
+    );
+    require_condition(projectmd_projectm_bridge_frame_ready(bridge) != 0, "gmegabuf frame compile");
+    ProjectMDFrameState gmegabufFrame;
+    require_condition(projectmd_projectm_bridge_evaluate_frame(
+        bridge, 0.5f, 0, 0, 0, 0, 0, 0, 60.0f, 0.0f,
+        &defaults, &gmegabufFrame
+    ) != 0, "gmegabuf frame evaluation");
+    require_near(gmegabufFrame.q[0], 1.0f, 0.001f, "gmegabuf first value");
+    require_near(gmegabufFrame.q[1], 2.0f, 0.001f, "gmegabuf second value");
+    projectmd_projectm_bridge_prepare_shape(
+        bridge, 0, "", "i=2*instance; x=gmegabuf(i); y=gmegabuf(i+1); r=.1; a=1;"
+    );
+    require_condition(projectmd_projectm_bridge_shape_ready(bridge, 0) != 0, "gmegabuf shape compile");
+    ProjectMDShapeState gmegabufShape;
+    require_condition(projectmd_projectm_bridge_evaluate_shape_state(
+        bridge, 0, 0, 1, 0.5f, 0, 0, 0, 0, 0, 0, 0, &gmegabufShape
+    ) != 0, "gmegabuf shape evaluation");
+    require_near(gmegabufShape.x, 1.0f, 0.001f, "gmegabuf shape first value");
+    require_near(gmegabufShape.y, 2.0f, 0.001f, "gmegabuf shape second value");
+
+    // Growth's one-shot geometry writer uses the prior frame's c value and
+    // writes from i=0.  Preserve that ordering in a focused regression so a
+    // harmless-looking initialization change cannot make it collapse to the
+    // default center point again.
+    projectmd_projectm_bridge_reset_preset(bridge);
+    projectmd_projectm_bridge_prepare_frame(
+        bridge,
+        "i=0; loop(10000, gmegabuf(i)=0; i=i+1;); t=0; t0=time;",
+        "chng=sin(time*.5); cthr=.9999; q21=if(above(chng,cthr),rand(3),q21); q22=if(above(chng,cthr),rand(3),q22); q23=if(above(chng,cthr),rand(3),q23); q24=if(above(chng,cthr),rand(2),q24); q25=if(above(chng,cthr),rand(2),q25); q26=if(above(chng,cthr),rand(2),q26); q27=if(above(chng,cthr),rand(1),q27); q28=if(above(chng,cthr),rand(1),q28); q29=if(above(chng,cthr),rand(1)*.3,q29); q31=if(above(chng,cthr),rand(1)*.3,q31); q6=aspecty; t=t+.1/fps; t1=t1+1/fps; s=150+140*sin(t); q1=pow(abs(s),.25); i=0; x=0; y=0; p=0; p1=0; loop(1024*c, p=p+s*(sin(i*s)-cos(i*s))/i; p1=p1-p; x=x+sin(p1); y=y+cos(p1); gmegabuf(2*i)=x; gmegabuf(2*i+1)=y; i=i+1;); n=10; decay=above(time-t0,.2)-equal((5*t1)%(5*n),0); m=1; c=bnot(frame%m); q2=.005; q30=c; q31=gmegabuf(0);"
+    );
+    require_condition(projectmd_projectm_bridge_frame_ready(bridge) != 0, "growth frame compile");
+    ProjectMDFrameState growthFrame;
+    require_condition(projectmd_projectm_bridge_evaluate_frame(
+        bridge, 0.5f, 0, 0, 0, 0, 0, 0, 60.0f, 0.0f,
+        &defaults, &growthFrame
+    ) != 0, "growth frame first evaluation");
+    require_condition(isfinite(growthFrame.q[0]), "growth first frame finite q");
+    require_condition(projectmd_projectm_bridge_evaluate_frame(
+        bridge, 0.6f, 0, 0, 0, 0, 0, 0, 60.0f, 1.0f,
+        &defaults, &growthFrame
+    ) != 0, "growth frame second evaluation");
+    projectmd_projectm_bridge_prepare_shape(
+        bridge, 0, "", "i=2*instance; x=gmegabuf(i); y=gmegabuf(i+1); r=.1; a=1;"
+    );
+    ProjectMDShapeState growthShape;
+    require_condition(projectmd_projectm_bridge_evaluate_shape_state(
+        bridge, 0, 0, 1, 0.6f, 0, 0, 0, 0, 0, 0, 0, &growthShape
+    ) != 0, "growth shape evaluation");
+    fprintf(stderr, "growth probe frame=1 q30(c)=%.6f q31(gmem0)=%.6f instances=(%.6f,%.6f)",
+        growthFrame.q[29], growthFrame.q[30], growthShape.x, growthShape.y);
+    const int growthInstances[] = {1, 2, 3, 10, 100, 512, 1023};
+    for (size_t growthIndex = 0; growthIndex < sizeof(growthInstances) / sizeof(growthInstances[0]); growthIndex++) {
+        const int instance = growthInstances[growthIndex];
+        require_condition(projectmd_projectm_bridge_evaluate_shape_state(
+            bridge, 0, instance, 1024, 0.6f, 0, 0, 0, 0, 0, 0, 0, &growthShape
+        ) != 0, "growth shape instance evaluation");
+        fprintf(stderr, " (%.6f,%.6f)", growthShape.x, growthShape.y);
+    }
+    fputc('\n', stderr);
+
     projectmd_projectm_bridge_prepare_shape(bridge, 2, "", "x=(;");
     require_condition(projectmd_projectm_bridge_shape_ready(bridge, 2) == 0, "invalid shape rejected");
     require_condition(projectmd_projectm_bridge_shape_error(bridge, 2)[0] != '\0', "shape error reported");

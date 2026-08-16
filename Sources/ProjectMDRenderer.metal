@@ -34,6 +34,7 @@ struct MilkdropFrameUniforms {
     float4 shapeCode1;
     float4 shapeCode1Color;
     float4 shapeCode1Border;
+    float4 shapeInstances;
     float4 specials;
     float4 effects;
     float4 effects2;
@@ -51,6 +52,12 @@ struct MilkdropFrameUniforms {
     float4 family;
     float4 registers0;
     float4 registers1;
+    float4 registers2;
+    float4 registers3;
+    float4 registers4;
+    float4 registers5;
+    float4 registers6;
+    float4 registers7;
     float4 textureInput;
     float4 frameExtras;
     float4 motionVectors;
@@ -62,6 +69,54 @@ struct MilkdropFrameUniforms {
     float builtInWaveformGeometry;
     float warpAnimSpeed;
 };
+
+// projectM's analyzer values are relative loudness ratios.  Values above
+// one are expected during transients and must remain visible to the Metal
+// visualizers instead of being flattened into the same saturated value.
+inline float projectmd_audio_band(float value) {
+    return clamp(value, 0.0, 8.0);
+}
+
+// MilkDrop deliberately permits negative zoom and stretch values. They are
+// valid reflections in per-pixel equations, not invalid values to normalize
+// away. Protect only exact-zero divides while preserving the authored sign.
+inline float projectmd_signed_epsilon(float value) {
+    if (abs(value) >= 0.0001) {
+        return value;
+    }
+    return value < 0.0 ? -0.0001 : 0.0001;
+}
+
+// VideoEcho and its gamma redraw loop use fixed-function additive blending.
+// Reproduce the actual redraw count, including the legacy integer boundary,
+// instead of replacing it with one nonlinear exposure multiply.
+inline float projectmd_legacy_gamma_gain(float gamma, bool videoEcho) {
+    // The first fixed-function redraw overwrites the destination. Its
+    // contribution is not added on top of a pre-existing gain; initialize
+    // the algebra at zero so gamma=2.7 produces 1+1+0.7=2.7, exactly like
+    // VideoEcho::DrawGammaAdjustment in projectM.
+    float gain = 0.0;
+    if (videoEcho) {
+        int redrawCount = int(max(gamma - 0.0001, 0.0));
+        for (int redraw = 0; redraw < 8; ++redraw) {
+            if (redraw >= redrawCount) { break; }
+            float redrawGamma = redraw == redrawCount - 1
+                ? gamma - float(redrawCount) : 1.0;
+            gain += redrawGamma;
+        }
+    } else {
+        int redrawCount = int(max(gamma - 0.0001, 0.0)) + 1;
+        float firstGain = 0.0;
+        for (int redraw = 0; redraw < 9; ++redraw) {
+            if (redraw >= redrawCount) { break; }
+            float redrawGamma = redraw == redrawCount - 1
+                ? gamma - float(redraw) : 1.0;
+            firstGain += redrawGamma;
+        }
+        gain = firstGain;
+    }
+    return max(gain, 0.0);
+}
 
 inline float3 projectmd_apply_effects(
     float3 color,
@@ -116,9 +171,9 @@ fragment float4 projectmd_fractal_bloom_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float2 p = (in.uv - uniforms.center.xy) * 2.2;
     p.x *= 1.0;
     float radius = length(p);
@@ -176,6 +231,26 @@ vertex VertexOut projectmd_fullscreen_vertex(uint vertexID [[vertex_id]]) {
     return output;
 }
 
+// projectM's blur quad uploads texture V coordinates in the OpenGL order
+// (bottom-left = 0, top-left = 1).  The general Metal fullscreen quad uses
+// the app's display-oriented order, so keep a dedicated blur vertex stage to
+// preserve projectM's pass-0-only vertical flip contract exactly.
+vertex VertexOut projectmd_blur_vertex(uint vertexID [[vertex_id]]) {
+    constexpr float2 positions[4] = {
+        float2(-1.0, -1.0), float2(1.0, -1.0),
+        float2(-1.0, 1.0), float2(1.0, 1.0)
+    };
+    constexpr float2 uvs[4] = {
+        float2(0.0, 0.0), float2(1.0, 0.0),
+        float2(0.0, 1.0), float2(1.0, 1.0)
+    };
+
+    VertexOut output;
+    output.position = float4(positions[vertexID], 0.0, 1.0);
+    output.uv = uvs[vertexID];
+    return output;
+}
+
 // This is the Metal equivalent of projectM's PerPixelMesh +
 // PresetWarpVertexShader pair.  The CPU side supplies the evaluated
 // per-vertex transform fields; this stage performs the same aspect-aware
@@ -211,19 +286,26 @@ vertex ProjectMDWarpVertexOut projectmd_warp_vertex(
     float inverseAspectX = uniforms.renderContext.z;
     float inverseAspectY = uniforms.renderContext.w;
     float radius = meshVertex.radiusAngle.x;
-    float zoom = max(abs(meshVertex.transforms.x), 0.0001);
-    float zoomExponent = max(abs(meshVertex.transforms.y), 0.0001);
+    float zoom = projectmd_signed_epsilon(meshVertex.transforms.x);
+    float zoomExponent = projectmd_signed_epsilon(meshVertex.transforms.y);
     float zoom2 = pow(zoom, pow(zoomExponent, radius * 2.0 - 1.0));
-    float zoom2Inverse = 1.0 / max(zoom2, 0.0001);
+    // A negative zoom2 is a real OpenGL mirror. Only malformed fractional
+    // powers of a negative base need the finite positive-base fallback.
+    if (isnan(zoom2) || isinf(zoom2)) {
+        zoom2 = pow(abs(zoom), pow(abs(zoomExponent), radius * 2.0 - 1.0));
+    }
+    float zoom2Inverse = 1.0 / projectmd_signed_epsilon(zoom2);
 
     float u = meshVertex.position.x * aspectX * 0.5 * zoom2Inverse + 0.5;
     float v = meshVertex.position.y * aspectY * 0.5 * zoom2Inverse + 0.5;
-    u = (u - meshVertex.warpCenter.x) / max(meshVertex.stretch.x, 0.0001) + meshVertex.warpCenter.x;
-    v = (v - meshVertex.warpCenter.y) / max(meshVertex.stretch.y, 0.0001) + meshVertex.warpCenter.y;
+    u = (u - meshVertex.warpCenter.x) / projectmd_signed_epsilon(meshVertex.stretch.x)
+        + meshVertex.warpCenter.x;
+    v = (v - meshVertex.warpCenter.y) / projectmd_signed_epsilon(meshVertex.stretch.y)
+        + meshVertex.warpCenter.y;
 
     float warp = meshVertex.transforms.w;
     float warpTime = uniforms.timeAudio.x * uniforms.warpAnimSpeed;
-    float warpScaleInverse = 1.0 / max(abs(uniforms.geometry.z), 0.0001);
+    float warpScaleInverse = 1.0 / projectmd_signed_epsilon(uniforms.geometry.z);
     float4 warpFactors = float4(
         11.68 + 4.0 * cos(warpTime * 1.413 + 10.0),
         8.77 + 3.0 * cos(warpTime * 1.113 + 7.0),
@@ -254,7 +336,10 @@ vertex ProjectMDWarpVertexOut projectmd_warp_vertex(
     v = (v - 0.5) * inverseAspectY + 0.5;
 
     ProjectMDWarpVertexOut output;
-    output.position = float4(meshVertex.position, 0.0, 1.0);
+    // projectM binds the warp mesh with PresetState::orthogonalProjection,
+    // whose Y axis is inverted. Metal clip space is already the target-space
+    // coordinate system, so carry that projection explicitly here.
+    output.position = float4(meshVertex.position.x, -meshVertex.position.y, 0.0, 1.0);
     output.textureUV = uniforms.specials.w > 0.5
         ? fract(float2(u, v)) : clamp(float2(u, v), 0.0, 1.0);
     output.decay = clamp(uniforms.motion.z, 0.0, 1.0);
@@ -266,7 +351,11 @@ fragment ProjectMDWarpFragmentOut projectmd_warp_fragment(
     texture2d<float> previousFrame [[texture(0)]],
     sampler frameSampler [[sampler(0)]]) {
     ProjectMDWarpFragmentOut output;
-    output.color = float4(previousFrame.sample(frameSampler, in.textureUV).rgb * in.decay, 1.0);
+    // The Swift renderer binds projectM's explicit flipped mainTexture copy
+    // here. Keep this shader in the same UV space as the upstream warp
+    // fragment; orientation is established once at the engine boundary.
+    output.color = float4(previousFrame.sample(frameSampler, in.textureUV).rgb
+        * in.decay, 1.0);
     output.warpCoordinates = in.textureUV;
     return output;
 }
@@ -425,28 +514,49 @@ fragment float4 projectmd_semantic_composite_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 uv = in.textureUV;
+    // The Swift renderer binds the explicit flipped mainTexture copy used by
+    // projectM's FinalComposite stage.
     float3 source = renderedFrame.sample(frameSampler, uv).rgb * in.color.rgb;
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
 
     // VideoEcho::Draw renders the base image and an optionally transformed
-    // second copy with the configured alpha.  The orientation values are the
-    // same four quarter-turns used by projectM.
+    // second copy with the configured alpha.  projectM's orientation values
+    // are independent horizontal/vertical flips: 1 flips U, 2 flips V, and
+    // 3 flips both. They are not quarter-turn rotations.
     float echoZoom = max(abs(uniforms.wave.w), 0.001);
-    float2 echoUV = (uv - 0.5) * echoZoom + 0.5;
+    // OpenGL's VideoEcho maps the output UV into [0.5 - 0.5/zoom,
+    // 0.5 + 0.5/zoom]. A larger fVideoEchoZoom therefore shrinks the
+    // sampled image toward the center.
+    float2 echoUV = (uv - 0.5) / echoZoom + 0.5;
     int echoOrientation = advancedFeatures > 0.5
         ? int(clamp(floor(uniforms.effects2.z + 0.5), 0.0, 3.0)) : 0;
     if (echoOrientation == 1) {
-        echoUV = float2(1.0 - echoUV.y, echoUV.x);
-    } else if (echoOrientation == 2) {
-        echoUV = float2(1.0 - echoUV.x, 1.0 - echoUV.y);
+        echoUV.x = 1.0 - echoUV.x;
     } else if (echoOrientation == 3) {
-        echoUV = float2(echoUV.y, 1.0 - echoUV.x);
+        echoUV.x = 1.0 - echoUV.x;
+        echoUV.y = 1.0 - echoUV.y;
+    } else if (echoOrientation == 2) {
+        echoUV.y = 1.0 - echoUV.y;
     }
-    float3 echo = renderedFrame.sample(frameSampler,
-        uniforms.specials.w > 0.5 ? fract(echoUV) : clamp(echoUV, 0.0, 1.0)).rgb
+    float2 echoSourceUV = uniforms.specials.w > 0.5
+        ? fract(echoUV) : clamp(echoUV, 0.0, 1.0);
+    float3 echo = renderedFrame.sample(frameSampler, echoSourceUV).rgb
         * in.color.rgb;
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0) * advancedFeatures;
-    float3 color = mix(source, echo, echoAlpha);
+    float gamma = clamp(uniforms.geometry.w, 0.0, 8.0);
+    int gammaRedrawCount = int(max(gamma - 0.0001, 0.0));
+    // VideoEcho's source pass starts with an overwrite and then adds every
+    // gamma redraw. Keep that initial overwrite separate from the redraw
+    // helper: for gamma 2.7 the source gain is 1.0 + 1.0 + 0.7, while for
+    // gamma 0.5 it remains 1.0 because projectM emits no redraw.
+    float sourceGamma = 1.0 + projectmd_legacy_gamma_gain(gamma, true);
+    float3 color;
+    if (echoAlpha > 0.001) {
+        color = source * ((1.0 - echoAlpha) * sourceGamma)
+            + echo * (echoAlpha * (gammaRedrawCount > 0 ? gamma : 1.0));
+    } else {
+        color = source * projectmd_legacy_gamma_gain(gamma, false);
+    }
 
     // BlurTexture uses separable passes in the OpenGL renderer.  This
     // nine-tap reconstruction uses the same horizontal/vertical support and
@@ -476,8 +586,13 @@ fragment float4 projectmd_semantic_composite_fragment(
     float darken = clamp(uniforms.effects2.x, 0.0, 1.0) * advancedFeatures;
     float invert = clamp(uniforms.effects.x, 0.0, 1.0) * advancedFeatures;
     float solarize = clamp(uniforms.effects.y, 0.0, 1.0) * advancedFeatures;
-    float3 brightened = 1.0 - (1.0 - color) * (1.0 - color);
+    // Filters::Brighten draws white with (1-D, 0), then (0, D), then
+    // (1-D, 0).  The fixed-function sequence is 2D-D^2, not the common
+    // screen blend approximation 1-(1-D)^2.
+    float3 brightened = 2.0 * color - color * color;
     float3 darkened = color * color;
+    // Filters::Solarize performs D*(1-D), then adds a white-source draw with
+    // destination-color source blending: 2D*(1-D).
     float3 solarized = clamp(2.0 * color * (1.0 - color), 0.0, 1.0);
     color = mix(color, brightened, brighten);
     color = mix(color, darkened, darken);
@@ -516,14 +631,77 @@ fragment float4 projectmd_semantic_composite_fragment(
         1.0 / max(float(renderedFrame.get_height()), 1.0)
     );
     float2 stereoOffset = texel * float2(2.0 + 4.0 * uniforms.motionVectorColor.x, 0.0);
-    float red = renderedFrame.sample(frameSampler, clamp(uv + stereoOffset, 0.0, 1.0)).r;
-    float blue = renderedFrame.sample(frameSampler, clamp(uv - stereoOffset, 0.0, 1.0)).b;
+    float2 redUV = clamp(uv + stereoOffset, 0.0, 1.0);
+    float2 blueUV = clamp(uv - stereoOffset, 0.0, 1.0);
+    float red = renderedFrame.sample(frameSampler, redUV).r;
+    float blue = renderedFrame.sample(frameSampler, blueUV).b;
     color = mix(color, float3(red, color.g, blue), stereo);
 
-    // VideoEcho's gamma adjustment is a multiplicative redraw count.  The
-    // bounded approximation retains the same monotonic exposure behavior.
+    // VideoEcho's gamma adjustment is a sequence of additive redraws, not a
+    // single multiply. Preserve the exact legacy loop for both the echo and
+    // no-echo branches.
+    return float4(clamp(color, 0.0, 1.0), 1.0);
+}
+
+// Legacy projectM presets without comp_1 use the fullscreen VideoEcho and
+// Filters path. This deliberately has no composite mesh: the OpenGL quad
+// receives the current framebuffer as a single texture and applies the
+// per-corner hue shade plus the old-school post effects.
+fragment float4 projectmd_legacy_composite_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> renderedFrame [[texture(0)]],
+    constant MilkdropFrameUniforms &uniforms [[buffer(0)]],
+    constant float4 &shade0 [[buffer(1)]],
+    constant float4 &shade1 [[buffer(2)]],
+    constant float4 &shade2 [[buffer(3)]],
+    constant float4 &shade3 [[buffer(4)]],
+    sampler frameSampler [[sampler(0)]]) {
+    float2 uv = in.uv;
+    // projectM's fullscreen mesh is ordered top-left, top-right,
+    // bottom-left, bottom-right.  The Metal fullscreen vertex emits
+    // top-left UVs as (0,1), so keep that exact corner correspondence.
+    // VideoEcho's vertex order is top-left, top-right, bottom-left,
+    // bottom-right, and the fullscreen vertex supplies v=0 at the top of
+    // the drawable. Keep the interpolation in that same order. The prior
+    // implementation treated v as bottom-origin here, swapping the two
+    // vertical hue fields and producing a hard-looking color split on a
+    // large class of source presets.
+    float3 shade = shade0.rgb * ((1.0 - uv.x) * (1.0 - uv.y))
+        + shade1.rgb * (uv.x * (1.0 - uv.y))
+        + shade2.rgb * ((1.0 - uv.x) * uv.y)
+        + shade3.rgb * (uv.x * uv.y);
+    float3 source = renderedFrame.sample(frameSampler, uv).rgb * shade;
+    float advancedFeatures = step(0.5, uniforms.textureInput.z);
+    float echoZoom = max(abs(uniforms.wave.w), 0.001);
+    float2 echoUV = (uv - 0.5) / echoZoom + 0.5;
+    int orientation = advancedFeatures > 0.5
+        ? int(clamp(floor(uniforms.effects2.z + 0.5), 0.0, 3.0)) : 0;
+    if (orientation == 1 || orientation == 3) { echoUV.x = 1.0 - echoUV.x; }
+    if (orientation >= 2) { echoUV.y = 1.0 - echoUV.y; }
+    float2 echoSourceUV = uniforms.specials.w > 0.5
+        ? fract(echoUV) : clamp(echoUV, 0.0, 1.0);
+    float3 echo = renderedFrame.sample(frameSampler, echoSourceUV).rgb * shade;
+    float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0) * advancedFeatures;
     float gamma = clamp(uniforms.geometry.w, 0.0, 8.0);
-    color *= max(gamma, 0.0);
+    int gammaRedrawCount = int(max(gamma - 0.0001, 0.0));
+    float sourceGamma = 1.0 + projectmd_legacy_gamma_gain(gamma, true);
+    float3 color;
+    if (echoAlpha > 0.001) {
+        color = source * ((1.0 - echoAlpha) * sourceGamma)
+            + echo * (echoAlpha * (gammaRedrawCount > 0 ? gamma : 1.0));
+    } else {
+        color = source * projectmd_legacy_gamma_gain(gamma, false);
+    }
+
+    float brighten = clamp(uniforms.effects.w, 0.0, 1.0) * advancedFeatures;
+    float darken = clamp(uniforms.effects2.x, 0.0, 1.0) * advancedFeatures;
+    float invert = clamp(uniforms.effects.x, 0.0, 1.0) * advancedFeatures;
+    float solarize = clamp(uniforms.effects.y, 0.0, 1.0) * advancedFeatures;
+    color = mix(color, 2.0 * color - color * color, brighten);
+    color = mix(color, color * color, darken);
+    color = mix(color, 2.0 * color * (1.0 - color), solarize);
+    color = mix(color, 1.0 - color, invert);
+
     return float4(clamp(color, 0.0, 1.0), 1.0);
 }
 
@@ -566,6 +744,32 @@ fragment float4 projectmd_feedback_fragment(
     return float4(mix(feedback, generated, blend), 1.0);
 }
 
+// projectM starts a newly created preset from the outgoing rendered image,
+// not from an all-zero framebuffer.  A deterministic, spatially varying seed
+// keeps self-referential MilkDrop presets alive on their first frame when the
+// Metal surface has no outgoing image yet.
+fragment float4 projectmd_initial_seed_fragment(
+    VertexOut in [[stage_in]],
+    constant FrameUniforms &uniforms [[buffer(0)]]) {
+    float2 centered = in.uv * 2.0 - 1.0;
+    float radius = length(centered);
+    float angle = atan2(centered.y, centered.x);
+    float time = uniforms.timing.x;
+    float rings = 0.5 + 0.5 * sin(radius * 23.0 - time * 0.7);
+    float spiral = 0.5 + 0.5 * sin(angle * 7.0 + radius * 17.0 + time * 0.4);
+    float glow = smoothstep(1.25, 0.08, radius);
+    // A Gray-Scott-like U/V seed is a better deterministic stand-in for
+    // projectM's outgoing framebuffer than a flat white or low-green image:
+    // this class of source shader reads the V channel as its visible result.
+    float spots = smoothstep(0.58, 0.92, rings * 0.58 + spiral * 0.42);
+    float3 color = float3(
+        0.92 * glow,
+        (0.015 + 0.82 * spots) * glow,
+        (0.04 + 0.18 * (1.0 - spots)) * glow
+    );
+    return float4(clamp(color, 0.0, 1.0), 1.0);
+}
+
 fragment float4 projectmd_present_fragment(
     VertexOut in [[stage_in]],
     texture2d<float> renderedFrame [[texture(0)]],
@@ -583,6 +787,17 @@ fragment float4 projectmd_present_fragment(
     return float4(mix(crossfade, float3(0.0), fadeToBlack), 1.0);
 }
 
+// projectM's no-comp_1 path flips the final previous framebuffer in place
+// after VideoEcho/Filters. Metal cannot safely sample and render to the same
+// texture, so the Swift renderer uses a dedicated intermediate and this
+// equivalent copy pass to preserve the feedback orientation.
+fragment float4 projectmd_legacy_flip_fragment(
+    VertexOut in [[stage_in]],
+    texture2d<float> renderedFrame [[texture(0)]],
+    sampler frameSampler [[sampler(0)]]) {
+    return renderedFrame.sample(frameSampler, float2(in.uv.x, 1.0 - in.uv.y));
+}
+
 // First explicit MilkDrop subset: per-frame audio/time variables, zoom/rot/
 // decay/warp, center/translation, and wave color. This is deliberately a
 // small translated stage; it is not the upstream projectM C++ engine.
@@ -596,9 +811,9 @@ fragment float4 projectmd_milkdrop_subset_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float expressionPulse = clamp(uniforms.textureInput.w, 0.0, 1.0);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float4 pixelState = pixelEquation.sample(frameSampler, in.uv);
@@ -613,7 +828,9 @@ fragment float4 projectmd_milkdrop_subset_fragment(
         mix(uniforms.modulation.z, pixelState.w, perPixelStateEnabled), 0.5, 2.0
     );
     float waveAlpha = clamp(uniforms.wave.x, 0.0, 1.0);
-    float waveScale = clamp(uniforms.wave.y, 0.1, 4.0);
+    // Do not impose a 0.1 floor.  MilkDrop presets legitimately use much
+    // smaller fWaveScale values, especially custom wavecode presets.
+    float waveScale = clamp(uniforms.wave.y, 0.0, 4.0);
     float echoAlpha = clamp(uniforms.wave.z, 0.0, 1.0);
     float echoZoom = clamp(uniforms.wave.w, 0.5, 2.0);
     float perPixelWarp = clamp(uniforms.advanced.z, 0.0, 1.0) * advancedFeatures;
@@ -870,9 +1087,9 @@ fragment float4 projectmd_volumetric_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.32, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -922,9 +1139,9 @@ fragment float4 projectmd_plasma_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -964,9 +1181,9 @@ fragment float4 projectmd_vector_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -1023,9 +1240,9 @@ fragment float4 projectmd_primitives_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.28, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -1082,9 +1299,9 @@ fragment float4 projectmd_tunnel_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -1142,9 +1359,9 @@ fragment float4 projectmd_particle_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -1193,9 +1410,9 @@ fragment float4 projectmd_kaleidoscope_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
@@ -1218,9 +1435,9 @@ fragment float4 projectmd_ribbon_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
@@ -1248,9 +1465,9 @@ fragment float4 projectmd_starfield_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
@@ -1287,9 +1504,9 @@ fragment float4 projectmd_depth_mesh_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     float familyFeatureStrength = mix(0.35, 1.0, advancedFeatures);
     float spectrumBand = spectrumSamples.sample(frameSampler, in.uv).r;
@@ -1339,9 +1556,9 @@ fragment float4 projectmd_batch_styles_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     int mode = int(clamp(floor(uniforms.style.x + 0.5), 21.0, 40.0));
     float2 p = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(p);
@@ -1467,9 +1684,9 @@ fragment float4 projectmd_liquid_ribbon_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float2 p = (in.uv - 0.5) * float2(1.0, 0.62);
     float2 vortex = float2(sin(time * 0.23), cos(time * 0.19)) * (0.05 + bass * 0.08);
     p -= vortex;
@@ -1511,9 +1728,9 @@ fragment float4 projectmd_wavecode_feature_fragment(
     sampler frameSampler [[sampler(0)]],
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float time = uniforms.timeAudio.x;
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     int mode = int(clamp(floor(uniforms.style.x + 0.5), 16.0, 19.0));
     float2 centered = (in.uv - 0.5) * float2(1.0, 0.62);
     float radius = length(centered);
@@ -1588,9 +1805,9 @@ fragment float4 projectmd_waveform_fragment(
     constant MilkdropFrameUniforms &uniforms [[buffer(0)]]) {
     float2 centered = in.uv * 2.0 - 1.0;
     float angle = atan2(centered.y, centered.x);
-    float bass = clamp(uniforms.timeAudio.y, 0.0, 1.0);
-    float mid = clamp(uniforms.timeAudio.z, 0.0, 1.0);
-    float treble = clamp(uniforms.timeAudio.w, 0.0, 1.0);
+    float bass = projectmd_audio_band(uniforms.timeAudio.y);
+    float mid = projectmd_audio_band(uniforms.timeAudio.z);
+    float treble = projectmd_audio_band(uniforms.timeAudio.w);
     float advancedFeatures = step(0.5, uniforms.textureInput.z);
     int waveMode = advancedFeatures > 0.5
         ? int(clamp(floor(uniforms.effects2.w + 0.5), 0.0, 15.0)) : 0;

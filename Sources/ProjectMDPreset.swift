@@ -1,6 +1,15 @@
 import Foundation
 import simd
 
+// projectM exposes band values as ratios to a rolling long-term average, so
+// values above 1.0 are meaningful and common.  The translated Metal stages
+// use smaller coefficients than the OpenGL/projectM path, so apply a bounded
+// 2x visual transfer at the shader boundary. The source ratio remains intact
+// for native frame equations; the finite cap prevents runaway geometry.
+func projectMDMetalAudioResponse(_ value: Float) -> Float {
+    min(max(value, 0) * 2, 8)
+}
+
 private enum ProjectMDMilkdropParsing {
     private static let numericPrefixExpression = try! NSRegularExpression(
         pattern: #"^[[:space:]]*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"#
@@ -86,8 +95,12 @@ struct ProjectMDShapeSlot {
 /// Original, bundled renderer parameters. This is a Metal adaptation fixture,
 /// not a third-party MilkDrop preset or a claim of projectM preset support.
 struct ProjectMDPreset {
-    let identifier: String
-    let displayName: String
+    // Imported MilkDrop files often omit both metadata fields.  Keep these
+    // mutable so the importer can assign a stable source identity without
+    // rebuilding the entire preset value (and accidentally dropping a
+    // parsed equation or shape slot).
+    var identifier: String
+    var displayName: String
     var sourceURL: URL?
     let version: Int
     var zoom: Float
@@ -212,6 +225,11 @@ struct ProjectMDPreset {
     var blur3Max: Float
     var blur1EdgeDarken: Float
     let frameEquations: [ProjectMDFrameEquation]
+    // Keep the original numbered per-frame program lossless for projectM-Eval.
+    // The compatibility equation list intentionally drops comments and
+    // multiline control-flow fragments; using it as the native source turns
+    // valid MilkDrop loops into unrelated assignments.
+    var projectMPerFrameSourceOverride = ""
     let waveEquations: [ProjectMDWaveEquation]
     let shapeEquations: [ProjectMDShapeEquation]
     let shapeInitSources: [String]
@@ -223,7 +241,9 @@ struct ProjectMDPreset {
     /// The Swift evaluator remains available for compatibility fields, while
     /// the vendored evaluator executes this source for reference semantics.
     var projectMPerFrameSource: String {
-        frameEquations.map(\.source).joined(separator: ";")
+        projectMPerFrameSourceOverride.isEmpty
+            ? frameEquations.map(\.source).joined(separator: ";")
+            : projectMPerFrameSourceOverride
     }
 
     var projectMPerFrameInitSource: String {
@@ -400,6 +420,7 @@ struct ProjectMDPreset {
         blur3Max: Float = 0,
         blur1EdgeDarken: Float = 0,
         frameEquations: [ProjectMDFrameEquation] = [],
+        projectMPerFrameSourceOverride: String = "",
         waveEquations: [ProjectMDWaveEquation] = [],
         shapeEquations: [ProjectMDShapeEquation] = [],
         shapeInitSources: [String] = [],
@@ -550,6 +571,7 @@ struct ProjectMDPreset {
         self.blur3Max = blur3Max
         self.blur1EdgeDarken = blur1EdgeDarken
         self.frameEquations = frameEquations
+        self.projectMPerFrameSourceOverride = projectMPerFrameSourceOverride
         self.waveEquations = waveEquations
         self.shapeEquations = shapeEquations
         self.shapeInitSources = shapeInitSources
@@ -678,8 +700,10 @@ struct ProjectMDPreset {
             min(max(aliasedNumber(0, "shapecode_0_border_a"), 0), 1)
         )
         shapeCode1 = SIMD4<Float>(
-            max(flag(0, "shapecode_1_enabled"),
-                aliasedNumber(0, "shapecode_1_num_inst") > 0 ? 1 : 0),
+            // `num_inst` is a shape parameter, not an enable flag.  A
+            // disabled slot commonly retains num_inst=1 in standard .milk
+            // files; only shapecode_1_enabled controls whether it renders.
+            flag(0, "shapecode_1_enabled"),
             min(max(aliasedNumber(4, "shapecode_1_sides"), 3), 100),
             min(max(aliasedNumber(0.5, "shapecode_1_x"), 0), 1),
             min(max(aliasedNumber(0.5, "shapecode_1_y"), 0), 1)
@@ -730,7 +754,10 @@ struct ProjectMDPreset {
         scaleY = min(max(aliasedNumber(1, "sy", "scale_y"), 0.5), 1.5)
         warpScale = min(max(aliasedNumber(1, "fWarpScale", "warp_scale"), 0.1), 3)
         warpAnimSpeed = aliasedNumber(1, "fWarpAnimSpeed", "warp_anim_speed")
-        gammaAdjustment = min(max(aliasedNumber(2, "fGammaAdj", "gamma_adjustment"), 0.5), 2.5)
+        // MilkDrop's per-frame evaluator clamps gamma to [0, 8].  The old
+        // narrower import clamp changed authored exposure on many presets
+        // before the Metal renderer saw it.
+        gammaAdjustment = min(max(aliasedNumber(2, "fGammaAdj", "gamma_adjustment"), 0), 8)
         waveCodeEnabled = flag(0, "wavecode_0_enabled", "wavecode_enabled")
         waveCodeScaling = min(max(aliasedNumber(1, "wavecode_0_scaling", "wavecode_scaling"), 0), 8)
         waveCodeSmoothing = min(max(aliasedNumber(0.5, "wavecode_0_smoothing", "wavecode_smoothing"), 0), 1)
@@ -778,50 +805,13 @@ struct ProjectMDPreset {
         let explicitStyleMode = ProjectMDMilkdropParsing.float(
             firstValue(["style_mode", "geometry_style", "render_family"])
         )
-        if explicitStyleMode != nil {
-            styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 14)
-        } else {
-            // Standard MilkDrop files do not carry ProjectMD's render-family
-            // selector. Route them from the features they actually declare so
-            // the downloaded catalog exercises the independent pipelines while
-            // preserving explicit ProjectMD fixtures and imported metadata.
-            let lowercasedKeys = values.keys.map { $0.lowercased() }
-            let pixelEquationCount = lowercasedKeys.filter { $0.hasPrefix("per_pixel_") }.count
-            let hasNonZeroShape = [
-                "ib_size", "ib_a", "ob_size", "ob_a"
-            ].contains { key in
-                values[key].flatMap(Float.init).map { abs($0) > 0.001 } ?? false
-            }
-            let motionVectorCount = ProjectMDMilkdropParsing.float(values["nMotionVectorsX"]) ?? 0
-            let importedWaveMode = ProjectMDMilkdropParsing.float(values["nWaveMode"]) ?? 0
-            let importedEchoAlpha = ProjectMDMilkdropParsing.float(values["fVideoEchoAlpha"]) ?? 0
-            let importedEchoOrientation = ProjectMDMilkdropParsing.float(values["nVideoEchoOrientation"]) ?? 0
-            let wavecodeEnabled = ProjectMDMilkdropParsing.float(values["wavecode_0_enabled"]) ?? 0
-
-            if motionVectorCount >= 80 {
-                styleMode = 14 // Depth Mesh: high-density perspective geometry.
-            } else if motionVectorCount >= 48 {
-                styleMode = 13 // Starfield: high-density depth-oriented motion.
-            } else if pixelEquationCount >= 24 {
-                styleMode = 10 // Plasma Field: dense per-pixel field equations.
-            } else if pixelEquationCount > 0 {
-                styleMode = 9 // Volumetric Depth: sampled per-pixel deformation.
-            } else if motionVectorCount >= 24 {
-                styleMode = 5 // Particle Field: explicit motion-vector density.
-            } else if hasNonZeroShape {
-                styleMode = 7 // Primitive Mesh: inner/outer shape geometry.
-            } else if importedWaveMode >= 4 {
-                styleMode = 8 // Vector Wave: radial/spectrum waveform modes.
-            } else if importedEchoOrientation >= 2 {
-                styleMode = 11 // Kaleidoscope: mirrored video-echo sectors.
-            } else if wavecodeEnabled > 0.5 {
-                styleMode = 12 // Ribbon Field: layered wavecode bands.
-            } else if importedEchoAlpha > 0.12 || importedEchoOrientation > 0 {
-                styleMode = 6 // Depth Tunnel: video-echo depth and orientation.
-            } else {
-                styleMode = fallback.styleMode
-            }
-        }
+        // A standard MilkDrop preset does not have ProjectMD's optional
+        // procedural-family selector. Do not infer one from its declared
+        // features: those features are the content that the renderer must
+        // execute, not permission to replace the preset with a different
+        // Metal visualization. OpenGL/projectM renders the source equations,
+        // shapes, waves, and feedback graph directly.
+        styleMode = min(max(explicitStyleMode ?? fallback.styleMode, 0), 40)
         echoAlpha = aliasedNumber(0, "echo_alpha", "fVideoEchoAlpha")
         echoZoom = aliasedNumber(2, "echo_zoom", "fVideoEchoZoom")
         motionVectorX = aliasedNumber(12, "mv_x")
@@ -869,6 +859,7 @@ struct ProjectMDPreset {
         )
         let perFrameCode = ProjectMDMilkdropParsing.codeBlock(values, prefix: "per_frame_")
         frameEquations = ProjectMDFrameEquation.parseMany(source: perFrameCode)
+        projectMPerFrameSourceOverride = perFrameCode
         waveEquations = values
             .filter { $0.key.lowercased().hasPrefix("wavecode_") && $0.key.range(of: "_enabled$") == nil && $0.key.range(of: "_samples$") == nil }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
@@ -932,8 +923,12 @@ struct ProjectMDPreset {
             var slot = ProjectMDShapeSlot(index: index)
             let prefix = "shapecode_\(index)_"
             slot.geometry = SIMD4<Float>(
-                max(flag(fallbackSlot.geometry.x, "\(prefix)enabled"),
-                    aliasedNumber(0, "\(prefix)num_inst") > 0 ? 1 : 0),
+                // `num_inst` is a shape parameter, not an enable flag.  The
+                // standard MilkDrop files normally keep it at 1 even when
+                // the corresponding shape is disabled.  Inferring enabled
+                // from that value made every imported preset draw fallback
+                // shape geometry and masked its real waveform/feedback.
+                flag(fallbackSlot.geometry.x, "\(prefix)enabled"),
                 min(max(aliasedNumber(fallbackSlot.geometry.y, "\(prefix)sides"), 3), 100),
                 min(max(aliasedNumber(fallbackSlot.geometry.z, "\(prefix)x"), 0), 1),
                 min(max(aliasedNumber(fallbackSlot.geometry.w, "\(prefix)y"), 0), 1)
@@ -2124,7 +2119,8 @@ struct ProjectMDPreset {
         midAtt: Float,
         trebleAtt: Float,
         transition: Float,
-        registers: [Float]
+        registers: [Float],
+        preserveProjectMAudio: Bool = false
     ) -> ProjectMDMilkdropFrameUniforms {
         // Keep same-family presets visibly distinct even when their imported
         // equations collapse to similar normalized controls. The seed is
@@ -2134,22 +2130,42 @@ struct ProjectMDPreset {
             (hash ^ UInt32(byte)) &* 16_777_619
         }
         let variation = Float(variationHash % 1000) / 999.0
+        // Native ProjectMD preview families use the bounded transfer above
+        // because their procedural shaders were authored around smaller
+        // coefficients. Imported MilkDrop/projectM programs receive the
+        // analyzer ratios directly, exactly as projectM exposes them to
+        // per-frame, per-pixel, wave, and shape equations.
+        let audioValue: (Float) -> Float = preserveProjectMAudio
+            ? { min(max($0, 0), 8) }
+            : projectMDMetalAudioResponse
         return ProjectMDMilkdropFrameUniforms(
-            timeAudio: SIMD4<Float>(time, min(max(bass, 0), 1), min(max(mid, 0), 1), min(max(treble, 0), 1)),
+            timeAudio: SIMD4<Float>(
+                time,
+                audioValue(bass),
+                audioValue(mid),
+                audioValue(treble)
+            ),
             attenuatedAudio: SIMD4<Float>(
-                min(max(bassAtt, 0), 1),
-                min(max(midAtt, 0), 1),
-                min(max(trebleAtt, 0), 1),
-                min(max((bassAtt + midAtt + trebleAtt) / 3, 0), 1)
+                audioValue(bassAtt),
+                audioValue(midAtt),
+                audioValue(trebleAtt),
+                audioValue((bassAtt + midAtt + trebleAtt) / 3)
             ),
             motion: SIMD4<Float>(zoom, rotation, decay, warp),
             center: SIMD4<Float>(centerX, centerY, translateX, translateY),
             color: SIMD4<Float>(tint.x, tint.y, tint.z, 0.24),
             wave: SIMD4<Float>(
                 min(max(waveAlpha, 0), 1),
-                min(max(waveScale, 0.1), 4),
+                // MilkDrop accepts very small fWaveScale values.  The old
+                // 0.1 floor changed valid presets before they reached the
+                // Metal shader; clamp only the unsafe upper bound and keep
+                // zero/near-zero values intact for OpenGL parity.
+                min(max(waveScale, 0), 4),
                 min(max(echoAlpha, 0), 1),
-                min(max(echoZoom, 0.5), 2)
+                // projectM clamps fVideoEchoZoom to [0.001, 1000].  Keep the
+                // authored zoom range instead of forcing every preset into a
+                // small centered-image range.
+                min(max(echoZoom, 0.001), 1000)
             ),
             stages: SIMD4<Float>(min(max(transition, 0), 1), 1,
                 min(max(waveX, 0), 1), min(max(waveY, 0), 1)),
@@ -2195,6 +2211,30 @@ struct ProjectMDPreset {
             , registers1: SIMD4<Float>(
                 registers.count > 4 ? registers[4] : 0, registers.count > 5 ? registers[5] : 0,
                 registers.count > 6 ? registers[6] : 0, registers.count > 7 ? registers[7] : 0
+            )
+            , registers2: SIMD4<Float>(
+                registers.count > 8 ? registers[8] : 0, registers.count > 9 ? registers[9] : 0,
+                registers.count > 10 ? registers[10] : 0, registers.count > 11 ? registers[11] : 0
+            )
+            , registers3: SIMD4<Float>(
+                registers.count > 12 ? registers[12] : 0, registers.count > 13 ? registers[13] : 0,
+                registers.count > 14 ? registers[14] : 0, registers.count > 15 ? registers[15] : 0
+            )
+            , registers4: SIMD4<Float>(
+                registers.count > 16 ? registers[16] : 0, registers.count > 17 ? registers[17] : 0,
+                registers.count > 18 ? registers[18] : 0, registers.count > 19 ? registers[19] : 0
+            )
+            , registers5: SIMD4<Float>(
+                registers.count > 20 ? registers[20] : 0, registers.count > 21 ? registers[21] : 0,
+                registers.count > 22 ? registers[22] : 0, registers.count > 23 ? registers[23] : 0
+            )
+            , registers6: SIMD4<Float>(
+                registers.count > 24 ? registers[24] : 0, registers.count > 25 ? registers[25] : 0,
+                registers.count > 26 ? registers[26] : 0, registers.count > 27 ? registers[27] : 0
+            )
+            , registers7: SIMD4<Float>(
+                registers.count > 28 ? registers[28] : 0, registers.count > 29 ? registers[29] : 0,
+                registers.count > 30 ? registers[30] : 0, registers.count > 31 ? registers[31] : 0
             )
             , textureInput: SIMD4<Float>(repeating: 0)
             , frameExtras: SIMD4<Float>(waveMystery, waveMode, maximizeWaveColor,
@@ -2327,9 +2367,11 @@ struct ProjectMDPreset {
         let variables: [String: Float] = [
             "time": time, "bass": bass, "mid": mid, "treb": treble,
             "treble": treble, "frame": time * 60,
-            "vol": min(max((bass + mid + treble) / 3, 0), 1),
-            "volume": min(max((bass + mid + treble) / 3, 0), 1),
-            "beat": min(max(bass * 0.6 + mid * 0.3 + treble * 0.1, 0), 1),
+            // Keep these projectM relative values unflattened for the Swift
+            // compatibility evaluator as well as for the native bridge.
+            "vol": min(max((bass + mid + treble) / 3, 0), 8),
+            "volume": min(max((bass + mid + treble) / 3, 0), 8),
+            "beat": min(max(bass * 0.6 + mid * 0.3 + treble * 0.1, 0), 8),
             // Common MilkDrop environment values. Geometry dimensions are
             // intentionally bounded compatibility defaults for this 2D
             // renderer rather than claims about the source preset mesh.
@@ -2544,6 +2586,12 @@ struct ProjectMDMilkdropFrameUniforms {
     var family: SIMD4<Float>
     var registers0: SIMD4<Float>
     var registers1: SIMD4<Float>
+    var registers2: SIMD4<Float>
+    var registers3: SIMD4<Float>
+    var registers4: SIMD4<Float>
+    var registers5: SIMD4<Float>
+    var registers6: SIMD4<Float>
+    var registers7: SIMD4<Float>
     var textureInput: SIMD4<Float>
     var frameExtras: SIMD4<Float>
     var motionVectors: SIMD4<Float>

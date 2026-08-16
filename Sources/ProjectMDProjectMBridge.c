@@ -63,8 +63,16 @@ struct ProjectMDWaveRuntime {
     PRJM_EVAL_F *beat;
     PRJM_EVAL_F *q[PROJECTMD_Q_VARIABLES];
     PRJM_EVAL_F *t[PROJECTMD_T_VARIABLES];
+    // CustomWaveform copies the completed per-frame q/t values into its
+    // separate per-point context once per frame. Keep that snapshot distinct
+    // from the mutable point evaluator: per-point code is allowed to mutate
+    // q/t, but those mutations must not leak into the next point.
+    PRJM_EVAL_F frameQ[PROJECTMD_Q_VARIABLES];
+    PRJM_EVAL_F frameT[PROJECTMD_T_VARIABLES];
     PRJM_EVAL_F t_after_init[PROJECTMD_T_VARIABLES];
     ProjectMDWaveState defaults;
+    ProjectMDWaveState frameState;
+    int frameStateValid;
     int defaultsSet;
     float lastFps;
     float lastFrame;
@@ -532,11 +540,13 @@ static void projectmd_wave_set_inputs(
     *wave->count = (PRJM_EVAL_F)sampleCount;
     if (wave->volume != NULL) *wave->volume = (PRJM_EVAL_F)((bass + mid + treble) / 3.0f);
     if (wave->beat != NULL) *wave->beat = (PRJM_EVAL_F)(bass * 0.6f + mid * 0.3f + treble * 0.1f);
-    *wave->red = wave->defaultsSet ? (PRJM_EVAL_F)wave->defaults.red : (PRJM_EVAL_F)1.0;
-    *wave->green = wave->defaultsSet ? (PRJM_EVAL_F)wave->defaults.green : (PRJM_EVAL_F)1.0;
-    *wave->blue = wave->defaultsSet ? (PRJM_EVAL_F)wave->defaults.blue : (PRJM_EVAL_F)1.0;
-    *wave->alpha = wave->defaultsSet ? (PRJM_EVAL_F)wave->defaults.alpha : (PRJM_EVAL_F)1.0;
-    *wave->samples = wave->defaultsSet ? (PRJM_EVAL_F)wave->defaults.samples : (PRJM_EVAL_F)512.0;
+    const ProjectMDWaveState *state = wave->frameStateValid
+        ? &wave->frameState : &wave->defaults;
+    *wave->red = wave->defaultsSet ? (PRJM_EVAL_F)state->red : (PRJM_EVAL_F)1.0;
+    *wave->green = wave->defaultsSet ? (PRJM_EVAL_F)state->green : (PRJM_EVAL_F)1.0;
+    *wave->blue = wave->defaultsSet ? (PRJM_EVAL_F)state->blue : (PRJM_EVAL_F)1.0;
+    *wave->alpha = wave->defaultsSet ? (PRJM_EVAL_F)state->alpha : (PRJM_EVAL_F)1.0;
+    *wave->samples = wave->defaultsSet ? (PRJM_EVAL_F)state->samples : (PRJM_EVAL_F)512.0;
 }
 
 static void projectmd_wave_record_error(
@@ -1521,6 +1531,7 @@ int projectmd_projectm_bridge_evaluate_wave_frame(
     if (bridge == NULL || wave_index < 0 || wave_index >= PROJECTMD_CUSTOM_WAVE_SLOTS) return 0;
     struct ProjectMDWaveRuntime *wave = &bridge->waves[wave_index];
     if (wave->context == NULL || wave->error[0] != '\0') return 0;
+    wave->frameStateValid = 0;
     wave->lastFps = fps;
     wave->lastFrame = frame;
     wave->lastProgress = bridge->renderContext.progress;
@@ -1532,6 +1543,45 @@ int projectmd_projectm_bridge_evaluate_wave_frame(
     }
     if (wave->frameCode != NULL) {
         projectm_eval_code_execute(wave->frameCode);
+    }
+    for (int index = 0; index < PROJECTMD_Q_VARIABLES; index++) {
+        wave->frameQ[index] = wave->q[index] == NULL ? 0 : *wave->q[index];
+    }
+    for (int index = 0; index < PROJECTMD_T_VARIABLES; index++) {
+        wave->frameT[index] = wave->t[index] == NULL ? 0 : *wave->t[index];
+    }
+    wave->frameState = wave->defaults;
+    wave->frameState.samples = (float)*wave->samples;
+    wave->frameState.red = (float)*wave->red;
+    wave->frameState.green = (float)*wave->green;
+    wave->frameState.blue = (float)*wave->blue;
+    wave->frameState.alpha = (float)*wave->alpha;
+    wave->frameStateValid = 1;
+    return 1;
+}
+
+int projectmd_projectm_bridge_evaluate_wave_frame_state(
+    ProjectMDProjectMBridge *bridge,
+    int wave_index,
+    float time,
+    float bass,
+    float mid,
+    float treble,
+    float bass_att,
+    float mid_att,
+    float treble_att,
+    float fps,
+    float frame,
+    ProjectMDWaveState *state
+) {
+    if (!projectmd_projectm_bridge_evaluate_wave_frame(
+        bridge, wave_index, time, bass, mid, treble,
+        bass_att, mid_att, treble_att, fps, frame
+    )) {
+        return 0;
+    }
+    if (state != NULL) {
+        *state = bridge->waves[wave_index].frameState;
     }
     return 1;
 }
@@ -1561,6 +1611,12 @@ int projectmd_projectm_bridge_evaluate_wave_point(
     if (bridge == NULL || wave_index < 0 || wave_index >= PROJECTMD_CUSTOM_WAVE_SLOTS) return 0;
     struct ProjectMDWaveRuntime *wave = &bridge->waves[wave_index];
     if (wave->context == NULL || wave->error[0] != '\0') return 0;
+    for (int index = 0; index < PROJECTMD_Q_VARIABLES; index++) {
+        if (wave->q[index] != NULL) *wave->q[index] = wave->frameQ[index];
+    }
+    for (int index = 0; index < PROJECTMD_T_VARIABLES; index++) {
+        if (wave->t[index] != NULL) *wave->t[index] = wave->frameT[index];
+    }
     projectmd_wave_set_inputs(wave, sample_index, sample_count, sample, value1, value2,
         time, bass, mid, treble, bass_att, mid_att, treble_att,
         wave->lastFps > 0.0f ? wave->lastFps : 60.0f,

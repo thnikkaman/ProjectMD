@@ -2582,3 +2582,872 @@ xcrun devicectl list devices
   unblended first frame and that the initial transition lag is gone or reduced
   without sacrificing visual quality. Do not uninstall first, and Codex must
   not launch the physical app automatically.
+
+## Metal visualization continuation — 2026-08-13
+
+- The active checkout is `/Users/brian/ProjectMD`, branch
+  `agent/projectmd-metal-continuation`, based at commit `6075a30a91e902646a153739f624a20519a6a93c` from
+  `agent/metal-port-and-cream-catalog`. The source worktree intentionally has
+  uncommitted Metal changes and comparison artifacts; do not discard them.
+- The OpenGL comparison checkout is `/Users/brian/ProjectMD-opengl-ref`. It is
+  isolated from the Metal worktree and uses the same imported MilkDrop preset
+  for visual comparison. The active preset source is the bundled
+  `amandio c - prime forms 2 nz+ adam kreighble' yore phuctsth.milk` fixture.
+- Metal visualization work completed in this continuation:
+  - shader resource-resolution caching is separated by stage/source/preset/
+    texture, preventing warp and composite resource state from invalidating
+    each other every frame;
+  - translated shader uniforms now carry the actual dimensions of each bound
+    resource, including `texsize_noise_lq` and `texsize_noisevol_hq`, instead
+    of treating every `texsize_*` alias as the main framebuffer size;
+  - built-in MilkDrop noise textures now use the upstream row-shuffle,
+    interpolation, and 3-D volume-generation algorithm with deterministic
+    seeds for repeatable simulator comparisons;
+  - the renderer contract harness is locale-stable with `LC_ALL=C`, and the
+    shader translation checks cover per-resource texture-size aliases.
+- Runtime evidence confirms that the imported preset reaches the Metal
+  translated warp and composite pipelines: diagnostics report
+  `route=translated-composite`, `shader_execution=translated-runtime-bound`,
+  zero missing/rejected resources, and both shader pipelines ready. The Metal
+  simulator capture is `/Users/brian/ProjectMD/metal-noise-parity-fixed.png`
+  and its focused diagnostics are
+  `/Users/brian/ProjectMD/diagnostics/metal-resource-size-fix.log`.
+- The same-preset OpenGL reference capture is
+  `/Users/brian/ProjectMD-opengl-ref/opengl-resource-size-comparison.png`.
+  The Metal result is animated, stable at approximately 60 FPS, and visibly
+  executes the authored shader path, but it still differs materially from the
+  native OpenGL flower/spiral output: Metal currently produces a saturated
+  banded field with the authored shape layer. This is a remaining semantic
+  parity issue, not a route-activation or frame-rate issue. Do not claim full
+  projectM visual parity yet.
+- Validation completed: `git diff --check`; `Tools/RendererChecks.sh` passed
+  with corpus, PCM, bridge, reference, shader-translation, qualification, and
+  Metal renderer contract checks; the configured iPhone 17 Pro simulator
+  Debug build/install/run passed with the translated Metal route. The only
+  remaining harness warnings are the two expected unused `rad`/`ang` fixture
+  locals. Xcode's existing empty-supported-platforms/no-scheme and harmless
+  AppIntents metadata-skip warnings remain non-blocking.
+- One intermediate noise-generation build terminated the simulator because a
+  checked Swift `UInt8` conversion trapped on upstream 32-bit noise values.
+  It was corrected to truncating conversion; the final build and simulator
+  smoke capture completed without that crash. The physical device was neither
+  updated nor launched.
+- Exact next continuation point: preserve the Metal and OpenGL captures,
+  compare another representative imported preset and then isolate the next
+  single semantic lever in the active warp/composite path—especially feedback
+  orientation, shader register values, sampler behavior, or composite
+  coordinate mapping—using a fresh same-preset pair of captures after each
+  change. Keep the translated runtime route and approximately 60-FPS baseline
+  as acceptance constraints. Do not install or launch the physical device
+  automatically.
+
+## Implicit blur-helper parity correction — 2026-08-13
+
+- Comparison of the active imported preset showed that translated `GetBlur1`,
+  `GetBlur2`, and `GetBlur3` helpers were incorrectly falling back to the main
+  framebuffer whenever the MilkDrop source omitted explicit blur samplers.
+  Native projectM always exposes its graph-owned blur surfaces. The Metal
+  translator now emits dedicated blur texture bindings at slots 16, 17, and
+  18, and the renderer binds the corresponding horizontal/vertical blur
+  outputs for both translated warp and translated composite passes.
+- The regression fixture asserts that implicit blur helpers do not map back to
+  `sampler_main`. `Tools/ShaderTranslationChecks.sh` passed; the temporary
+  compile failure caused by Swift array/string precedence was corrected before
+  the successful build. The fresh simulator build succeeded with the known
+  empty-supported-platforms warning, the generated noise-loop unused-`x`
+  warning, and the harmless AppIntents metadata-skip warning.
+- The fresh same-preset Metal capture is
+  `/Users/brian/ProjectMD/metal-blur-helper-fix.png`. It shows the expected
+  authored noisy/blurred feedback character and is materially closer to the
+  OpenGL reference at
+  `/Users/brian/ProjectMD-opengl-ref/opengl-resource-size-comparison.png`.
+  The current Metal output remains visually different in its center geometry,
+  color balance, and distortion pattern, so full native projectM parity is
+  still open.
+- Simulator diagnostics from the fresh run report both translated pipelines
+  ready, zero missing/rejected resources, `route=translated-composite`,
+  `shader_execution=translated-runtime-bound`, and sustained roughly 60-FPS
+  frame events. The physical device was not updated or launched.
+- Exact next continuation point: use the new blur-helper capture as the Metal
+  baseline and compare one additional representative imported preset. If the
+  same distortion remains, isolate one of the remaining semantic levers in
+  order: feedback orientation/UV convention, register upload values, sampler
+  address/filter behavior, then composite coordinate mapping. Preserve the
+  translated route and approximately 60-FPS acceptance constraints.
+
+## Physical-device install attempt — 2026-08-13
+
+- The requested install target is the paired iPhone 17 Pro `SaiyanDenwa`,
+  device ID `9629DEED-EBF9-5835-B98A-9FAEC81CBDC6`. The current checkout's
+  simulator build is valid, but the signed Release device build could not be
+  produced.
+- The project is configured for team `GKR8ZY2KBN` and bundle
+  `com.thnikkaman.ProjectMD`. The first device build failed with
+  `No profiles for 'com.thnikkaman.ProjectMD' were found`; retrying with
+  `-allowProvisioningUpdates` failed with `No Account for Team
+  "GKR8ZY2KBN"`. A build-only override to the locally installed certificate
+  team `AH3LAG7C88` produced the same no-account/no-profile failure.
+- The phone's existing ProjectMD installation remains unchanged and is the
+  older bundle `com.thnikkaman.ProjectMD.dev`, version `0.2.0`, build `28`.
+  No unsigned build was installed and the app was not launched.
+- Exact continuation point: authenticate an Apple Developer account in Xcode
+  that owns the intended team/app ID, or provide an available provisioning
+  profile for the desired bundle. Then rebuild the current Metal Release,
+  verify its code signature, install it with `xcrun devicectl device install
+  app`, and confirm the installed version/build with `xcrun devicectl device
+  info apps`. Do not uninstall the existing app first unless the user
+  explicitly chooses a new bundle identity/data store.
+
+## Physical-device install completed — 2026-08-13
+
+- The signed Metal Release build was produced using the active cached Xcode
+  team `98CWMFS26R`, Brian's Apple Development certificate, and the cached
+  wildcard development profile `6655a584-fe8d-4cdf-9ed4-016a51492dfe` as
+  build-time signing state. The project files were not changed to replace
+  their existing team setting.
+- Deep strict code-signature verification passed. The app installed in place
+  on SaiyanDenwa with `xcrun devicectl device install app`; device info then
+  verified `com.thnikkaman.ProjectMD`, version `0.2.0`, build `24`.
+- The older `com.thnikkaman.ProjectMD.dev`, version `0.2.0`, build `28`, was
+  preserved. No app was uninstalled or launched by Codex. Physical runtime,
+  audio, and visual acceptance remain untested until the user manually opens
+  the newly installed bundle.
+- Focused manual checklist: open `ProjectMD` (not the `.dev` copy), confirm
+  the Metal visualization is active, load the imported MilkDrop preset, check
+  the blur/noise-rich output and responsiveness, compare it with the prior
+  OpenGL visual reference, and verify that the existing `.dev` app/data remain
+  available separately.
+
+## Metal app reinstalled after duplicate cleanup — 2026-08-13
+
+- The user removed the duplicate ProjectMD copies from SaiyanDenwa. The same
+  signature-verified Metal Release app was reinstalled without launching it.
+- `devicectl device info apps` confirms the remaining installed bundle is
+  `com.thnikkaman.ProjectMD`, version `0.2.0`, build `24`.
+
+## Metal review queue restored — 2026-08-13 20:04 MST
+
+- The lost context was recovered from the dirty parity worktree
+  `/Users/brian/ProjectMD-6075a30`: the preset controls previously included a
+  persistent **Mark for review** action for cases where the Metal output did
+  not match the OpenGL reference. Only that review-control implementation was
+  ported; the unrelated uncommitted parity worktree changes were not copied.
+- The active checkout now stores review identities in
+  `@AppStorage("projectmd.reviewPresetIDs")`. Built-in presets use their
+  catalog ID. Imported `.milk` presets use their standardized source-file
+  path, so the marked state survives relaunch and distinguishes imported
+  files with the same display name.
+- The control is beside Favorite and Shuffle in `Sources/ProjectMDApp.swift`.
+  Its accessibility identifier is `projectmd.markForReview`; its label
+  changes between **Mark for review** and **Marked for review**. Toggling it
+  persists the sorted identity set and records the credential-free
+  `renderer.preset.review_status` diagnostic event.
+- A fresh simulator Debug build, install, launch, and screenshot passed. The
+  visible capture is `/Users/brian/ProjectMD/metal-review-button.png` and
+  shows the restored control with the imported preset active. The build still
+  emits the existing unused-noise-loop-`x` warning and harmless AppIntents
+  metadata-skip warning; neither blocked the build. `git diff --check` passed.
+- `Tools/RendererChecks.sh` now asserts the review persistence key, button
+  identifier, review diagnostic event, and normalized imported identity in
+  addition to the existing Metal renderer contracts. The full renderer checks
+  passed: corpus conformance, PCM, bridge, reference, translation,
+  qualification, and Metal contracts. Translation fixtures retain only the
+  expected unused `rad`/`ang` warnings.
+
+## Marked-preset OpenGL/Metal comparison protocol — 2026-08-13
+
+- Every preset whose persisted identity is marked for review is part of the
+  active visual-parity corpus. A review sweep must capture that same preset
+  through the Metal route and the OpenGL reference route at matching output
+  dimensions, frame timing, audio input, and comparable initialization state
+  whenever the reference harness permits it.
+- Compare the rendered image sequence and runtime diagnostics together:
+  geometry/feedback orientation, blur/noise character, register-driven
+  motion, sampler address/filter behavior, composite coordinate mapping,
+  resource availability, route, pipeline readiness, and sustained frame rate.
+  A single preset-specific workaround is not a universal fix.
+- Apply a renderer change universally only when it improves every currently
+  marked preset without regressing the known Metal baseline, preserves the
+  translated runtime route and performance constraints, and passes the
+  source/fixture checks. Re-run the full marked corpus after each semantic
+  lever. Keep a preset-specific incompatibility documented separately rather
+  than distorting the common renderer for it.
+- Current known parity baseline remains
+  `/Users/brian/ProjectMD/metal-blur-helper-fix.png` versus
+  `/Users/brian/ProjectMD-opengl-ref/opengl-resource-size-comparison.png`.
+  The Metal capture is materially closer after resource-size, upstream-noise,
+  and graph-owned implicit-blur fixes, but center geometry, color balance,
+  and distortion are not yet proven identical. No preset has been newly
+  marked during this checkpoint, so the next sweep starts by reading the
+  persisted review identities and capturing each marked preset before making
+  another universal change.
+- The handoff is now the recovery point for this workflow. While this task
+  remains active, refresh this section at least once per hour; the next
+  required checkpoint is before 21:04 MST on 2026-08-13 if work continues.
+
+- Exact next continuation point: produce the signed Release build from the
+  current checkout, install it in place on `SaiyanDenwa` without uninstalling
+  or launching it, then manually mark a representative failing preset for
+  review. Retrieve the resulting review diagnostic identity, compare that
+  preset against its OpenGL capture, and repeat for every additional marked
+  preset before accepting a universal Metal fix.
+
+## Review-control build installed — 2026-08-13 20:07 MST
+
+- The current Metal checkout produced a signed arm64 Release build with the
+  active cached development team/profile. Deep strict code-signature
+  verification passed.
+- The first `devicectl` install attempt failed before transfer because the
+  CoreDevice tunnel timed out. A retry acquired the tunnel and installed
+  `com.thnikkaman.ProjectMD` in place successfully. The final device query
+  confirms version `0.2.0`, build `24`; the existing app data was preserved,
+  no uninstall occurred, and Codex did not launch the physical app.
+- The device-wide app query shows one ProjectMD bundle, so the duplicate
+  cleanup remains intact. The installed phone binary now contains the
+  restored review control, but physical visual/runtime acceptance still
+  requires the user to open it manually.
+- Exact next continuation point: on `SaiyanDenwa`, open the remaining
+  ProjectMD app, mark every visibly broken Metal preset with **Mark for
+  review**, and leave the app available for a capture sweep. Then retrieve
+  the credential-free review-status diagnostics, compare each marked preset
+  with the corresponding OpenGL result, and apply only fixes that improve the
+  full marked set.
+
+## Translated composite orientation and main-texture binding — 2026-08-13 20:50 MST
+
+- The recovered parity implementation is merged into the active checkout
+  `/Users/brian/ProjectMD` without deleting the separate dirty recovery
+  worktree `/Users/brian/ProjectMD-6075a30`. It includes projectM frame-state
+  transfer, the 32-register ABI, wall-clock timing, sampler modes, explicit
+  feedback ownership, per-resource texture dimensions, upstream-style noise,
+  and graph-owned blur-helper bindings.
+- The exact imported comparison preset remains
+  `amandio c - prime forms 2 nz+ adam kreighble' yore phuctsth.milk`. Its
+  translated stages resolve three internal bindings (`sampler_main`,
+  `sampler_noisevol_hq`, and `GetBlur1`); both dynamic pipelines compile and
+  diagnostics report `route=translated-composite` and
+  `shader_execution=translated-runtime-bound`.
+- The first merged dynamic composite capture was nearly black because the
+  generated sampler macro applied a second composite-stage Y flip. Removing
+  that second flip restored a full animated feedback field at approximately
+  60 FPS (`candidate-no-composite-flip.png`), but a longer capture still lost
+  too much energy into darkness.
+- The accepted provisional universal correction also binds translated
+  `sampler_main` through the already oriented `flippedMainTexture` during
+  FinalComposite, while leaving the blur pyramid graph-owned. Fresh simulator
+  captures `/Users/brian/ProjectMD/candidate-main-copy-5s.png` and
+  `/Users/brian/ProjectMD/candidate-main-copy-13s.png` show a sustained,
+  high-contrast animated field at 59.9–60.1 FPS. This is materially better
+  than the near-black candidate and closer in broad feedback coverage to the
+  OpenGL reference `/Users/brian/ProjectMD-opengl-ref/opengl-resource-size-comparison.png`,
+  but exact color/phase parity is not yet proven.
+- Translation checks now include a deterministic GetBlur1/2/3 fixture,
+  legal Metal sampler slots 13–15 for graph-owned blur textures, texture slots
+  16–18, per-resource texture-size aliases, and the no-second-Y-flip contract.
+  `Tools/ShaderTranslationChecks.sh` passed; a 40-stage shader corpus sample
+  compiled with Metal with 40/40 stages passing; the full
+  `Tools/RendererChecks.sh` passed. Only the existing unused `rad`/`ang`
+  fixture warnings and harmless AppIntents metadata-skip warning remain.
+- The physical phone does contain a persisted review queue: the copied build-25
+  preferences plist at
+  `/Users/brian/ProjectMD/diagnostics/device-review/build25-preferences.plist`
+  contains 19 marked preset IDs. The selected preset is currently a different,
+  unmarked `projectmd.cream-of-the-crop.Dancer/Blobby/shifter - flashburn roams
+  moray king's crabcakes.milk` item. The phone is still locked, so no physical
+  launch or marked-preset capture has been performed by Codex. The review
+  button remains visible and persistent in simulator captures.
+- The signed arm64 Release build is complete, signature-verified, and installed
+  in place over `com.thnikkaman.ProjectMD` on `SaiyanDenwa`; `devicectl` reports
+  version `0.2.0`, build `25`, with no uninstall and no launch. The next step is
+  to sweep all 19 persisted IDs in the simulator for route, pipeline, and
+  visible-render failures, then have the user unlock/open the phone for the
+  physical marked-preset comparison. Repeat the OpenGL/Metal comparison for
+  every marked item before making another universal renderer change.
+
+## Marked-source sweep and OpenGL oracle repair — 2026-08-13 21:40 MST
+
+- The physical build-25 preferences plist was reread at
+  `/Users/brian/ProjectMD/diagnostics/device-review/build25-preferences.plist`.
+  It contains 19 persisted review identities. The selected preset is a
+  different, unmarked Dancer/Blobby item; the review queue itself was not lost.
+- A deterministic simulator sweep loaded all 19 exact marked source files from
+  the bundled `CreamOfTheCrop` tree through the Metal import path. The captures
+  and per-launch logs are under
+  `/Users/brian/ProjectMD/diagnostics/marked-sweep-20260813-imported/`.
+  Corrected apostrophe escaping was required for the `loin bowel` and `pudge`
+  filenames. Direct edits to the simulator plist also required a matching
+  `defaults write` followed by killing the user/foreground `cfprefsd` service;
+  otherwise the daemon restored stale selection state.
+- No marked source produced a translated shader pipeline failure, missing
+  internal resource, or route error. Dynamic marked sources report ready
+  `translated-composite`/`translated-runtime-bound` pipelines. Source-light
+  entries with no custom warp/composite shader use the intentional `milkdrop`
+  route, including the EoS, amandio embrace, fiShbRaiN evolution, and Krash/yin
+  entries. This validates queue coverage and route stability, not pixel parity.
+- A disposable OpenGL reference app was rebuilt successfully after correcting
+  its resource package: the first build contained a nested `MilkDrop3Test`
+  symlink that caused simulator installation to register the bundle but fail
+  FrontBoard launch. The repaired app now launches as
+  `com.thnikkaman.ProjectMD.opengl.reference`. Its temporary harness loads the
+  exact first marked source, and a matched no-audio pair is saved as
+  `/Users/brian/ProjectMD/diagnostics/opengl-reference-marked-01-deterministic-v3.png`
+  and
+  `/Users/brian/ProjectMD/diagnostics/marked-sweep-20260813-imported/1.png`.
+  Both are predominantly black, but Metal reports 60 FPS while OpenGL reports
+  0 FPS with a small lower-edge structure. This is a confirmed difference in
+  the no-audio startup state, not yet sufficient evidence for another universal
+  orientation or feedback change because the engines are not yet in the same
+  active-audio state.
+- No new renderer correction was accepted during this checkpoint. Build 25
+  remains signed, verified, and installed in place on `SaiyanDenwa`; the phone
+  remains locked and was not launched by Codex.
+- Exact next continuation point: make generated audio start reproducibly in
+  both disposable simulator references, capture the same marked source after
+  the same elapsed interval, compare the visualizer image region and runtime
+  diagnostics, then inspect the shared feedback/frame-state path only if the
+  difference persists across more than one marked preset. After simulator
+  parity work, manually open the installed physical app when the phone is
+  unlocked and review the persisted queue. Refresh this handoff at least once
+  per hour while the task remains active.
+
+## Previous-frame blur correction and settled marked sweep — 2026-08-13 22:55 MST
+
+- Upstream projectM 4.1.7 confirms that `MilkdropPreset.cpp` sends the
+  previous framebuffer color attachment to `BlurTexture::Update`, and the
+  first blur pass performs the required vertical flip. The canonical Metal
+  semantic branch now passes `readTexture` rather than `writeTexture` to the
+  blur chain. This is the accepted universal blur-orientation correction;
+  `git diff --check`, `Tools/RendererChecks.sh`, and a clean Debug simulator
+  build passed before the resource-package change.
+- `Sources/ProjectMDTextureResource.swift` now searches the same bounded
+  preset-relative texture roots used by the OpenGL reference, including
+  `MilkDrop3Test/textures`, `sprites`, and their local equivalents. The
+  marked `sampler_cells` preset exposed a real package omission, so the
+  existing 53,403-byte `cells.jpg` was added at
+  `Resources/Presets/SupportTextures/cells.jpg` and copied into the target
+  bundle. The project-file reference collision encountered during that edit
+  was corrected; `xcodebuild -list` and the Debug build now parse and pass.
+- The definitive post-package route sweep is under
+  `/Users/brian/ProjectMD/diagnostics/marked-sweep-20260813-cells-fixed-v9/`.
+  All 19 exact marked source files were copied byte-for-byte to simulator
+  aliases and restored successfully (`ready=1` for every item). Sixteen use
+  the translated composite route; the expected source-light entries use the
+  intentional `milkdrop` route. Item 14 now reports
+  `sampler_cells`, `missing=0`, `resolved=1`; items 13 and 18 report one
+  missing `sampler_worms` resource. No `worms` asset exists in either the
+  OpenGL archive or either checkout, so those two remain the same explicit
+  procedural missing-texture fallback rather than an invented replacement.
+- A second settled capture sweep is under
+  `/Users/brian/ProjectMD/diagnostics/marked-sweep-20260813-cells-fixed-v10-settled/`.
+  It waits three seconds after each import-ready event to clear projectM's
+  90-frame transition before taking the screenshot; all 19 imports and
+  captures completed. Representative settled output is now materially
+  diverse: item 1 is predominantly black like the matched OpenGL no-audio
+  startup capture, item 8 shows the dark material geometry, item 13 shows
+  the particle field, item 18 shows the dark radial geometry, and item 19
+  shows the bright multicolor waveform. The restored **Mark for review**
+  control is visible in every reviewed Metal capture.
+- This is still no-audio visual evidence. Exact active-audio pixel parity is
+  not proven: the existing OpenGL active-audio capture runs at about 14.8 FPS
+  with nonzero bass/mid/treble, while the corresponding older Metal probe was
+  a different active item and reported a different audio state. Do not claim
+  full OpenGL parity until a matched audio source and elapsed-time capture is
+  completed in both references. The archived device-only OpenGL app was not
+  used for simulator comparison because it cannot launch in the simulator;
+  retain the existing disposable OpenGL reference harness as the oracle.
+- Exact next continuation point: build/run the disposable OpenGL reference
+  for the same 19 settled sources if its simulator build is still available,
+  then compare the visualizer crop against v10 and investigate only
+  differences that persist across multiple marked sources. If no universal
+  correction is justified, run the signed Release build 26, verify its
+  signature, and install it in place on `SaiyanDenwa` without uninstalling or
+  launching; the phone remains locked, so physical visual acceptance is
+  still pending user unlock. Update this handoff again by 23:55 MST at the
+  latest while work continues.
+
+## Matched audio probe and startup-seed A/B — 2026-08-14 00:18 MST
+
+- The exact item-1 source was restored from the current simulator container
+  and verified by the Metal diagnostic log as a 9,277-byte imported preset with
+  the translated-composite route. A prior visible blue A/B result was rejected
+  because the simulator had silently fallen back to a built-in preset after an
+  obsolete data-container path; the corrected run showed the exact source.
+- The blur-input A/B was repeated with the exact source. Passing `writeTexture`
+  to the blur chain did not improve the exact source; the earlier apparent
+  improvement was the same fallback-harness error. The canonical source remains
+  `readTexture`, matching upstream projectM's previous-frame attachment
+  contract.
+- A reproducible generated 220-Hz source now reaches the PCM analyzer and the
+  exact marked preset reports nonzero bass while rendering at approximately
+  60 FPS. The resulting Metal image is animated and visible, but grayscale;
+  no-audio exact captures are dark because this authored source explicitly
+  subtracts `0.004` per warp frame and its composite multiplies by blur/audio
+  terms. This is an authored temporal/audio behavior, not a missing Metal
+  pipeline or resource.
+- A temporary startup-seed experiment forced the existing deterministic seed
+  during an import transition. It produced the same purple field as the normal
+  outgoing-frame path at approximately two seconds, then decayed to black by
+  approximately four seconds. It did not establish a universal correction and
+  was reverted. The source remains byte-identical to the OpenGL reference and
+  the review queue still contains all 19 identities with the **Mark for review**
+  control visible.
+- No further renderer change is accepted from this A/B. The current checkout
+  must be restored to the upstream-correct `readTexture` blur path before the
+  final checks. Exact next continuation point: run `git diff --check`,
+  `Tools/RendererChecks.sh`, a clean signed Release build 26, deep signature
+  verification, and in-place installation on `SaiyanDenawa`; do not uninstall
+  or launch the physical app. Keep the phone-runtime visual check pending the
+  user's unlock/manual launch, and append the next hourly handoff update before
+  01:18 MST if work remains active.
+
+## Build 26 installed after marked Metal comparison — 2026-08-14 00:18 MST
+
+- The final source tree is restored to the canonical `readTexture` blur input;
+  the temporary post-warp blur and forced-transition-seed A/B edits are absent.
+  `git diff --check` passed. `Tools/RendererChecks.sh` passed corpus
+  conformance, PCM checks, ProjectM bridge/reference checks, shader translation,
+  qualification reports, and Metal renderer contracts. Its only output was the
+  existing generated-fixture warning for unused `rad` and `ang` variables.
+- The checkout does not contain the previously referenced `Tools/PreflightBuild.sh`;
+  attempting that documented command returned `zsh: no such file or directory`.
+  The available renderer checks and signed device build were run directly.
+- The first signed build attempt exposed stale project signing metadata: the
+  project file names team `GKR8ZY2KBN`, which has no valid account/profile on
+  this Mac. The known build-25 artifact was inspected and uses team
+  `98CWMFS26R`, identity `Apple Development: brian.m.garcia@gmail.com
+  (AH3LAG7C88)`, and wildcard profile UUID
+  `6655a584-fe8d-4cdf-9ed4-016a51492dfe`. Rebuilding with the same team as a
+  command-line override succeeded without editing project signing settings.
+- Signed Release build 26 completed at
+  `/Users/brian/.projectmd-deriveddata-projectmd-build26/Build/Products/Release-iphoneos/ProjectMD.app`.
+  It identifies as version `0.2.0`, build `26`; `codesign --verify --deep
+  --strict` passed and the embedded profile/team identifiers match build 25.
+- The app was installed in place on `SaiyanDenawa` with
+  `xcrun devicectl device install app`; `device info apps` confirms
+  `com.thnikkaman.ProjectMD` at `0.2.0 (26)`. No uninstall and no physical-app
+  launch occurred. The phone remains locked, so visual/audio acceptance on the
+  actual Metal device is still pending the user's manual launch.
+- Exact next continuation point: on the unlocked phone, open ProjectMD and
+  inspect the persisted 19-item review queue. Open several marked presets,
+  confirm the **Mark for review** button toggles/persists, compare the same
+  presets against the OpenGL reference behavior with audio active, and pay
+  particular attention to items 13/18's explicit `sampler_worms` fallback and
+  item 14's packaged `sampler_cells`. Do not uninstall first. If further code
+  work remains, update this handoff again by 01:18 MST.
+
+## Metal-only marked-preset comparison — 2026-08-14 11:40 MST
+
+- The OpenGL checkout at `/Users/brian/ProjectMD-opengl-ref` and its
+  source/build artifacts were kept read-only during this continuation. Its
+  working tree already contains unrelated dirty files and captures; they were
+  not cleaned or changed. A disposable installed OpenGL simulator bundle was
+  not usable for this checkpoint because it launched to a blank shell rather
+  than rendering; that capture was rejected as evidence.
+- Temporary Metal shader probes were removed from
+  `ProjectMDShaderTranslation.swift`. Matched item-14 probes showed that the
+  translated main texture, blur input, luminance/gamma stage, authored mask,
+  and `cells.jpg` stages all produce valid pixels; no translator probe was
+  accepted as a workaround. The exact item-14 source resolves `sampler_cells`
+  from the packaged support texture with `missing=0` and `resolved=1`.
+- Upstream projectM `BlurTexture::AllocateTextures` was rechecked. Metal now
+  matches its width-block rule, `((width + 3) / 16) * 16`, instead of rounding
+  reduced blur widths upward. The earlier hypothesis that pass 1 should not
+  reduce again was rejected and reverted because upstream intentionally
+  produces the 512/256/128/128 blur-level sequence for a 1024-pixel source.
+- A fresh cold-start Metal sweep with the aligned blur allocation loaded the
+  exact marked sources independently:
+  `/Users/brian/ProjectMD/diagnostics/metal-blur-align-sweep-fresh/`. Items
+  01 and 14 remain authored dark scenes; 08 and 18 show their dark geometry;
+  13 is a vivid particle field; and 19 is a vivid multicolor waveform. All
+  captures run near 60 FPS, retain the **Mark for review** control, and are
+  distinct from the procedural fallback.
+- `git diff --check` and `Tools/RendererChecks.sh` passed after the correction.
+  The only renderer-check output is the existing generated-fixture warning
+  for unused `rad` and `ang` variables; no check failed.
+- Exact next continuation point: build signed Metal version 0.2.0/build 27,
+  verify its deep signature, install it in place on `SaiyanDenwa` without
+  uninstalling or launching, and verify the installed version. The physical
+  phone visual/audio check remains manual and must compare several marked
+  presets with audio active. Do not modify or rebuild the OpenGL reference.
+
+## Metal build 27 verification — 2026-08-14 11:45 MST
+
+- Signed Release build 27 completed at
+  `/Users/brian/.projectmd-deriveddata-projectmd-build27/Build/Products/Release-iphoneos/ProjectMD.app`.
+  The bundle identifies as `com.thnikkaman.ProjectMD`, version `0.2.0`, build `27`; `codesign --verify --deep
+  --strict` passed with development team `98CWMFS26R` and the existing wildcard provisioning profile.
+- Simulator active-audio checks on the aligned Metal build rendered item 08 as a bright animated material scene at
+  approximately 60 FPS and item 14 as a small animated blue authored region with nonzero bass. This confirms audio
+  reaches both translated presets; item 14's low-energy appearance remains a source-specific runtime comparison
+  item for physical-device review, not a pipeline failure. No OpenGL source or build was changed.
+- `xcrun devicectl list devices` reports `SaiyanDenwa` (`9629DEED-EBF9-5835-B98A-9FAEC81CBDC6`) as `unavailable`.
+  Therefore build 27 has not been installed on the phone and no physical app was launched. Installation is the exact
+  pending continuation once the phone becomes available; do not uninstall first.
+
+## Metal parity investigation resumed — 2026-08-14 14:03 MST
+
+- The prior build-27 checkpoint was not treated as completion: several marked
+  presets still differed materially from the OpenGL behavior, especially the
+  low-energy item-14 result. The user explicitly requires continued Metal-only
+  work until the reviewed presets are fixed; this session is resuming the
+  comparison rather than waiting for phone access.
+- The OpenGL reference checkout remains read-only. The current Metal tree is
+  intentionally dirty; no unrelated changes were reset. The accepted blur
+  allocation correction and packaged `cells.jpg` support texture remain in
+  place, and all temporary shader probes remain removed.
+- Current investigation target: capture the actual Metal blur pyramid and
+  final-composite stages for item 14 with the corrected allocation, then compare
+  those stages against a bright marked preset (item 08). This distinguishes a
+  remaining universal Metal render-graph mismatch from authored source-specific
+  low energy before another code change is accepted.
+- Exact continuation point: run the temporary Metal-only stage probe against a
+  fresh item-14 install, restore the translator immediately after capture, and
+  record whether blur levels 1/2/3 retain useful energy. Do not modify OpenGL,
+  do not install or launch the unavailable physical phone, and append the next
+  hourly update while work remains active.
+
+## Metal parity investigation — 2026-08-14 15:08 MST
+
+- The temporary composite probes were completed and removed. The direct Metal
+  main-texture probe is vivid, the direct packaged `cells.jpg` probe is vivid,
+  and the weighted `a_varaible` cell accumulation is visibly present when
+  exposed at a diagnostic scale. The pre-cell authored math is also visible.
+  The unscaled authored final expression reduces that signal to an almost
+  zero-valued field, which is the remaining item-14 mismatch boundary.
+- The earlier disposable OpenGL screenshot was rejected as an item-14 oracle:
+  its app plist was initially written with the wrong nested PlistBuddy path and
+  the UI showed the fallback **Fractal Bloom** preset. The canonical
+  `/Users/brian/ProjectMD-opengl-ref` checkout remains untouched. A corrected
+  disposable selection still needs to be made before claiming a stage-for-stage
+  OpenGL comparison.
+- The Metal source is restored to the normal translated composite wrapper with
+  no diagnostic return overrides. Accepted Metal-only changes remain the
+  upstream blur viewport/allocation parity fixes, `pow(abs(base), exponent)`
+  lowering, and the packaged `cells.jpg` asset. No OpenGL source was changed.
+- Exact continuation point: make the disposable OpenGL oracle select the exact
+  item-14 ID deterministically, then compare its final composite and (if
+  needed) temporary post-cell output against the restored Metal path. Use that
+  result to decide whether the remaining universal fix is blur-range/render
+  graph parity or an HLSL-to-MSL expression semantic. Rebuild the normal Metal
+  app after every probe; do not install or launch the unavailable physical
+  phone.
+
+## Metal parity investigation held — 2026-08-14 15:57 MST
+
+- The OpenGL blur implementation was compared directly from
+  `BlurTexture.cpp` and its generated GLSL. A Metal-only `projectmd_blur_vertex`
+  now uses the same bottom-to-top quad UVs as projectM; the existing shared
+  fullscreen vertex remains unchanged. Blur pipelines use this dedicated
+  vertex, preserving projectM's pass-0-only vertical flip contract.
+- The Metal blur source was A/B-tested against both ping-pong surfaces. The
+  current held candidate feeds the freshly warped `writeTexture` into the blur
+  chain, matching the intended current-frame stage. A long item-14 capture still
+  showed a near-black final authored composite, while a direct blur3 presentation
+  after the UV correction showed only a faint low-energy field. This means the
+  dedicated UV correction alone did not close parity; the final composite/feedback
+  contract still requires comparison against a valid exact-preset OpenGL capture.
+- A temporary direct-blur presentation override was removed before holding. The
+  app is back on the real Metal presentation path (`readTexture` output); no
+  diagnostic shader return override remains. The source tree still contains the
+  Metal-only blur vertex correction, explicit blur viewport/allocation parity,
+  `pow(abs(base), exponent)` lowering, packaged `cells.jpg`, and the held
+  `writeTexture` blur-source candidate. OpenGL was not modified.
+- Validation: the Metal simulator build with the dedicated blur vertex succeeded;
+  the simulator installed and launched the app, retained the exact marked item
+  14 selection and **Mark for review** control, and sustained approximately
+  60 FPS during the captures. `git diff --check` passed. The physical phone
+  remains unavailable and was not installed or launched.
+- Exact continuation point after the hold: restore/verify the disposable exact
+  item-14 OpenGL oracle, compare blur3 and post-cell stages at the same elapsed
+  frame, then either keep or revert the held Metal blur-source candidate based
+  on that evidence. Continue sweeping every persisted marked-for-review preset
+  only after the universal stage contract is corrected. Do not modify OpenGL.
+
+## Metal parity investigation resumed — 2026-08-15
+
+- The exact imported item-14 fixture was restored reliably in the simulator:
+  `/Users/brian/ProjectMD/diagnostics/metal-legacy-main-item14/ProjectMD-Matched-14.milk`
+  is 9,167 bytes with SHA-256
+  `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`.
+  The simulator diagnostics recorded the restore, the exact source path, the
+  translated warp/composite pipelines, and the resolved `sampler_cells` asset.
+- The exact native OpenGL item-14 capture remains a valid bright teal tunnel at
+  `/Users/brian/ProjectMD/diagnostics/opengl-marked-sweep-20260813-exact-v3/14.png`;
+  its log names the exact OpenGL item-14 source. The current normal Metal final
+  frame remains mostly black, so this is a confirmed parity failure rather than
+  a preset-selection or missing-resource failure.
+- Disposable Metal-only stage controls narrowed the loss boundary. Direct
+  `sampler_main` and `cells.jpg` composite controls were vivid; the authored
+  composite and fresh blur3 presentation were faint. Both `writeTexture` and
+  `readTexture` were tested as the blur source without materially improving the
+  result. A final pass-through blur-kernel probe retained the six-target,
+  viewport, binding, and presentation path and also stayed low-energy. This
+  shifts the remaining investigation toward the blur pass resource/orientation
+  or feedback handoff contract; it does not yet prove which one is wrong.
+- All disposable probes were removed. The normal source path is restored:
+  fresh warp into `writeTexture`, six blur passes sourced from `writeTexture`,
+  authored translated composite into `readTexture`, and normal semantic
+  presentation from `readTexture`. OpenGL was not modified and the physical
+  phone was not installed or launched.
+- Validation after cleanup: `git diff --check`, `Tools/RendererChecks.sh`, and
+  a normal Debug iPhone Simulator build passed. The renderer checks reported
+  the expected unused generated-fixture variables; Xcode reported only the
+  known harmless AppIntents metadata-skip warning. The normal build artifact is
+  `/Users/brian/.projectmd-deriveddata-resume-normal` and its log is
+  `/Users/brian/ProjectMD/build-resume-normal-final.log`.
+- A same-fixture simulator A/B then presented the current raw `writeTexture`
+  and the first blur target (`blurTextures[0]`). The raw attachment retained a
+  visible teal radial/tunnel structure at approximately 60 FPS; the first blur
+  target retained the geometry but was already substantially lower-energy. This
+  confirms the loss begins in the first Metal blur pass, before blur2/blur3 or
+  the authored composite. The target-size allocation and six-pass chain remain
+  unchanged by this diagnostic.
+- The A/B output override was removed immediately. The normal source path is
+  restored with semantic presentation from `readTexture`. Exact continuation
+  point: a pass-0 kernel bypass was also tested and still produced the same
+  low-energy blur0 result. Therefore the first target's resource/UV/render
+  contract is implicated before the blur weights or range normalization; the
+  next production investigation should compare a direct one-pass copy into
+  blur0 against Metal's render-target sampling/orientation rules. Keep the
+  OpenGL checkout read-only and do not install or launch the physical phone.
+
+## Metal parity copy probe completed — 2026-08-15
+
+- The exact item-14 simulator fixture was used for a direct one-pass copy into
+  Metal `blurTextures[0]`, with the first target presented directly. The copy
+  retained the same dim radial source structure; it did not turn the target
+  into a bright or missing surface. A companion capture presenting the raw
+  `writeTexture` remained visibly brighter, but the two captures were not
+  same-frame GPU readbacks, so this is not sufficient evidence for a coordinate
+  correction.
+- No universal blur/render-target change was promoted from that probe. The
+  temporary blur return, direct output override, simulator-only item-14
+  restore fallback, and generated shader dump were removed. There are no
+  remaining source hooks that inject the fixture or write generated shaders to
+  the app container.
+- Validation after cleanup: `git diff --check`, `Tools/RendererChecks.sh`,
+  and a Debug iPhone Simulator build passed. The only build warning remains
+  the known harmless AppIntents metadata-skip warning. The physical phone was
+  not installed or launched.
+- Exact continuation point: add a same-command-buffer source/blur0 calibration
+  capture or GPU readback before changing blur coordinates, then compare the
+  result against the OpenGL blur pass at matching elapsed time. Do not apply a
+  preset-specific exposure or `abs()` workaround; sweep the marked presets only
+  after the shared blur contract is proven.
+
+## Metal build 27 installed — 2026-08-15 17:04 MST
+
+- The current dirty checkout compiled as version `0.2.0`, build `27` for
+  arm64 iPhoneOS from `/Users/brian/ProjectMD`. The ordinary Xcode signing
+  attempt failed before compilation because the project team
+  `GKR8ZY2KBN` has no local Apple account or matching provisioning profile.
+  `-allowProvisioningUpdates` confirmed the same missing-account condition.
+- The build was therefore compiled with signing disabled, then signed as a
+  device artifact using the existing Brian Garcia Apple Development identity
+  and the already-installed wildcard development profile whose provisioned
+  device list includes SaiyanDenawa. Deep strict code-signature verification
+  passed; the resulting executable SHA-256 is
+  `6d5802b31f87a10407e6ea095ebf6be8b4619b9c27ab951e51cd68524750a908`.
+- The app was installed in place on SaiyanDenawa with
+  `xcrun devicectl device install app`. `devicectl device info apps` verified
+  `com.thnikkaman.ProjectMD`, version `0.2.0`, build `27`. The physical app was
+  not launched.
+- The renderer contract checks and simulator cleanup build had already passed
+  before this device build. The known non-blocking Xcode destination warning
+  and harmless AppIntents metadata-skip warning remain. The same-command-buffer
+  blur calibration was completed afterward; do not launch the physical phone
+  automatically.
+
+## Metal composite calibration completed — 2026-08-15
+
+- Build 27 remains installed and verified on SaiyanDenwa; the physical app was
+  not launched. The exact imported fixture was restored from
+  `/Users/brian/ProjectMD/diagnostics/metal-legacy-main-item14/ProjectMD-Matched-14.milk`
+  (SHA-256 `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`).
+- Same-command-buffer readback on the active simulator showed the fresh warped
+  source and first blur target were both populated. Representative values were
+  source mean/peak `0.042224`/`0.378459` and blur0 mean/peak
+  `0.036243`/`0.226165`; an earlier exact-fixture frame measured
+  `0.042863`/`0.386455` and `0.036857`/`0.263184`.
+- A second same-command-buffer readback around the translated final composite
+  measured a nonzero flipped main source (mean/peak `0.074807`/`0.413882`)
+  while the composite target was exactly zero. This rules out a universally
+  missing blur source or an uninitialized target for that frame and localizes
+  the exact item-14 collapse to the translated final-composite output path.
+  It is not yet proof of a universal fix because the native reference and the
+  Metal capture were not matched at the same active-audio instant.
+- The calibration properties, readback function, and call sites were removed;
+  no source change from this probe is accepted. `abs()` and exposure changes
+  remain rejected as preset-specific workarounds.
+- A same-command-buffer readback of the three user-visible blur levels then
+  measured source mean/peak `0.031171`/`0.386729`, blur1
+  `0.029443`/`0.238698`, blur2 `0.031227`/`0.107224`, and blur3
+  `0.030616`/`0.135357` on a later exact-fixture frame. The blur pyramid is
+  populated through blur3; the remaining black output is therefore the
+  translated composite value range/contract, not an empty blur target.
+- Validation after cleanup passed: `git diff --check`,
+  `Tools/RendererChecks.sh`, and a clean Debug iPhone Simulator build. The only
+  build warning remains the known harmless AppIntents metadata-skip warning.
+  The next continuation point is matching translated composite value ranges
+  against an active-audio OpenGL frame, then sweeping marked presets before any
+  universal renderer change is promoted.
+
+## Matched active-audio OpenGL/Metal comparison — 2026-08-15
+
+- The exact item-14 fixture was launched on a separate iPhone 17 Pro Max
+  simulator using the native OpenGL reference checkout and on the existing
+  iPhone 17 Pro simulator using the Metal build. Both runs used the same
+  fixture bytes, SHA-256 `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`,
+  and the same generated 220 Hz diagnostic tone.
+- The OpenGL active-audio capture was visibly a bright teal rotating tunnel at
+  approximately 29.7 FPS, with analyzer values Bass `0.412`, Mid `0.555`, and
+  Treble `0.018`. The Metal active-audio capture remained effectively black at
+  approximately 60 FPS, despite analyzer values Bass `1.520`, Mid `0`, and
+  Treble `0`. The OpenGL no-audio capture was also bright, so audio delivery is
+  not the cause of the Metal collapse.
+- OpenGL simulator: `9C36F09D-F9B0-4C48-B09D-17F41A32FEE5`; Metal simulator:
+  `75BAB492-8B4C-4496-889C-020C7E746243`. Active captures were saved by the
+  simulator tooling under `/var/folders/...` and are intentionally not treated
+  as source or release artifacts.
+- This is the first matched active-audio evidence establishing a final
+  composite parity failure between the native OpenGL path and translated Metal.
+  No production source change was made from this comparison. The physical
+  phone remains on verified build 27 and was not launched.
+- Exact continuation point: inspect the shared translated composite contract,
+  especially the initial `ret` value and any signed/non-finite intermediate
+  values, before changing shader math. Do not apply a preset-specific exposure
+  or `abs()` workaround.
+
+## Final-composite probes and sparse texture-size fix — 2026-08-15 18:10 MST
+
+- The exact imported item-14 fixture remained byte-identical at
+  `/Users/brian/ProjectMD/diagnostics/metal-legacy-main-item14/ProjectMD-Matched-14.milk`,
+  SHA-256 `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`.
+  Temporary signed-range and RGB-term probes showed finite output: the
+  pre-final `a_varaible` accumulator is visibly populated, while the authored
+  final feedback expression collapses the normal Metal frame. No NaN/Inf
+  marker, missing texture, or empty target was observed.
+- The generated current MSL was checked directly. It contains the upstream
+  initial `ret` contract, implicit `sampler_main`/`GetBlur1/2/3` bindings, and
+  the exact authored final expression. The unqualified external sampler uses
+  Metal linear-repeat, matching projectM's default sampler. A temporary
+  external-texture Y-orientation probe made no material difference and was
+  removed; no image-loader workaround was accepted.
+- A real shared Metal binding bug was corrected in
+  `Sources/ProjectMDApp.swift`: dynamic `texsize_*` uniforms are now resolved
+  by each resource's sparse `textureIndex`, rather than by the resource-array
+  position. This preserves dimensions for graph-owned blur slots 16/17/18 and
+  external resources in translated shaders. The exact item-14 fixture uses the
+  global `texsize` (`c7`), so this fix is universal correctness work but is not
+  claimed as the item-14 parity fix.
+- All temporary source probes and the shader-dump harness were removed.
+  `git diff --check` and `Tools/RendererChecks.sh` passed. A clean Debug Metal
+  simulator build passed, installed, and launched the exact fixture; runtime
+  diagnostics reported the translated composite, all five resources bound, and
+  `sampler_cells` loaded at 53,403 bytes. The normal exact item-14 frame is
+  still mostly black, so parity remains unresolved.
+- The physical phone remains on verified version `0.2.0`, build `27`; it was
+  unavailable during this continuation and was not launched or updated. The
+  known harmless AppIntents metadata-skip warning remains the only build
+  warning observed in the clean simulator build.
+- Exact continuation point: compare a same-command-buffer direct pass-0
+  copy/readback against the OpenGL first blur target at matching elapsed time,
+  then inspect the blur render-target orientation/resource contract before
+  promoting another universal change. Do not apply preset-specific exposure,
+  `abs()`, or final-term clamps.
+
+## Scalar-broadcast probe and fresh simulator retest — 2026-08-15 18:37 MST
+
+- A temporary translator probe made `ret = lum(ret)` explicit as
+  `ret = float3(lum(ret))`. Its generated MSL was byte-identical to the direct
+  probe artifact and the deterministic source checks passed, but a clean,
+  freshly booted iPhone 17e simulator still rendered the exact item-14 fixture
+  black. The probe therefore does not explain the parity failure and was
+  removed; no scalar-broadcast rewrite remains in production.
+- The exact fixture hash remained
+  `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`.
+  The fresh simulator was `59E22729-6408-47C5-9348-B8FFB0BDC2EC`; it installed
+  the current Metal artifact and restored the same fixture. This retest removes
+  the earlier stale-process/timing ambiguity but does not change the conclusion
+  that the final composite/blur contract remains the likely fault boundary.
+- The full `Tools/RendererChecks.sh` gate passed after probe removal, including
+  corpus conformance, PCM, bridge/reference, shader translation, qualification,
+  and Metal renderer contracts. `git diff --check` also passed. The existing
+  expected generated-fixture `rad`/`ang` unused warnings remain non-blocking.
+- To recover host disk space, only explicitly generated ProjectMD probe
+  DerivedData directories were removed; canonical source, diagnostics,
+  device artifacts, and the active comparison simulators were preserved. The
+  host now has approximately 7.4 GiB free.
+- Exact continuation point: implement the planned same-command-buffer blur
+  pass-0 comparison against the OpenGL reference, with matching source
+  orientation and elapsed time. Do not retain the scalar probe or introduce
+  per-preset exposure, `abs()`, or final-term clamps.
+
+## Metal renderer continuation — 2026-08-15 20:05 MST
+
+- Simulator cleanup is complete. The stale iPhone 17 Pro reference simulator
+  (`75BAB492-8B4C-4496-889C-020C7E746243`) and iPhone 17 Pro Max
+  (`9C36F09D-F9B0-4C48-B09D-17F41A32FEE5`) were shut down. Only the active
+  iPhone 17e validation simulator remains booted:
+  `59E22729-6408-47C5-9348-B8FFB0BDC2EC`. No physical device was launched;
+  SaiyanDenawa remains unavailable and on verified build 27.
+- The production Metal graph retains the upstream framebuffer role contract:
+  `drawBlurPasses` reads `readTexture`, the previous framebuffer attachment,
+  while the freshly warped `writeTexture` remains the current source for the
+  later shape/wave and final-composite stages. The temporary `writeTexture`
+  control rendered fully black and was removed. The reduced render scale was
+  restored to `0.75`; no scale, exposure, `abs()`, or final-term workaround was
+  promoted.
+- The exact imported item-14 fixture is restored at
+  `/Users/brian/ProjectMD/diagnostics/metal-legacy-main-item14/ProjectMD-Matched-14.milk`
+  with SHA-256
+  `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`, byte-
+  identical to the native reference copy. The deterministic Metal hue-offset
+  path is also restored; a zero-hue control remained dark and did not explain
+  the failure.
+- A valid same-simulator OpenGL capture of the unmodified exact fixture was
+  obtained in the temporary reference app's full-screen proof-of-concept mode
+  and showed the expected bright teal tunnel. This confirms that the preset
+  bytes and simulator GPU are not the cause. Later attempts to mutate the
+  external fixture while using the temporary OpenGL app were invalid: that
+  harness fell back to a blank/black surface for mutated probes. Do not use
+  those mutated native screenshots as parity evidence.
+- Metal-only controls localized the failure boundary further. With the exact
+  fixture and a fresh app container, `comp_40=ret` produces a visible broad
+  cell field; restoring the authored expression
+  `ret - 4*(1-ret)*ret + GetBlur3(uv)` collapses the normal Metal frame. The
+  authored `comp_29` mask/power stage is also implicated: replacing it with a
+  no-op restores a bright field, while independent `GetBlur3`, `-GetBlur1`,
+  and `-.25*GetBlur2` mask controls remain visibly non-empty. These are
+  diagnostic results only; no preset-specific shader rewrite is accepted.
+- The exact translated MSL, native source contract, blur pyramid allocation,
+  RGBA8 format, sampler qualifiers, and resource bindings were rechecked. The
+  blur targets are populated and the `cells.jpg` bytes match the native copy.
+  The remaining shared target is the translated composite value/coordinate
+  contract before and through `comp_29`/`comp_40`, especially the values fed
+  into the `cells` lookup. Continue with same-command-buffer or GPU readback
+  comparisons and only promote a fix after it improves the marked fixture and
+  the renderer corpus.
+- A curated renderer comparison set is committed under
+  `docs/renderer-evidence/2026-08-15/`. It contains the valid same-simulator
+  native OpenGL item-14 reference, the canonical production Metal item-14
+  frame, and five representative OpenGL/Metal marked-preset pairs for review.
+  The README labels the exact-fixture pair separately from the non-pixel-aligned
+  marked review captures. Probe-only native screenshots are intentionally not
+  included.
+- Local validation after the probe cleanup: `git diff --check` passed. The
+  exact fixture was restored before handoff publication. Generated DerivedData,
+  build logs, and temporary reference checkouts remain excluded from version
+  control; only the curated renderer evidence is committed.
+- Publication validation passed after the evidence was added: `git diff
+  --check`, `Tools/RendererChecks.sh`, and a clean Debug iPhone 17e simulator
+  build all succeeded. The canonical Metal app artifact was reinstalled on
+  the one booted simulator without launching it. Xcode emitted only the known
+  vendor documentation warnings and the harmless AppIntents metadata-skip
+  warning; no build or install error occurred.
+- Exact next continuation point: restore/install the canonical Metal artifact
+  on the one booted iPhone 17e, then implement a shared diagnostic readback or
+  equivalent controlled comparison for the pre-`comp_29` accumulator and
+  `cells` lookup. Run `Tools/RendererChecks.sh` and the Debug simulator build
+  after any accepted source change. Do not launch or update SaiyanDenawa
+  automatically.

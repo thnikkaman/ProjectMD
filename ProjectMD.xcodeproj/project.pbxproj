@@ -16,6 +16,7 @@
 		AA0000000000000000000044 /* ProjectMDRendererShapes.metal in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000046 /* ProjectMDRendererShapes.metal */; };
 		AA0000000000000000000047 /* ProjectMDShaderTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000048 /* ProjectMDShaderTranslation.swift */; };
 		AA0000000000000000000049 /* ProjectMDTextureResource.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000004A /* ProjectMDTextureResource.swift */; };
+		AA000000000000000000005B /* ProjectMDIdleTextures.mm in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000005C /* ProjectMDIdleTextures.mm */; };
 		AA000000000000000000000C /* Compiler.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000028 /* Compiler.c */; };
 		AA000000000000000000000D /* Scanner.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000029 /* Scanner.c */; };
 		AA000000000000000000000E /* CompileContext.c in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000002A /* CompileContext.c */; };
@@ -27,6 +28,8 @@
 		AA000000000000000000001E /* projectm-eval.c in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000033 /* projectm-eval.c */; };
 		AA000000000000000000000B /* 100-square.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000027 /* 100-square.milk */; };
 		AA000000000000000000000A /* CreamOfTheCrop in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000026 /* CreamOfTheCrop */; };
+		AA000000000000000000005D /* ProjectMIdle.milk in Resources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000005E /* ProjectMIdle.milk */; };
+		AA000000000000000000005F /* cells.jpg in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000061 /* cells.jpg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -43,8 +46,11 @@
 		AA0000000000000000000046 /* ProjectMDRendererShapes.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = ProjectMDRendererShapes.metal; sourceTree = "<group>"; };
 		AA0000000000000000000048 /* ProjectMDShaderTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDShaderTranslation.swift; sourceTree = "<group>"; };
 		AA000000000000000000004A /* ProjectMDTextureResource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMDTextureResource.swift; sourceTree = "<group>"; };
+		AA000000000000000000005C /* ProjectMDIdleTextures.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ProjectMDIdleTextures.mm; sourceTree = "<group>"; };
 		AA0000000000000000000027 /* 100-square.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/100-square.milk; sourceTree = "<group>"; };
 		AA0000000000000000000026 /* CreamOfTheCrop */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/Presets/CreamOfTheCrop; sourceTree = "<group>"; };
+		AA000000000000000000005E /* ProjectMIdle.milk */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/Presets/ProjectMIdle.milk; sourceTree = "<group>"; };
+		AA0000000000000000000061 /* cells.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = Resources/Presets/SupportTextures/cells.jpg; sourceTree = "<group>"; };
 		AA0000000000000000000028 /* Compiler.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Compiler.c; sourceTree = "<group>"; };
 		AA0000000000000000000029 /* Scanner.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Scanner.c; sourceTree = "<group>"; };
 		AA000000000000000000002A /* CompileContext.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = CompileContext.c; sourceTree = "<group>"; };
@@ -102,6 +108,7 @@
 				AA0000000000000000000046 /* ProjectMDRendererShapes.metal */,
 				AA0000000000000000000048 /* ProjectMDShaderTranslation.swift */,
 				AA000000000000000000004A /* ProjectMDTextureResource.swift */,
+				AA000000000000000000005C /* ProjectMDIdleTextures.mm */,
 				AA0000000000000000000013 /* ProjectMDPCMLevel.c */,
 				AA0000000000000000000014 /* ProjectMDPCMLevel.h */,
 				AA0000000000000000000015 /* ProjectMDProjectMBridge.c */,
@@ -118,6 +125,8 @@
 				AA0000000000000000000010 /* ProjectMD.app */,
 				AA0000000000000000000027 /* 100-square.milk */,
 				AA0000000000000000000026 /* CreamOfTheCrop */,
+				AA000000000000000000005E /* ProjectMIdle.milk */,
+				AA0000000000000000000061 /* cells.jpg */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -181,6 +190,8 @@
 			files = (
 				AA000000000000000000000B /* 100-square.milk in Resources */,
 				AA000000000000000000000A /* CreamOfTheCrop in Resources */,
+				AA000000000000000000005D /* ProjectMIdle.milk in Resources */,
+				AA000000000000000000005F /* cells.jpg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -196,6 +207,7 @@
 				AA0000000000000000000044 /* ProjectMDRendererShapes.metal in Sources */,
 				AA0000000000000000000047 /* ProjectMDShaderTranslation.swift in Sources */,
 				AA0000000000000000000049 /* ProjectMDTextureResource.swift in Sources */,
+				AA000000000000000000005B /* ProjectMDIdleTextures.mm in Sources */,
 				AA0000000000000000000002 /* ProjectMDPCMLevel.c in Sources */,
 				AA0000000000000000000003 /* ProjectMDProjectMBridge.c in Sources */,
 				AA0000000000000000000005 /* ProjectMDPreset.swift in Sources */,

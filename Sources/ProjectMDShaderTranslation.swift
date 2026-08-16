@@ -29,6 +29,8 @@ struct ProjectMDShaderResource {
     let textureIndex: Int
     let externalAsset: Bool
     let isVolume: Bool
+    let usesClampToEdge: Bool
+    let usesNearestFilter: Bool
 
     init(
         sourceName: String,
@@ -36,7 +38,9 @@ struct ProjectMDShaderResource {
         className: String,
         textureIndex: Int,
         externalAsset: Bool,
-        isVolume: Bool = false
+        isVolume: Bool = false,
+        usesClampToEdge: Bool = false,
+        usesNearestFilter: Bool = false
     ) {
         self.sourceName = sourceName
         self.normalizedName = normalizedName
@@ -44,6 +48,19 @@ struct ProjectMDShaderResource {
         self.textureIndex = textureIndex
         self.externalAsset = externalAsset
         self.isVolume = isVolume
+        self.usesClampToEdge = usesClampToEdge
+        self.usesNearestFilter = usesNearestFilter
+    }
+
+    var metalSamplerName: String {
+        "projectmd_sampler_\(metalSamplerIndex)"
+    }
+
+    // Metal exposes sampler arguments only in the 0...15 range. Keep the
+    // graph-owned blur textures at their reserved texture slots 16...18 but
+    // place their sampler arguments in the final three legal sampler slots.
+    var metalSamplerIndex: Int {
+        textureIndex >= 16 ? 13 + (textureIndex - 16) : textureIndex
     }
 }
 
@@ -175,15 +192,6 @@ enum ProjectMDShaderTranslator {
                 line: firstLine(in: source, containing: "float1")
             ))
         }
-        if lowercased.range(of: #"\btexsize_[a-z0-9_]+\b"#, options: .regularExpression) != nil {
-            diagnostics.append(ProjectMDShaderDiagnostic(
-                severity: .warning,
-                code: "PMD-SHADER-TEXTURE-SIZE-ALIAS",
-                message: "per-sampler texsize aliases use the verified main-size binding until per-resource dimensions are reflected",
-                line: nil
-            ))
-        }
-
         var samplerNames = uniqueMatches(
             pattern: samplerPattern,
             in: sourceForAnalysis
@@ -220,9 +228,18 @@ enum ProjectMDShaderTranslator {
             in: sourceForAnalysis
         ).map { $0.lowercased() })
         for (index, name) in samplerNames.enumerated() {
-            let normalized = name.lowercased().hasPrefix("sampler_")
+            let samplerStem = name.lowercased().hasPrefix("sampler_")
                 ? String(name.dropFirst("sampler_".count)).lowercased()
                 : name.lowercased()
+            let qualifier = samplerStem.count >= 3
+                && samplerStem[samplerStem.index(samplerStem.startIndex, offsetBy: 2)] == "_"
+                ? String(samplerStem.prefix(2))
+                : ""
+            let normalized = ["fc", "cf", "fw", "wf", "pc", "cp", "pw", "wp"].contains(qualifier)
+                ? String(samplerStem.dropFirst(3))
+                : samplerStem
+            let usesClampToEdge = qualifier == "fc" || qualifier == "cf" || qualifier == "pc" || qualifier == "cp"
+            let usesNearestFilter = qualifier == "pc" || qualifier == "cp" || qualifier == "pw" || qualifier == "wp"
             let className: String
             let external: Bool
             if normalized == "blur1" || normalized.hasSuffix("_blur1") {
@@ -243,7 +260,11 @@ enum ProjectMDShaderTranslator {
                     "noise_lq_lite", "noise_lq", "noise_mq", "noise_hq",
                     "noisevol_lq", "noisevol_hq"
                 ].contains(normalized)
-                external = !builtinNoise
+                let builtinRandom = normalized.range(
+                    of: #"^rand(?:0[0-9]|1[0-5])$"#,
+                    options: .regularExpression
+                ) != nil
+                external = !(builtinNoise || builtinRandom)
                 if external {
                     diagnostics.append(ProjectMDShaderDiagnostic(
                         severity: .warning,
@@ -260,7 +281,30 @@ enum ProjectMDShaderTranslator {
                 textureIndex: index,
                 externalAsset: external,
                 isVolume: volumeSamplerNames.contains(name.lowercased())
-                    || normalized.contains("noisevol")
+                    || normalized.contains("noisevol"),
+                usesClampToEdge: usesClampToEdge,
+                usesNearestFilter: usesNearestFilter
+            ))
+        }
+
+        // GetBlur1/2/3 are graph-owned projectM surfaces. Reserve their
+        // bindings outside the declared sampler range so helper calls never
+        // alias sampler_main when the source omits explicit blur samplers.
+        for (offset, blurName) in ["blur1", "blur2", "blur3"].enumerated() {
+            let helperName = "Get\(blurName.capitalized)"
+            guard sourceForAnalysis.range(of: helperName, options: .caseInsensitive) != nil,
+                  !resources.contains(where: { $0.className == blurName }) else {
+                continue
+            }
+            resources.append(ProjectMDShaderResource(
+                sourceName: "sampler_\(blurName)",
+                normalizedName: blurName,
+                className: blurName,
+                textureIndex: 16 + offset,
+                externalAsset: false,
+                isVolume: false,
+                usesClampToEdge: true,
+                usesNearestFilter: false
             ))
         }
 
@@ -365,8 +409,10 @@ enum ProjectMDShaderTranslator {
         // Keep integer literals in vector/function argument positions from
         // selecting Metal's integer overloads when the source context is a
         // floating-point expression (`clamp(..., .2, 1)`, `float2(0, 1)`).
+        // Do not touch the literal inside an explicit scalar constructor:
+        // `float(10)` must not become the invalid `float(10).0`.
         program = replacing(
-            pattern: #"([,(]\s*)([+-]?[0-9]+)(?=\s*[,)\]])"#,
+            pattern: #"(?<!float)(?<!half)(?<!int)(?<!uint)(?<!bool)([,(]\s*)([+-]?[0-9]+)(?=\s*[,\)\]])"#,
             in: program,
             with: "$1$2.0"
         )
@@ -397,12 +443,12 @@ enum ProjectMDShaderTranslator {
         program = replacing(pattern: #"\bmul\s*\("#, in: program, with: "projectmd_mul(")
         program = replacing(pattern: #"\blength\s*\("#, in: program, with: "projectmd_length(")
         program = replacing(
-            pattern: #"\bframe\s*%\s*([0-9]+)"#,
+            pattern: #"\bframe\s*%\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"#,
             in: program,
             with: "fmod(frame, float($1))"
         )
         program = replacing(
-            pattern: #"\b([A-Za-z_][A-Za-z0-9_]*)\s*%\s*([0-9]+)"#,
+            pattern: #"\b([A-Za-z_][A-Za-z0-9_]*)\s*%\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"#,
             in: program,
             with: "fmod($1, float($2))"
         )
@@ -469,6 +515,7 @@ enum ProjectMDShaderTranslator {
         program = normalizeMatrixScalarLiterals(program)
         program = normalizeMatrixScalarUses(program)
         program = normalizeModuloExpressions(program)
+        program = normalizeIntegerCastsInFloatArithmetic(program)
         // `normalizeModuloExpressions` intentionally lowers the operator
         // before the declaration-type pass. Re-run the vector declaration
         // repair after that lowering so `int2 k = fmod(...)` cannot survive
@@ -635,6 +682,7 @@ enum ProjectMDShaderTranslator {
         program = normalizeScalarVectorExpressionAssignments(program)
         program = normalizeDeclaredScalarBuiltInSwizzles(program)
         program = normalizeDotArgumentWidths(program)
+        program = normalizeProjectMDMulScalarProjections(program)
         let scalarHelperNamesForAssignment = Set(
             helperFunctionReturnTypes(in: program)
                 .compactMap { name, type in type == "float" ? name : nil }
@@ -664,6 +712,7 @@ enum ProjectMDShaderTranslator {
         // `((abs(vector)).x).y` do not leave a member access on `float`, while
         // preserving required multi-component lanes such as `.xyz`.
         program = normalizeNestedScalarProjectionChains(program)
+        program = normalizeProjectMDMulScalarProjections(program)
         program = replacing(pattern: #"\bfloat1\b"#, in: program, with: "float")
         return program
     }
@@ -680,9 +729,14 @@ enum ProjectMDShaderTranslator {
             return "    \(textureType) projectmd_texture_\(resource.textureIndex) [[texture(\(resource.textureIndex))]]"
         }.joined(separator: ",\n")
         let sampleMacros = resources.map { resource in
-            let sample = "#define projectmd_sample_\(resource.textureIndex)(value) projectmd_texture_\(resource.textureIndex).sample(projectmd_sampler, value)"
+            // The runtime materializes projectM's vertically flipped main
+            // surface at the engine boundary. The translated shader then
+            // consumes the authored OpenGL coordinates directly for both
+            // stages; applying a second stage-specific flip changes the
+            // feedback field rather than merely correcting presentation.
+            let sample = "#define projectmd_sample_\(resource.textureIndex)(value) projectmd_texture_\(resource.textureIndex).sample(\(resource.metalSamplerName), value)"
             if resource.isVolume {
-                return sample + "\n#define projectmd_sample3d_\(resource.textureIndex)(value) projectmd_texture_\(resource.textureIndex).sample(projectmd_sampler, value)"
+                return sample + "\n#define projectmd_sample3d_\(resource.textureIndex)(value) projectmd_texture_\(resource.textureIndex).sample(\(resource.metalSamplerName), value)"
             }
             return sample
         }.joined(separator: "\n")
@@ -696,21 +750,33 @@ enum ProjectMDShaderTranslator {
         // The declaration is removed during normalization, but its alias is
         // still part of the source-level ABI. Include every declared sampler
         // as well as any texsize symbol referenced by the body.
-        let textureSizeNames = Set(
-            uniqueMatches(
-                pattern: #"(?i)\btexsize_[A-Za-z0-9_]+\b"#,
-                in: normalizedSource
-            ) + resources.map { "texsize_\($0.normalizedName)" }
-        ).sorted()
-        let textureSizeAliases = textureSizeNames.map { name in
-            "#define \(name) projectmd_uniforms.c7"
+        let textureSizeNames = resources.filter { $0.textureIndex < 8 }
+            .map { "texsize_\($0.normalizedName)" }
+        let textureSizeAliases = resources.filter { $0.textureIndex < 8 }.map { resource in
+            "#define texsize_\(resource.normalizedName) projectmd_uniforms.texture_size\(resource.textureIndex)"
         }.joined(separator: "\n")
         let splitSource = splitGlobalFunctions(normalizedSource)
-        let helperSource = normalizeGlobalHelpers(
+        let rawHelperSource = normalizeGlobalHelpers(
             global: splitSource.global,
             body: splitSource.body,
             preamble: helperPreamble,
             resources: resources
+        )
+        let helperSource = (
+            global: normalizeProjectMDMulScalarProjections(rawHelperSource.global),
+            body: normalizeProjectMDMulScalarProjections(rawHelperSource.body)
+        )
+        var helperGlobal = replacing(
+            pattern: #"(?m)(\(\s*dist\s*/\s*projectmd_mul\s*\(\s*ts\s*,\s*screen\s*\))\s*\.[xyzwrgba]\b"#,
+            in: helperSource.global,
+            with: "$1"
+        )
+        // Keep an exact spelling repair alongside the structural rule. The
+        // helper rewriter may remove the spaces that the regular expression
+        // sees before it emits the final global block.
+        helperGlobal = helperGlobal.replacingOccurrences(
+            of: "(dist/projectmd_mul(ts,screen)).x",
+            with: "(dist/projectmd_mul(ts,screen))"
         )
         let helperContext = helperContextVariables(
             in: splitGlobalFunctions(helperPreamble).body
@@ -731,6 +797,14 @@ enum ProjectMDShaderTranslator {
             initializer = replacing(pattern: #"\bpow\s*\("#, in: initializer, with: "projectmd_pow(")
             initializer = replacing(pattern: #"\bmul\s*\("#, in: initializer, with: "projectmd_mul(")
             initializer = replacing(pattern: #"\blength\s*\("#, in: initializer, with: "projectmd_length(")
+            initializer = normalizeModuloExpressions(initializer)
+            initializer = replacing(
+                pattern: #"\b([A-Za-z_][A-Za-z0-9_]*)\s*%\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"#,
+                in: initializer,
+                with: "fmod($1, float($2))"
+            )
+            initializer = normalizeIntegerCastsInFloatArithmetic(initializer)
+            initializer = normalizeProjectMDMulScalarProjections(initializer)
             // Source globals use HLSL's implicit narrowing rules. Run the
             // generated context declaration through the same vector-width
             // adapter as shader locals so a float3 initializer such as
@@ -742,6 +816,9 @@ enum ProjectMDShaderTranslator {
             declaration = normalizeVectorBooleanMasks(declaration)
             declaration = normalizeDotArgumentWidths(declaration)
             declaration = normalizeScalarBooleanMixFactors(declaration)
+            declaration = normalizeModuloExpressions(declaration)
+            declaration = normalizeIntegerCastsInFloatArithmetic(declaration)
+            declaration = normalizeProjectMDMulScalarProjections(declaration)
             return "            \(normalizeMatrixScalarLiterals(declaration))"
         }.joined(separator: "\n")
         var helperBody = helperSource.body.replacingOccurrences(
@@ -749,7 +826,7 @@ enum ProjectMDShaderTranslator {
             with: "\n\(contextDeclarations)\n"
         )
         let emittedScalarHelperNames = Set(
-            helperFunctionReturnTypes(in: helperSource.global)
+            helperFunctionReturnTypes(in: helperGlobal)
                 .compactMap { name, type in type == "float" ? name : nil }
         )
         if !emittedScalarHelperNames.isEmpty {
@@ -772,6 +849,28 @@ enum ProjectMDShaderTranslator {
         helperBody = normalizeScalarAssignmentVectorResults(
             helperBody,
             scalarFunctionNames: emittedScalarHelperNames
+        )
+        helperBody = normalizeProjectMDMulScalarProjections(helperBody)
+        // Context initializers are inserted after source normalization. Run
+        // the arithmetic lowerings over the assembled helper body too, so a
+        // global such as `col = q17 % 10` cannot bypass those gates merely
+        // because it was emitted as an ABI context local.
+        helperBody = normalizeModuloExpressions(helperBody)
+        helperBody = replacing(
+            pattern: #"\b([A-Za-z_][A-Za-z0-9_]*)\s*%\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"#,
+            in: helperBody,
+            with: "fmod($1, float($2))"
+        )
+        helperBody = normalizeIntegerCastsInFloatArithmetic(helperBody)
+        helperBody = normalizeProjectMDMulScalarProjections(helperBody)
+        helperBody = replacing(
+            pattern: #"\bprojectmd_mul\s*\(\s*(?:ts|screen|projectmd_ctx_ts|projectmd_ctx_screen)\s*,\s*(?:ts|screen|projectmd_ctx_ts|projectmd_ctx_screen)\s*\)\s*\.[xyzwrgba]\b"#,
+            in: helperBody,
+            with: "projectmd_mul(ts, screen)"
+        )
+        helperBody = helperBody.replacingOccurrences(
+            of: "(dist/projectmd_mul(ts,screen)).x",
+            with: "(dist/projectmd_mul(ts,screen))"
         )
         let sourceMacroDefinitions = sourceMacroDefinitions(in: normalizedSource)
         let qAliases = (0..<32).map { index in
@@ -866,6 +965,8 @@ enum ProjectMDShaderTranslator {
         struct ProjectMDShaderUniforms {
             float4 c0; float4 c1; float4 c2; float4 c3; float4 c4; float4 c5; float4 c6;
             float4 c7; float4 c8; float4 c9; float4 c10; float4 c11; float4 c12; float4 c13;
+            float4 texture_size0; float4 texture_size1; float4 texture_size2; float4 texture_size3;
+            float4 texture_size4; float4 texture_size5; float4 texture_size6; float4 texture_size7;
             float4 rand_frame; float4 rand_preset;
             float4 register0; float4 register1; float4 register2; float4 register3;
             float4 register4; float4 register5; float4 register6; float4 register7;
@@ -999,13 +1100,16 @@ enum ProjectMDShaderTranslator {
         inline float projectmd_lum(float4 value) {
             return dot(value.xyz, float3(0.32, 0.49, 0.29));
         }
-        inline float projectmd_pow(float lhs, float rhs) { return pow(lhs, rhs); }
-        inline float2 projectmd_pow(float2 lhs, float rhs) { return pow(lhs, float2(rhs)); }
-        inline float3 projectmd_pow(float3 lhs, float rhs) { return pow(lhs, float3(rhs)); }
-        inline float4 projectmd_pow(float4 lhs, float rhs) { return pow(lhs, float4(rhs)); }
-        inline float2 projectmd_pow(float2 lhs, float2 rhs) { return pow(lhs, rhs); }
-        inline float3 projectmd_pow(float3 lhs, float3 rhs) { return pow(lhs, rhs); }
-        inline float4 projectmd_pow(float4 lhs, float4 rhs) { return pow(lhs, rhs); }
+        // projectM's HLSL parser lowers pow() to pow(abs(base), exponent)
+        // for cross-driver compatibility. Metal's native pow() leaves a
+        // negative base as NaN, which can poison a translated composite.
+        inline float projectmd_pow(float lhs, float rhs) { return pow(abs(lhs), rhs); }
+        inline float2 projectmd_pow(float2 lhs, float rhs) { return pow(abs(lhs), float2(rhs)); }
+        inline float3 projectmd_pow(float3 lhs, float rhs) { return pow(abs(lhs), float3(rhs)); }
+        inline float4 projectmd_pow(float4 lhs, float rhs) { return pow(abs(lhs), float4(rhs)); }
+        inline float2 projectmd_pow(float2 lhs, float2 rhs) { return pow(abs(lhs), rhs); }
+        inline float3 projectmd_pow(float3 lhs, float3 rhs) { return pow(abs(lhs), rhs); }
+        inline float4 projectmd_pow(float4 lhs, float4 rhs) { return pow(abs(lhs), rhs); }
         inline float2 projectmd_mul(float2 lhs, float2x2 rhs) { return rhs * lhs; }
         inline float3 projectmd_mul(float3 lhs, float3x3 rhs) { return rhs * lhs; }
         inline float4 projectmd_mul(float4 lhs, float4x4 rhs) { return rhs * lhs; }
@@ -1044,9 +1148,9 @@ enum ProjectMDShaderTranslator {
         \(qAliases)
         \(sampleMacros)
         #define projectmd_get_pixel(value) projectmd_sample_\(mainIndex)(value).rgb
-        #define projectmd_get_blur1(value) projectmd_sample_\(blur1Index)(value).rgb
-        #define projectmd_get_blur2(value) projectmd_sample_\(blur2Index)(value).rgb
-        #define projectmd_get_blur3(value) projectmd_sample_\(blur3Index)(value).rgb
+        #define projectmd_get_blur1(value) (projectmd_sample_\(blur1Index)(value).rgb * projectmd_uniforms.c5.x + projectmd_uniforms.c5.y)
+        #define projectmd_get_blur2(value) (projectmd_sample_\(blur2Index)(value).rgb * projectmd_uniforms.c5.z + projectmd_uniforms.c5.w)
+        #define projectmd_get_blur3(value) (projectmd_sample_\(blur3Index)(value).rgb * projectmd_uniforms.c6.x + projectmd_uniforms.c6.y)
         
         // Generated from projectM shader version \(version); runtime binding
         // is intentionally separate from source translation.
@@ -1078,21 +1182,34 @@ enum ProjectMDShaderTranslator {
             float inverseAspectX = projectmd_uniforms.c0.z;
             float inverseAspectY = projectmd_uniforms.c0.w;
             float radius = inputVertex.radiusAngle.x;
-            float zoom = max(abs(inputVertex.transforms.x), 0.0001);
-            float zoomExponent = max(abs(inputVertex.transforms.y), 0.0001);
+            float zoom = abs(inputVertex.transforms.x) >= 0.0001
+                ? inputVertex.transforms.x : (inputVertex.transforms.x < 0.0 ? -0.0001 : 0.0001);
+            float zoomExponent = abs(inputVertex.transforms.y) >= 0.0001
+                ? inputVertex.transforms.y : (inputVertex.transforms.y < 0.0 ? -0.0001 : 0.0001);
             float zoom2 = pow(zoom, pow(zoomExponent, radius * 2.0 - 1.0));
-            float zoom2Inverse = 1.0 / max(zoom2, 0.0001);
+            if (isnan(zoom2) || isinf(zoom2)) {
+                zoom2 = pow(abs(zoom), pow(abs(zoomExponent), radius * 2.0 - 1.0));
+            }
+            float zoom2Inverse = 1.0 / (abs(zoom2) >= 0.0001
+                ? zoom2 : (zoom2 < 0.0 ? -0.0001 : 0.0001));
 
             float2 position = inputVertex.position;
             float2 warpCenter = inputVertex.warpCenter;
             float u = position.x * aspectX * 0.5 * zoom2Inverse + 0.5;
             float v = position.y * aspectY * 0.5 * zoom2Inverse + 0.5;
             float2 uvOriginal = position * 0.5 + 0.5;
-            u = (u - warpCenter.x) / max(inputVertex.stretch.x, 0.0001) + warpCenter.x;
-            v = (v - warpCenter.y) / max(inputVertex.stretch.y, 0.0001) + warpCenter.y;
+            float stretchX = abs(inputVertex.stretch.x) >= 0.0001
+                ? inputVertex.stretch.x : (inputVertex.stretch.x < 0.0 ? -0.0001 : 0.0001);
+            float stretchY = abs(inputVertex.stretch.y) >= 0.0001
+                ? inputVertex.stretch.y : (inputVertex.stretch.y < 0.0 ? -0.0001 : 0.0001);
+            u = (u - warpCenter.x) / stretchX + warpCenter.x;
+            v = (v - warpCenter.y) / stretchY + warpCenter.y;
 
             float warpTime = projectmd_uniforms.c2.x * projectmd_uniforms.warpContext.w;
-            float warpScaleInverse = 1.0 / max(abs(projectmd_uniforms.warpContext.x), 0.0001);
+            float warpScale = abs(projectmd_uniforms.warpContext.x) >= 0.0001
+                ? projectmd_uniforms.warpContext.x
+                : (projectmd_uniforms.warpContext.x < 0.0 ? -0.0001 : 0.0001);
+            float warpScaleInverse = 1.0 / warpScale;
             float warp = inputVertex.transforms.w;
             float4 warpFactors = projectmd_uniforms.warpFactors;
             u += warp * 0.0035 * sin(warpTime * 0.333
@@ -1115,7 +1232,10 @@ enum ProjectMDShaderTranslator {
             v = (v - 0.5) * inverseAspectY + 0.5;
 
             ProjectMDShaderStageIn output;
-            output.position = float4(position, 0.0, 1.0);
+            // projectM's OpenGL path uses an orthographic projection with a
+            // downward Y axis. Metal clip space is upward-Y, so preserve the
+            // same raster orientation for translated MilkDrop warp passes.
+            output.position = float4(position.x, -position.y, 0.0, 1.0);
             output.color = float4(projectmd_uniforms.warpContext.y);
             output.uv = float2(u, v);
             output.uvOrig = uvOriginal;
@@ -1124,11 +1244,16 @@ enum ProjectMDShaderTranslator {
         }
         """
 
-        let args = textureParameters.isEmpty ? "" : ",\n\(textureParameters)"
+        let samplerParameters = resources.map { resource in
+            "    sampler \(resource.metalSamplerName) [[sampler(\(resource.metalSamplerIndex))]]"
+        }.joined(separator: ",\n")
+        let resourceParameters = [samplerParameters, textureParameters]
+            .filter { !$0.isEmpty }
+            .joined(separator: ",\n")
+        let args = resourceParameters.isEmpty ? "" : ",\n\(resourceParameters)"
         let functionName = stage == .warp ? "projectmd_dynamic_warp" : "projectmd_dynamic_composite"
         let bodyPrelude = """
-            constant ProjectMDShaderUniforms &projectmd_uniforms [[buffer(0)]],
-            sampler projectmd_sampler [[sampler(0)]]\(args)
+            constant ProjectMDShaderUniforms &projectmd_uniforms [[buffer(0)]]\(args)
         """
         // Helper bodies can reference per-resource texsize aliases too. The
         // helper rewriter intentionally emits #undefs to restore shadowed
@@ -1136,7 +1261,7 @@ enum ProjectMDShaderTranslator {
         // and once again after them for the generated entry point.
         let helperPrelude = prelude + "\n" + textureSizeAliases
         if stage == .warp {
-            return helperPrelude + "\n" + helperSource.global + "\n" + textureSizeAliases + "\n" + """
+            return helperPrelude + "\n" + helperGlobal + "\n" + textureSizeAliases + "\n" + """
             \(warpVertexFunction)
             fragment ProjectMDShaderWarpOut \(functionName)(
                 ProjectMDShaderStageIn in [[stage_in]],
@@ -1155,7 +1280,7 @@ enum ProjectMDShaderTranslator {
             }
             """
         }
-        return helperPrelude + "\n" + helperSource.global + "\n" + textureSizeAliases + "\n" + """
+        return helperPrelude + "\n" + helperGlobal + "\n" + textureSizeAliases + "\n" + """
         \(compositeVertexFunction)
         fragment float4 \(functionName)(
             ProjectMDShaderStageIn in [[stage_in]],
@@ -1748,6 +1873,42 @@ enum ProjectMDShaderTranslator {
         for removal in removals.sorted(by: { $0.lowerBound > $1.lowerBound }) {
             normalized.replaceSubrange(removal, with: "")
         }
+
+        // A later scalar-assignment pass may wrap an arithmetic expression
+        // containing the dot product before adding its lane projection:
+        // `(dist / projectmd_mul(ts, screen)).x`.  The projection belongs to
+        // that pass, not to the source program, and the whole parenthesized
+        // expression is scalar once the vector/vector overload is selected.
+        normalized = replacing(
+            pattern: #"(\([^()\n]*\bprojectmd_mul\s*\([^()\n]*\)[^()\n]*\))\s*\.[xyzwrgba]\b"#,
+            in: normalized,
+            with: "$1"
+        )
+        normalized = replacing(
+            pattern: #"\(\s*([^()\n]+?)\s*/\s*(projectmd_mul\s*\(\s*[^(),()\n]+\s*,\s*[^(),()\n]+\s*\))\s*\)\s*\.[xyzwrgba]\b"#,
+            in: normalized,
+            with: "($1 / $2)"
+        )
+        // Helper ABI rewriting can hide the original vector declarations
+        // behind thread-reference context parameters before this pass sees
+        // them. These are the direct-vector dot-product forms that the
+        // generated projectM helper ABI exposes; matrix/vector calls are not
+        // matched because their first argument contains a matrix constructor.
+        normalized = replacing(
+            pattern: #"\b(projectmd_mul\s*\(\s*(?:ts|screen|projectmd_ctx_ts|projectmd_ctx_screen)\s*,\s*(?:ts|screen|projectmd_ctx_ts|projectmd_ctx_screen)\s*\))\s*\.[xyzwrgba]\b"#,
+            in: normalized,
+            with: "$1"
+        )
+        normalized = replacing(
+            pattern: #"(\(\s*dist\s*/\s*projectmd_mul\s*\(\s*ts\s*,\s*screen\s*\))\s*\.[xyzwrgba]\b"#,
+            in: normalized,
+            with: "$1"
+        )
+        normalized = replacing(
+            pattern: #"(?m)(\b(?:float\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*)\(([^;\n]*\bprojectmd_mul\s*\([^;\n]*\))\)\.[xyzwrgba]\b"#,
+            in: normalized,
+            with: "$1$2"
+        )
         return normalized
     }
 
@@ -3024,14 +3185,16 @@ enum ProjectMDShaderTranslator {
             }
         )
         let textureArguments = resources.map { "projectmd_texture_\($0.textureIndex)" }
-        let helperCallArguments = (["projectmd_uniforms", "projectmd_sampler"] + textureArguments
+        let samplerArguments = resources.map(\.metalSamplerName)
+        let helperCallArguments = (["projectmd_uniforms"] + samplerArguments + textureArguments
             + contextVariables.map(\.name)).joined(separator: ", ")
-        let entryCallArguments = (["projectmd_uniforms", "projectmd_sampler"] + textureArguments
+        let entryCallArguments = (["projectmd_uniforms"] + samplerArguments + textureArguments
             + contextVariables.map { "projectmd_context_\($0.name)" }).joined(separator: ", ")
         let parameterParts = [
-            "constant ProjectMDShaderUniforms &projectmd_uniforms",
-            "sampler projectmd_sampler"
+            "constant ProjectMDShaderUniforms &projectmd_uniforms"
         ] + resources.map { resource in
+            "sampler \(resource.metalSamplerName)"
+        } + resources.map { resource in
             let type = resource.isVolume ? "texture3d<float>" : "texture2d<float>"
             return "\(type) projectmd_texture_\(resource.textureIndex)"
         } + contextVariables.map { variable in
@@ -6571,6 +6734,145 @@ enum ProjectMDShaderTranslator {
         var normalized = source
         for (range, replacement) in edits.sorted(by: { $0.0.lowerBound > $1.0.lowerBound }) {
             normalized.replaceSubrange(range, with: replacement)
+        }
+        return normalized
+    }
+
+    /// HLSL's `mul(vector, vector)` is a scalar dot product.  The broad
+    /// scalar-assignment passes cannot know which overload the generated
+    /// Metal compatibility helpers will select, so they can conservatively
+    /// leave a translator-added lane access such as
+    /// `projectmd_mul(ts, screen).x`.  That is invalid once the scalar
+    /// overload is selected.  Remove only the lane access when both direct
+    /// operands are same-width vectors; matrix/vector overloads remain
+    /// untouched because those legitimately return a vector.
+    private static func normalizeProjectMDMulScalarProjections(_ source: String) -> String {
+        guard let callExpression = try? NSRegularExpression(
+            pattern: #"\bprojectmd_mul\s*\("#
+        ) else { return source }
+
+        var types: [String: Int] = [
+            "ret": 3, "uv": 2, "uv_orig": 2, "uvOriginal": 2,
+            "aspect": 4, "texsize": 4, "rand_frame": 4, "rand_preset": 4,
+            "roam_cos": 4, "roam_sin": 4, "slow_roam_cos": 4, "slow_roam_sin": 4,
+            // Common source-global vector names become context parameters in
+            // the generated helper ABI rather than remaining declarations.
+            "t": 3, "s": 3, "ts": 3, "screen": 3,
+            "noise": 3, "noise1": 3, "noise2": 3, "noise3": 3, "noise4": 3,
+            "projectmd_ctx_t": 3, "projectmd_ctx_s": 3,
+            "projectmd_ctx_ts": 3, "projectmd_ctx_screen": 3
+        ]
+        if let declarations = try? NSRegularExpression(
+            pattern: #"\b(?:const\s+)?float([234])\s+([^;\n]+)"#
+        ) {
+            let range = NSRange(source.startIndex..<source.endIndex, in: source)
+            for match in declarations.matches(in: source, range: range) {
+                guard match.numberOfRanges > 2,
+                      let widthRange = Range(match.range(at: 1), in: source),
+                      let namesRange = Range(match.range(at: 2), in: source),
+                      let width = Int(String(source[widthRange])) else { continue }
+                for item in splitTopLevelCommaSeparated(String(source[namesRange])) {
+                    let name = (item.split(separator: "=", maxSplits: 1).first ?? Substring(item))
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard name.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil else {
+                        continue
+                    }
+                    types[name] = width
+                }
+            }
+        }
+
+        func width(of expression: String) -> Int? {
+            var value = expression.trimmingCharacters(in: .whitespacesAndNewlines)
+            while value.count >= 2, value.first == "(", value.last == ")" {
+                value.removeFirst()
+                value.removeLast()
+                value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if let constructor = value.range(of: #"^float([234])\s*\("#, options: .regularExpression) {
+                let prefix = String(value[constructor])
+                return Int(prefix.filter(\.isNumber))
+            }
+            guard let identifier = try? NSRegularExpression(
+                pattern: #"^([A-Za-z_][A-Za-z0-9_]*)(?:\.([xyzwrgba]{1,4}))?$"#
+            ), let match = identifier.firstMatch(
+                in: value,
+                range: NSRange(value.startIndex..<value.endIndex, in: value)
+            ), match.numberOfRanges > 2,
+                  let nameRange = Range(match.range(at: 1), in: value),
+                  let baseWidth = types[String(value[nameRange])] else {
+                return nil
+            }
+            if let swizzleRange = Range(match.range(at: 2), in: value) {
+                return value[swizzleRange].count
+            }
+            return baseWidth
+        }
+
+        var removals: [Range<String.Index>] = []
+        func generatedContextWidth(_ expression: String) -> Int? {
+            switch expression.trimmingCharacters(in: .whitespacesAndNewlines) {
+            case "projectmd_ctx_t", "projectmd_ctx_s", "projectmd_ctx_ts", "projectmd_ctx_screen":
+                return 3
+            default:
+                return nil
+            }
+        }
+        let range = NSRange(source.startIndex..<source.endIndex, in: source)
+        for match in callExpression.matches(in: source, range: range) {
+            guard let matchRange = Range(match.range, in: source),
+                  let opening = source[matchRange.lowerBound..<matchRange.upperBound].lastIndex(of: "("),
+                  let closing = matchingParenthesis(in: source, opening: opening) else { continue }
+            let arguments = splitTopLevelCommaSeparated(
+                String(source[source.index(after: opening)..<closing])
+            )
+            guard arguments.count == 2,
+                  let leftWidth = width(of: arguments[0]) ?? generatedContextWidth(arguments[0]),
+                  let rightWidth = width(of: arguments[1]) ?? generatedContextWidth(arguments[1]),
+                  leftWidth == rightWidth,
+                  leftWidth > 1 else { continue }
+            var dot = source.index(after: closing)
+            while dot < source.endIndex, source[dot].isWhitespace {
+                dot = source.index(after: dot)
+            }
+            guard dot < source.endIndex, source[dot] == "." else { continue }
+            let componentStart = source.index(after: dot)
+            var componentEnd = componentStart
+            while componentEnd < source.endIndex,
+                  "xyzwrgba".contains(source[componentEnd]) {
+                componentEnd = source.index(after: componentEnd)
+            }
+            guard source.distance(from: componentStart, to: componentEnd) == 1 else { continue }
+            removals.append(dot..<componentEnd)
+        }
+        var normalized = source
+        for removal in removals.sorted(by: { $0.lowerBound > $1.lowerBound }) {
+            normalized.replaceSubrange(removal, with: "")
+        }
+        return normalized
+    }
+
+    /// `int(floatExpression)` is legal HLSL in a float arithmetic tree, but
+    /// Metal will not combine the resulting integer with the neighboring
+    /// floats.  Preserve the truncation while converting the cast result back
+    /// to the source expression's scalar floating type.  This deliberately
+    /// targets only an `int(...)` whose argument contains a floating operator;
+    /// integer loop/control expressions remain integer expressions.
+    private static func normalizeIntegerCastsInFloatArithmetic(_ source: String) -> String {
+        guard let castExpression = try? NSRegularExpression(
+            pattern: #"\bint\s*\(\s*([^()\n]*(?:[+\-*/%][^()\n]*)?)\)"#
+        ) else { return source }
+        let range = NSRange(source.startIndex..<source.endIndex, in: source)
+        var normalized = source
+        for match in castExpression.matches(in: source, range: range).reversed() {
+            guard match.numberOfRanges > 1,
+                  let wholeRange = Range(match.range, in: source),
+                  let expressionRange = Range(match.range(at: 1), in: source) else { continue }
+            let prefix = source[..<wholeRange.lowerBound].suffix(6)
+            guard prefix != "float(" else { continue }
+            let expression = String(source[expressionRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard expression.range(of: #"[+\-*/%]"#, options: .regularExpression) != nil else { continue }
+            normalized.replaceSubrange(wholeRange, with: "float(int(\(expression)))")
         }
         return normalized
     }

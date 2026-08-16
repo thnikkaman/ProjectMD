@@ -1,5 +1,6 @@
 #!/bin/zsh
 set -euo pipefail
+export LC_ALL=C
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 metal_source="$repo_root/Sources/ProjectMDRenderer.metal"
@@ -65,6 +66,10 @@ search 'reusablePassDescriptor' "$app_source"
 search 'attenuatedAudio' "$app_source"
 search 'warpAnimSpeed' "$repo_root/Sources/ProjectMDPreset.swift"
 search 'warpAnimSpeed' "$metal_source"
+search 'projectmd\.reviewPresetIDs' "$app_source"
+search 'projectmd\.markForReview' "$app_source"
+search 'renderer\.preset\.review_status' "$app_source"
+search 'standardizedFileURL\.path' "$app_source"
 search 'processed = 1\.0 - \(1\.0 - processed\)' "$metal_source"
 search 'processed = clamp\(2\.0 \* processed \* \(1\.0 - processed\)' "$metal_source"
 search 'float3 solarized = clamp\(2\.0 \* color \* \(1\.0 - color\), 0\.0, 1\.0\)' "$metal_source"

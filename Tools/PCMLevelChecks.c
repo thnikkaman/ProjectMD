@@ -15,6 +15,24 @@ int main(void) {
     ProjectMDPCMLevel *store = projectmd_pcm_level_create();
     require_condition(store != NULL, "allocation");
 
+    // The analyzer must use the oldest sample in the retained 576-sample
+    // window. With less than one full window available, the first waveform
+    // sample is the first newly written sample rather than a stale slot near
+    // the ring's wrap point.
+    float recentLeft[512];
+    float recentRight[512];
+    for (size_t index = 0; index < 512; index++) {
+        recentLeft[index] = recentRight[index] = index == 0 ? 0.75f : 0.25f;
+    }
+    projectmd_pcm_level_write_stereo_planar(store, recentLeft, recentRight, 512);
+    projectmd_pcm_level_analyze_frame(store, 1.0f / 60.0f, 0);
+    float recentWaveform[480] = {0};
+    require_condition(projectmd_pcm_level_read_waveform(store, recentWaveform, 480) == 480,
+        "recent waveform length");
+    require_condition(fabsf(recentWaveform[0] - 0.75f) < 0.01f,
+        "recent waveform starts at oldest retained sample");
+    projectmd_pcm_level_reset(store);
+
     float left[2048];
     float right[2048];
     for (size_t index = 0; index < 2048; index++) {
@@ -46,17 +64,40 @@ int main(void) {
         require_condition(isfinite(stereoSpectrum[index * 2u + 1u]), "right spectrum finite");
     }
 
-    // The upstream loudness contract reports a neutral relative value for a
-    // silent frame whose long-term average has not been established. This
-    // also exercises the explicit frame-duration API used by the renderer.
+    // Imported files may arrive at an audio tap as native signed PCM rather
+    // than Float32. Exercise both common integer widths through the same
+    // normalization path used by the AVAudioPCMBuffer adapter.
+    int16_t int16Left[2048];
+    int16_t int16Right[2048];
+    int32_t int32Left[2048];
+    int32_t int32Right[2048];
+    for (size_t index = 0; index < 2048; index++) {
+        int16Left[index] = (int16_t)(left[index] * 16000.0f);
+        int16Right[index] = (int16_t)(right[index] * 16000.0f);
+        int32Left[index] = (int32_t)(left[index] * 1600000000.0f);
+        int32Right[index] = (int32_t)(right[index] * 1600000000.0f);
+    }
+    projectmd_pcm_level_reset(store);
+    projectmd_pcm_level_write_stereo_int16_planar(store, int16Left, int16Right, 2048);
+    projectmd_pcm_level_analyze(store);
+    require_condition(projectmd_pcm_level_read(store) > 0.1f, "Int16 PCM level");
+    projectmd_pcm_level_reset(store);
+    projectmd_pcm_level_write_stereo_int32_planar(store, int32Left, int32Right, 2048);
+    projectmd_pcm_level_analyze(store);
+    require_condition(projectmd_pcm_level_read(store) > 0.1f, "Int32 PCM level");
+
+    // A silent frame with no established long-term average must publish zero,
+    // not maximum audio. This keeps a reset analyzer from driving the Metal
+    // uniforms as though a beat were continuously present.
     projectmd_pcm_level_reset(store);
     projectmd_pcm_level_analyze_frame(store, 0.25f, 42);
-    require_condition(fabsf(projectmd_pcm_level_read_bass(store) - 1.0f) < 0.001f,
-        "silent bass neutral relative");
-    require_condition(fabsf(projectmd_pcm_level_read_mid(store) - 1.0f) < 0.001f,
-        "silent mid neutral relative");
-    require_condition(fabsf(projectmd_pcm_level_read_treble(store) - 1.0f) < 0.001f,
-        "silent treble neutral relative");
+    require_condition(projectmd_pcm_level_read(store) == 0.0f, "silent level zero");
+    require_condition(projectmd_pcm_level_read_bass(store) == 0.0f,
+        "silent bass zero");
+    require_condition(projectmd_pcm_level_read_mid(store) == 0.0f,
+        "silent mid zero");
+    require_condition(projectmd_pcm_level_read_treble(store) == 0.0f,
+        "silent treble zero");
 
     projectmd_pcm_level_reset(store);
     require_condition(projectmd_pcm_level_read(store) == 0.0f, "reset level");
