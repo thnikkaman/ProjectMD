@@ -3445,9 +3445,9 @@ xcrun devicectl list devices
   the one booted simulator without launching it. Xcode emitted only the known
   vendor documentation warnings and the harmless AppIntents metadata-skip
   warning; no build or install error occurred.
-- Exact next continuation point: restore/install the canonical Metal artifact
-  on the one booted iPhone 17e, then implement a shared diagnostic readback or
+- Exact next continuation point: implement a shared diagnostic readback or
   equivalent controlled comparison for the pre-`comp_29` accumulator and
-  `cells` lookup. Run `Tools/RendererChecks.sh` and the Debug simulator build
-  after any accepted source change. Do not launch or update SaiyanDenawa
-  automatically.
+  `cells` lookup. The canonical Metal artifact is already installed on the one
+  booted iPhone 17e and was not launched. Run `Tools/RendererChecks.sh` and the
+  Debug simulator build after any accepted source change. Do not launch or
+  update SaiyanDenawa automatically.
