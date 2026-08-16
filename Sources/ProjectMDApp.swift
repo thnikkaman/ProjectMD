@@ -3062,6 +3062,28 @@ private struct ProjectMDRotationParameters {
     var speed: SIMD3<Float>
 }
 
+private struct ProjectMDParityDiagnosticFrame {
+    let program: ProjectMDShaderProgram
+    let uniforms: ProjectMDDynamicShaderUniforms
+    let resourceTextures: [Int: MTLTexture]
+    let vertexBuffer: MTLBuffer
+    let indexBuffer: MTLBuffer
+    let indexCount: Int
+}
+
+private struct ProjectMDParityPendingProbe {
+    let name: String
+    let buffer: MTLBuffer
+}
+
+private struct ProjectMDParityPendingTexture {
+    let name: String
+    let buffer: MTLBuffer
+    let width: Int
+    let height: Int
+    let bytesPerRow: Int
+}
+
 final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private static let shapeInstanceBudget = 4096
     private let levelProvider: PCMLevelProvider
@@ -3124,6 +3146,9 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
     private var dynamicCompositePipeline: MTLRenderPipelineState?
     private var dynamicCompositePipelineKey: String?
     private var dynamicCompositeAttemptedKey: String?
+    private let parityDiagnosticsEnabled = ProjectMDParityDiagnosticSupport.isEnabled()
+    private var parityDiagnosticDidCapture = false
+    private var parityDiagnosticProductionReadbackDidCapture = false
     private var shaderResourceResolutionsByKey = [String: [ProjectMDTextureResourceResolution]]()
     private var shaderTexturesBySourceName = [String: MTLTexture]()
     private var attemptedShaderTexturePaths = Set<String>()
@@ -3712,6 +3737,318 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 "status": "compile-failed",
                 "error": String(describing: error)
             ])
+        }
+    }
+
+    private var parityDiagnosticFixtureMatches: Bool {
+        guard parityDiagnosticsEnabled,
+              let sourceURL = preset.sourceURL else { return false }
+        return sourceURL.lastPathComponent == "ProjectMD-Matched-14.milk"
+    }
+
+    /// Render source-level checkpoint variants after the normal composite has
+    /// been encoded.  Every variant receives the same buffers, textures,
+    /// uniforms, mesh, and sampler bindings captured for that frame.  The
+    /// production target remains rgba8Unorm; only these one-shot debug
+    /// targets use rgba32Float so negative and out-of-range intermediates are
+    /// observable.
+    private func encodeParityDiagnostics(
+        commandBuffer: MTLCommandBuffer,
+        device: MTLDevice,
+        frame: ProjectMDParityDiagnosticFrame,
+        viewport: SIMD2<Int>,
+        phase: Float,
+        projectMFrame: Int
+    ) {
+        guard !parityDiagnosticDidCapture,
+              parityDiagnosticFixtureMatches,
+              let directory = ProjectMDParityDiagnosticSupport.outputDirectory() else {
+            return
+        }
+        parityDiagnosticDidCapture = true
+
+        let variants = ProjectMDParityDiagnosticSupport.variants(for: frame.program.metalSource)
+        let metalURL = directory.appendingPathComponent("item14-generated.metal")
+        ProjectMDParityDiagnosticSupport.writeText(frame.program.metalSource, to: metalURL)
+        let resultsURL = directory.appendingPathComponent("item14-checkpoints.jsonl")
+        let textureHashesURL = directory.appendingPathComponent("item14-texture-hashes.json")
+        let manifestURL = directory.appendingPathComponent("item14-manifest.json")
+        let sourceURL = preset.sourceURL
+        let resourceManifest: [[String: Any]] = frame.program.resources.compactMap { resource in
+            guard let texture = frame.resourceTextures[resource.textureIndex] else { return nil }
+            return [
+                "source_name": resource.sourceName,
+                "class": resource.className,
+                "texture_index": resource.textureIndex,
+                "sampler_index": resource.metalSamplerIndex,
+                "width": texture.width,
+                "height": texture.height,
+                "pixel_format": texture.pixelFormat.rawValue
+            ]
+        }
+        let manifest: [String: Any] = [
+            "kind": "projectmd-item14-frozen-metal-composite",
+            "fixture_name": sourceURL?.lastPathComponent ?? "unknown",
+            "fixture_sha256": ProjectMDParityDiagnosticSupport.sha256File(sourceURL),
+            "generated_msl_sha256": ProjectMDParityDiagnosticSupport.sha256(
+                Data(frame.program.metalSource.utf8)
+            ),
+            "generated_msl_path": metalURL.path,
+            "texture_hashes_path": textureHashesURL.path,
+            "production_target_path": directory.appendingPathComponent(
+                "item14-production-target.json"
+            ).path,
+            "frame": projectMFrame,
+            "phase": phase,
+            "viewport_width": viewport.x,
+            "viewport_height": viewport.y,
+            "probe_width": ProjectMDParityDiagnosticSupport.probeWidth,
+            "probe_height": ProjectMDParityDiagnosticSupport.probeHeight,
+            "source_audio_is_frozen": true,
+            "feedback_and_blur_state_is_shared": true,
+            "variant_count": variants.count,
+            "uniforms": [
+                "c0": String(describing: frame.uniforms.c0),
+                "c1": String(describing: frame.uniforms.c1),
+                "c2": String(describing: frame.uniforms.c2),
+                "c3": String(describing: frame.uniforms.c3),
+                "c4": String(describing: frame.uniforms.c4),
+                "c5": String(describing: frame.uniforms.c5),
+                "c6": String(describing: frame.uniforms.c6),
+                "c7": String(describing: frame.uniforms.c7),
+                "c8": String(describing: frame.uniforms.c8),
+                "c9": String(describing: frame.uniforms.c9),
+                "c10": String(describing: frame.uniforms.c10),
+                "c11": String(describing: frame.uniforms.c11),
+                "c12": String(describing: frame.uniforms.c12),
+                "c13": String(describing: frame.uniforms.c13),
+                "rand_frame": String(describing: frame.uniforms.randFrame),
+                "rand_preset": String(describing: frame.uniforms.randPreset),
+                "q0": String(describing: frame.uniforms.q0),
+                "q1": String(describing: frame.uniforms.q1),
+                "q2": String(describing: frame.uniforms.q2),
+                "q3": String(describing: frame.uniforms.q3),
+                "q4": String(describing: frame.uniforms.q4),
+                "q5": String(describing: frame.uniforms.q5),
+                "q6": String(describing: frame.uniforms.q6),
+                "q7": String(describing: frame.uniforms.q7)
+            ],
+            "resources": resourceManifest
+        ]
+        ProjectMDParityDiagnosticSupport.writeJSON(manifest, to: manifestURL)
+        try? FileManager.default.removeItem(at: resultsURL)
+        try? FileManager.default.removeItem(at: textureHashesURL)
+
+        guard !variants.isEmpty else { return }
+        var pending = [ProjectMDParityPendingProbe]()
+        for variant in variants {
+            guard let library = try? device.makeLibrary(source: variant.source, options: nil),
+                  let vertexFunction = library.makeFunction(name: "projectmd_dynamic_vertex"),
+                  let fragmentFunction = library.makeFunction(name: "projectmd_dynamic_composite") else {
+                ProjectMDParityDiagnosticSupport.appendJSONLine([
+                    "checkpoint": variant.name,
+                    "status": "compile-failed"
+                ], to: resultsURL)
+                continue
+            }
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = vertexFunction
+            descriptor.fragmentFunction = fragmentFunction
+            descriptor.colorAttachments[0].pixelFormat = .rgba32Float
+            descriptor.colorAttachments[0].isBlendingEnabled = false
+            guard let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor),
+                  let target = makeParityDiagnosticTarget(device: device),
+                  let buffer = device.makeBuffer(
+                    length: ProjectMDParityDiagnosticSupport.probeWidth
+                        * ProjectMDParityDiagnosticSupport.probeHeight
+                        * MemoryLayout<SIMD4<Float>>.stride,
+                    options: .storageModeShared
+                  ) else {
+                ProjectMDParityDiagnosticSupport.appendJSONLine([
+                    "checkpoint": variant.name,
+                    "status": "pipeline-or-target-failed"
+                ], to: resultsURL)
+                continue
+            }
+            guard let encoder = commandBuffer.makeRenderCommandEncoder(
+                descriptor: parityRenderPassDescriptor(target: target)
+            ) else { continue }
+            encoder.setRenderPipelineState(pipeline)
+            encoder.setVertexBuffer(frame.vertexBuffer, offset: 0, index: 0)
+            for resource in frame.program.resources {
+                if let texture = frame.resourceTextures[resource.textureIndex] {
+                    encoder.setFragmentTexture(texture, index: resource.textureIndex)
+                }
+                if let sampler = shaderSampler(for: resource) {
+                    encoder.setFragmentSamplerState(sampler, index: resource.metalSamplerIndex)
+                }
+            }
+            var uniforms = frame.uniforms
+            encoder.setFragmentBytes(
+                &uniforms,
+                length: MemoryLayout<ProjectMDDynamicShaderUniforms>.stride,
+                index: 0
+            )
+            encoder.drawIndexedPrimitives(
+                type: .triangle,
+                indexCount: frame.indexCount,
+                indexType: .uint32,
+                indexBuffer: frame.indexBuffer,
+                indexBufferOffset: 0
+            )
+            encoder.endEncoding()
+            guard let blit = commandBuffer.makeBlitCommandEncoder() else { continue }
+            let bytesPerRow = ProjectMDParityDiagnosticSupport.probeWidth
+                * MemoryLayout<SIMD4<Float>>.stride
+            blit.copy(
+                from: target,
+                sourceSlice: 0,
+                sourceLevel: 0,
+                sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                sourceSize: MTLSize(
+                    width: ProjectMDParityDiagnosticSupport.probeWidth,
+                    height: ProjectMDParityDiagnosticSupport.probeHeight,
+                    depth: 1
+                ),
+                to: buffer,
+                destinationOffset: 0,
+                destinationBytesPerRow: bytesPerRow,
+                destinationBytesPerImage: bytesPerRow * ProjectMDParityDiagnosticSupport.probeHeight
+            )
+            blit.endEncoding()
+            pending.append(ProjectMDParityPendingProbe(name: variant.name, buffer: buffer))
+        }
+        var pendingTextures = [ProjectMDParityPendingTexture]()
+        var seenTextures = Set<ObjectIdentifier>()
+        for resource in frame.program.resources {
+            guard let texture = frame.resourceTextures[resource.textureIndex],
+                  seenTextures.insert(ObjectIdentifier(texture)).inserted else { continue }
+            let bytesPerRow = texture.width * 4
+            guard let buffer = device.makeBuffer(
+                length: bytesPerRow * texture.height,
+                options: .storageModeShared
+            ), let blit = commandBuffer.makeBlitCommandEncoder() else { continue }
+            blit.copy(
+                from: texture,
+                sourceSlice: 0,
+                sourceLevel: 0,
+                sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1),
+                to: buffer,
+                destinationOffset: 0,
+                destinationBytesPerRow: bytesPerRow,
+                destinationBytesPerImage: bytesPerRow * texture.height
+            )
+            blit.endEncoding()
+            pendingTextures.append(ProjectMDParityPendingTexture(
+                name: resource.sourceName,
+                buffer: buffer,
+                width: texture.width,
+                height: texture.height,
+                bytesPerRow: bytesPerRow
+            ))
+        }
+        commandBuffer.addCompletedHandler { _ in
+            for probe in pending {
+                let statistics = ProjectMDParityDiagnosticSupport.floatImageStatistics(
+                    buffer: probe.buffer,
+                    width: ProjectMDParityDiagnosticSupport.probeWidth,
+                    height: ProjectMDParityDiagnosticSupport.probeHeight
+                )
+                ProjectMDParityDiagnosticSupport.appendJSONLine([
+                    "checkpoint": probe.name,
+                    "status": "captured",
+                    "statistics": statistics
+                ], to: resultsURL)
+            }
+            var textureHashes = [String: Any]()
+            for texture in pendingTextures {
+                textureHashes[texture.name] = [
+                    "width": texture.width,
+                    "height": texture.height,
+                    "bytes_per_row": texture.bytesPerRow,
+                    "rgba8_sha256": ProjectMDParityDiagnosticSupport.byteImageHash(
+                        buffer: texture.buffer,
+                        width: texture.width,
+                        height: texture.height,
+                        bytesPerRow: texture.bytesPerRow
+                    )
+                ]
+            }
+            ProjectMDParityDiagnosticSupport.writeJSON(textureHashes, to: textureHashesURL)
+        }
+    }
+
+    private func makeParityDiagnosticTarget(device: MTLDevice) -> MTLTexture? {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float,
+            width: ProjectMDParityDiagnosticSupport.probeWidth,
+            height: ProjectMDParityDiagnosticSupport.probeHeight,
+            mipmapped: false
+        )
+        descriptor.storageMode = .private
+        descriptor.usage = [.renderTarget, .shaderRead]
+        return device.makeTexture(descriptor: descriptor)
+    }
+
+    private func parityRenderPassDescriptor(target: MTLTexture) -> MTLRenderPassDescriptor {
+        let descriptor = MTLRenderPassDescriptor()
+        descriptor.colorAttachments[0].texture = target
+        descriptor.colorAttachments[0].loadAction = .clear
+        descriptor.colorAttachments[0].storeAction = .store
+        descriptor.colorAttachments[0].clearColor = MTLClearColor(
+            red: 0, green: 0, blue: 0, alpha: 1
+        )
+        return descriptor
+    }
+
+    private func encodeParityProductionReadback(
+        commandBuffer: MTLCommandBuffer,
+        texture: MTLTexture
+    ) {
+        guard !parityDiagnosticProductionReadbackDidCapture,
+              parityDiagnosticFixtureMatches,
+              let directory = ProjectMDParityDiagnosticSupport.outputDirectory() else {
+            return
+        }
+        parityDiagnosticProductionReadbackDidCapture = true
+        let url = directory.appendingPathComponent("item14-production-target.json")
+        let bytesPerRow = texture.width * 4
+        guard let buffer = texture.device.makeBuffer(
+            length: bytesPerRow * texture.height,
+            options: .storageModeShared
+        ), let blit = commandBuffer.makeBlitCommandEncoder() else { return }
+        blit.copy(
+            from: texture,
+            sourceSlice: 0,
+            sourceLevel: 0,
+            sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+            sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1),
+            to: buffer,
+            destinationOffset: 0,
+            destinationBytesPerRow: bytesPerRow,
+            destinationBytesPerImage: bytesPerRow * texture.height
+        )
+        blit.endEncoding()
+        commandBuffer.addCompletedHandler { _ in
+            ProjectMDParityDiagnosticSupport.writeJSON([
+                "checkpoint": "normal_target_and_presentation_input",
+                "pixel_format": texture.pixelFormat.rawValue,
+                "width": texture.width,
+                "height": texture.height,
+                "rgba8_sha256": ProjectMDParityDiagnosticSupport.byteImageHash(
+                    buffer: buffer,
+                    width: texture.width,
+                    height: texture.height,
+                    bytesPerRow: bytesPerRow
+                ),
+                "statistics": ProjectMDParityDiagnosticSupport.byteImageStatistics(
+                    buffer: buffer,
+                    width: texture.width,
+                    height: texture.height,
+                    bytesPerRow: bytesPerRow
+                )
+            ], to: url)
         }
     }
 
@@ -5210,6 +5547,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
             // raw ping-pong surface has framebuffer orientation and is only
             // the temporal source for the translated/semantic fallback.
             let compositeSource = usesLegacyComposite ? flippedMainTexture : writeTexture
+            var parityDiagnosticFrame: ProjectMDParityDiagnosticFrame?
             compositeEncoder.setFragmentSamplerState(feedbackSampler, index: 0)
             if usesLegacyComposite, let legacyCompositePipeline {
                 // A preset without comp_1 uses projectM's legacy fullscreen
@@ -5293,6 +5631,16 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                     length: MemoryLayout<ProjectMDDynamicShaderUniforms>.stride,
                     index: 0
                 )
+                if parityDiagnosticFixtureMatches {
+                    parityDiagnosticFrame = ProjectMDParityDiagnosticFrame(
+                        program: program,
+                        uniforms: dynamicUniforms,
+                        resourceTextures: resourceTextures,
+                        vertexBuffer: compositeGeometry.vertex,
+                        indexBuffer: compositeGeometry.index,
+                        indexCount: compositeGeometry.indexCount
+                    )
+                }
             } else if let semanticCompositePipeline {
                 compositeEncoder.setVertexBuffer(compositeGeometry.vertex, offset: 0, index: 0)
                 compositeEncoder.setRenderPipelineState(semanticCompositePipeline)
@@ -5325,6 +5673,18 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
                 )
             }
             compositeEncoder.endEncoding()
+            if let parityDiagnosticFrame {
+                encodeParityDiagnostics(
+                    commandBuffer: commandBuffer,
+                    device: view.device!,
+                    frame: parityDiagnosticFrame,
+                    viewport: SIMD2<Int>(
+                        Int(view.drawableSize.width), Int(view.drawableSize.height)
+                    ),
+                    phase: Float(phase),
+                    projectMFrame: Int(projectMFrameNumber.rounded())
+                )
+            }
 
         }
 
@@ -5360,6 +5720,7 @@ final class MetalPreviewRenderer: NSObject, MTKViewDelegate {
         presentEncoder.setFragmentSamplerState(samplerState, index: 0)
         presentEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         presentEncoder.endEncoding()
+        encodeParityProductionReadback(commandBuffer: commandBuffer, texture: outputTexture)
         lastPresentedTexture = outputTexture
         lastPresentedWasSemantic = usesSemanticWarp
 

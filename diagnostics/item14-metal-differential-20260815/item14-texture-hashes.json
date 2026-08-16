@@ -1,0 +1,32 @@
+{
+  "sampler_blur1" : {
+    "bytes_per_row" : 1024,
+    "height" : 168,
+    "rgba8_sha256" : "120b127b7347221e61a315404ee9fcbd57140bcb2f501426e3dca06b559590aa",
+    "width" : 256
+  },
+  "sampler_blur2" : {
+    "bytes_per_row" : 512,
+    "height" : 84,
+    "rgba8_sha256" : "33e3fd4d4ee19d1632299d8d50af583a7615fde0f4c0e18e469f849fe15925dd",
+    "width" : 128
+  },
+  "sampler_blur3" : {
+    "bytes_per_row" : 256,
+    "height" : 44,
+    "rgba8_sha256" : "34141931f34be7dba58cba62d5bee28def06f37799505b09552c0d452406dec1",
+    "width" : 64
+  },
+  "sampler_cells" : {
+    "bytes_per_row" : 1024,
+    "height" : 256,
+    "rgba8_sha256" : "d8f2059903471a27b7f12b167f1d3bfc39728db82e88f4569f57e1fb8f924ca7",
+    "width" : 256
+  },
+  "sampler_main" : {
+    "bytes_per_row" : 4296,
+    "height" : 660,
+    "rgba8_sha256" : "9314b9cd97e3c7908e51570c73fbc12d8b386a737fb2bf7df11115eaa442d9b5",
+    "width" : 1074
+  }
+}

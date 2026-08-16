@@ -3451,3 +3451,59 @@ xcrun devicectl list devices
   booted iPhone 17e and was not launched. Run `Tools/RendererChecks.sh` and the
   Debug simulator build after any accepted source change. Do not launch or
   update SaiyanDenawa automatically.
+
+## Item-14 frozen Metal checkpoint harness — 2026-08-15 21:25 MST
+
+- The active checkout remains `agent/projectmd-metal-continuation` at starting
+  commit `2e42be993a9204a7e513148bca8fe2e3e7130cea` before this diagnostic-only
+  change. The exact fixture remains byte-identical at
+  `/Users/brian/ProjectMD/diagnostics/metal-legacy-main-item14/ProjectMD-Matched-14.milk`,
+  SHA-256
+  `47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394`.
+- Added `Sources/ProjectMDParityDiagnostics.swift` and the corresponding Xcode
+  source entry, plus DEBUG-gated hooks in `Sources/ProjectMDApp.swift`. With
+  `PROJECTMD_PARITY_DIAGNOSTICS=1` and an imported file named
+  `ProjectMD-Matched-14.milk`, the renderer captures one frame's actual
+  translated composite program, uniforms, resources, mesh, and samplers. It
+  then replays 40 source-level checkpoint variants into separate `rgba32Float`
+  targets and reads them back through shared buffers. The normal production
+  composite remains `rgba8Unorm`; no exposure, `abs`, clamp, final-term, mesh,
+  resource fallback, or preset-specific workaround was retained.
+- The simulator capture is archived under
+  `/Users/brian/ProjectMD/diagnostics/item14-metal-differential-20260815/`:
+  `item14-manifest.json`, `item14-generated.metal`,
+  `item14-checkpoints.jsonl`, `item14-texture-hashes.json`, and
+  `item14-production-target.json`. The generated MSL SHA-256 is
+  `fec62e282f53a72609b9bf3f198f9e5439a3eea3ac41c53207e1a51dcda1e918`; the
+  manifest records a 1074×660 frame at phase approximately 1.238 and all 40
+  probes completed successfully on simulator
+  `59E22729-6408-47C5-9348-B8FFB0BDC2EC`.
+- The emitted cells contract is explicitly captured as
+  `projectmd_sample_0(ret.xy*0.1 + float2(...))`. The Metal-only statistics
+  show `post_comp_29` channel-0 median `0.01699`, range `-0.23588…0.31222`,
+  with 24.24% of samples below zero; `cells_accumulated` channel-0 median
+  `0.08368`, range `0.03693…0.21297`; and raw `comp_40` channel-0 median
+  `-0.18105`, range `-0.39336…-0.03387`, with 100% below zero. The normal
+  RGBA8 target/presentation input has channel-0 median 0 and mean approximately
+  `2.8e-7`, confirming that storage hides the signed collapse rather than
+  creating it. No NaN or Infinity was observed in any checkpoint.
+- GPU byte hashes were also captured for `sampler_cells`, `sampler_main`, and
+  blur1/2/3. This proves the current diagnostic frame had bound, readable
+  resources, but it does not yet prove that their values match native
+  projectM at the same frozen state.
+- Validation passed: `git diff --check`, `Tools/RendererChecks.sh`, and a clean
+  unsigned Debug iPhone 17e simulator build. Xcode emitted only the known
+  harmless AppIntents metadata-skip warning. The diagnostic app was installed
+  and launched only on the iPhone 17e simulator for capture; SaiyanDenawa was
+  not touched.
+- This is not yet a first-divergence report. The read-only OpenGL reference
+  checkout still lacks an equivalent frozen numeric attachment/readback, and
+  the existing native screenshots are not numerically aligned with this Metal
+  frame. Therefore do not claim that `comp_40`, `comp_29`, blur, or the cells
+  coordinate is the first cross-renderer defect from this capture alone.
+- Exact continuation point: add a controlled native OpenGL float probe in a
+  temporary copy of `/Users/brian/ProjectMD-opengl-ref` (never modify that
+  read-only checkout), sharing the same fixture, frame state, texture bytes,
+  and checkpoint naming. Then compare the Metal JSONL and native table at the
+  earliest materially different checkpoint. Promote one universal correction
+  only after that numerical evidence exists.

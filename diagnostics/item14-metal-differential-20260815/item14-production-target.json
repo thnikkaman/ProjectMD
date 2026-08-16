@@ -1,0 +1,65 @@
+{
+  "checkpoint" : "normal_target_and_presentation_input",
+  "height" : 660,
+  "pixel_format" : 70,
+  "rgba8_sha256" : "7444970e24e66a0018915093da846a9a152435246053d7ab100cead807dbf9f8",
+  "statistics" : {
+    "channel_0" : {
+      "above_one_fraction" : 0,
+      "below_zero_fraction" : 0,
+      "center" : 0,
+      "infinity_count" : 0,
+      "max" : 0.070588238537311554,
+      "mean" : 2.8215112024554401e-07,
+      "min" : 0,
+      "nan_count" : 0,
+      "p01" : 0,
+      "p50" : 0,
+      "p99" : 0,
+      "quarter" : 0
+    },
+    "channel_1" : {
+      "above_one_fraction" : 0,
+      "below_zero_fraction" : 0,
+      "center" : 0,
+      "infinity_count" : 0,
+      "max" : 0.27058824896812439,
+      "mean" : 0.00084043852984905243,
+      "min" : 0,
+      "nan_count" : 0,
+      "p01" : 0,
+      "p50" : 0,
+      "p99" : 0.031372550874948502,
+      "quarter" : 0
+    },
+    "channel_2" : {
+      "above_one_fraction" : 0,
+      "below_zero_fraction" : 0,
+      "center" : 0,
+      "infinity_count" : 0,
+      "max" : 0.23921568691730499,
+      "mean" : 0.00023593632795382291,
+      "min" : 0,
+      "nan_count" : 0,
+      "p01" : 0,
+      "p50" : 0,
+      "p99" : 0,
+      "quarter" : 0
+    },
+    "channel_3" : {
+      "above_one_fraction" : 0,
+      "below_zero_fraction" : 0,
+      "center" : 1,
+      "infinity_count" : 0,
+      "max" : 1,
+      "mean" : 1,
+      "min" : 1,
+      "nan_count" : 0,
+      "p01" : 1,
+      "p50" : 1,
+      "p99" : 1,
+      "quarter" : 1
+    }
+  },
+  "width" : 1074
+}

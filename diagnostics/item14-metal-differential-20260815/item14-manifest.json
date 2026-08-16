@@ -1,0 +1,91 @@
+{
+  "feedback_and_blur_state_is_shared" : true,
+  "fixture_name" : "ProjectMD-Matched-14.milk",
+  "fixture_sha256" : "47dd7a418dd51994432554bfac05924587fe752c3b7174f2f6c248357785b394",
+  "frame" : 54,
+  "generated_msl_path" : "\/Users\/brian\/Library\/Developer\/CoreSimulator\/Devices\/59E22729-6408-47C5-9348-B8FFB0BDC2EC\/data\/Containers\/Data\/Application\/69C8FA12-3343-4E40-994D-1E1CDDC6AE53\/Documents\/ProjectMD-Parity\/item14-generated.metal",
+  "generated_msl_sha256" : "fec62e282f53a72609b9bf3f198f9e5439a3eea3ac41c53207e1a51dcda1e918",
+  "kind" : "projectmd-item14-frozen-metal-composite",
+  "phase" : 1.2378462553024292,
+  "probe_height" : 64,
+  "probe_width" : 64,
+  "production_target_path" : "\/Users\/brian\/Library\/Developer\/CoreSimulator\/Devices\/59E22729-6408-47C5-9348-B8FFB0BDC2EC\/data\/Containers\/Data\/Application\/69C8FA12-3343-4E40-994D-1E1CDDC6AE53\/Documents\/ProjectMD-Parity\/item14-production-target.json",
+  "resources" : [
+    {
+      "class" : "external",
+      "height" : 256,
+      "pixel_format" : 80,
+      "sampler_index" : 0,
+      "source_name" : "sampler_cells",
+      "texture_index" : 0,
+      "width" : 256
+    },
+    {
+      "class" : "main",
+      "height" : 660,
+      "pixel_format" : 70,
+      "sampler_index" : 1,
+      "source_name" : "sampler_main",
+      "texture_index" : 1,
+      "width" : 1074
+    },
+    {
+      "class" : "blur1",
+      "height" : 168,
+      "pixel_format" : 70,
+      "sampler_index" : 13,
+      "source_name" : "sampler_blur1",
+      "texture_index" : 16,
+      "width" : 256
+    },
+    {
+      "class" : "blur2",
+      "height" : 84,
+      "pixel_format" : 70,
+      "sampler_index" : 14,
+      "source_name" : "sampler_blur2",
+      "texture_index" : 17,
+      "width" : 128
+    },
+    {
+      "class" : "blur3",
+      "height" : 44,
+      "pixel_format" : 70,
+      "sampler_index" : 15,
+      "source_name" : "sampler_blur3",
+      "texture_index" : 18,
+      "width" : 64
+    }
+  ],
+  "source_audio_is_frozen" : true,
+  "texture_hashes_path" : "\/Users\/brian\/Library\/Developer\/CoreSimulator\/Devices\/59E22729-6408-47C5-9348-B8FFB0BDC2EC\/data\/Containers\/Data\/Application\/69C8FA12-3343-4E40-994D-1E1CDDC6AE53\/Documents\/ProjectMD-Parity\/item14-texture-hashes.json",
+  "uniforms" : {
+    "c0" : "SIMD4<Float>(1.0, 0.61452514, 1.0, 1.6272727)",
+    "c1" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "c2" : "SIMD4<Float>(1.2378463, 60.0, 54.0, 0.0)",
+    "c3" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "c4" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "c5" : "SIMD4<Float>(1.0, 0.0, 1.0, 0.0)",
+    "c6" : "SIMD4<Float>(1.0, 0.0, 0.0, 1.0)",
+    "c7" : "SIMD4<Float>(1074.0, 660.0, 0.0009310987, 0.0015151515)",
+    "c8" : "SIMD4<Float>(0.4817765, 0.85452354, 0.10162464, 0.683102)",
+    "c9" : "SIMD4<Float>(0.99966776, 0.14741945, 0.80215406, 0.0347327)",
+    "c10" : "SIMD4<Float>(0.046649992, 0.78155035, 0.4026627, 0.11287543)",
+    "c11" : "SIMD4<Float>(0.710888, 0.08680585, 0.009566069, 0.18355954)",
+    "c12" : "SIMD4<Float>(10.068778, 9.3663225, 9.71755, 0.0)",
+    "c13" : "SIMD4<Float>(0.0, 1.0, 0.0, 1.0)",
+    "q0" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q1" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q2" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q3" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q4" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q5" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q6" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "q7" : "SIMD4<Float>(0.0, 0.0, 0.0, 0.0)",
+    "rand_frame" : "SIMD4<Float>(0.29411963, 0.8547342, 0.7490768, 0.36750445)",
+    "rand_preset" : "SIMD4<Float>(0.38760677, 0.54229605, 0.67010814, 0.08511371)"
+  },
+  "variant_count" : 40,
+  "viewport_height" : 660,
+  "viewport_width" : 1074
+}
